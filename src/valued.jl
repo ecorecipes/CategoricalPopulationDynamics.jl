@@ -19,7 +19,9 @@ vnet = ValuedProjectionNet([:seed, :small, :large],
 A projection net with named stages and sparse numeric values per transition.
 
 # Fields
-- `net::LabelledProjectionNet`: Categorical topology (single state `:stage`, transitions as processes)
+- `net::LabelledProjectionNet`: Multi-stage, multi-transition categorical topology with one
+  `:S` part per stage (in `stage_names` order) and one `:T` part per elementary `(from => to)`
+  transition entry (ordered by sorted transition process name, then entry order)
 - `stage_names::Vector{Symbol}`: Ordered stage/bin labels
 - `transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}`: Sparse entries per transition
 """
@@ -27,6 +29,24 @@ struct ValuedProjectionNet{T<:Real}
     net::LabelledProjectionNet
     stage_names::Vector{Symbol}
     transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}
+end
+
+function _build_valued_net(stage_names::AbstractVector{Symbol},
+        transition_values::AbstractDict{Symbol, <:AbstractVector})
+    net = LabelledProjectionNet()
+    stage_idx = Dict{Symbol, Int}()
+    for s in stage_names
+        sid = add_part!(net, :S; sname=s)
+        stage_idx[s] = sid
+    end
+    for tname_val in sort!(collect(keys(transition_values)))
+        for ((from, to), _) in transition_values[tname_val]
+            tid = add_part!(net, :T; tname=tname_val)
+            add_part!(net, :Src; src_t=tid, src_s=stage_idx[from])
+            add_part!(net, :Tgt; tgt_t=tid, tgt_s=stage_idx[to])
+        end
+    end
+    return net
 end
 
 """
@@ -60,18 +80,17 @@ function ValuedProjectionNet(stage_names::AbstractVector{Symbol},
     T = isempty(all_vals) ? Float64 : promote_type(map(typeof, all_vals)...)
     T = T <: AbstractFloat ? T : Float64
 
-    # Build the LabelledProjectionNet with a single state :stage
-    tnames = Symbol[t.first for t in transitions]
-    net = LabelledProjectionNet([:stage],
-        (tn => (:stage => :stage) for tn in tnames)...)
-
     # Store transition values with promoted type
     tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}()
     for (tname_val, entries) in transitions
         tv[tname_val] = [((from => to) => T(val)) for ((from, to), val) in entries]
     end
 
-    return ValuedProjectionNet{T}(net, collect(Symbol, stage_names), tv)
+    # Build the real multi-stage, multi-transition LabelledProjectionNet
+    ordered_stages = collect(Symbol, stage_names)
+    net = _build_valued_net(ordered_stages, tv)
+
+    return ValuedProjectionNet{T}(net, ordered_stages, tv)
 end
 
 """
@@ -154,11 +173,10 @@ function _merge_two(a::ValuedProjectionNet{Ta}, b::ValuedProjectionNet{Tb}) wher
         merged_tv[k] = [((e.first.first => e.first.second) => T(e.second)) for e in v]
     end
 
-    all_tnames = collect(keys(merged_tv))
-    net = LabelledProjectionNet([:stage],
-        (tn => (:stage => :stage) for tn in all_tnames)...)
+    stages = copy(a.stage_names)
+    net = _build_valued_net(stages, merged_tv)
 
-    return ValuedProjectionNet{T}(net, copy(a.stage_names), merged_tv)
+    return ValuedProjectionNet{T}(net, stages, merged_tv)
 end
 
 """

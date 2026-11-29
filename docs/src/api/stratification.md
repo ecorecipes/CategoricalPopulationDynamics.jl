@@ -7,7 +7,16 @@ The methods of `stratify` listed here act on matrices. The method that acts on a
 ```@docs
 stratify(::AbstractMatrix, ::AbstractMatrix)
 stratify(::AbstractVector{<:AbstractMatrix}, ::AbstractMatrix)
+stratify(::TypedProjectionNet, ::TypedProjectionNet)
 coarsen
+unlabel
+TypedProjectionNet
+typed_projection_net
+patch_network
+season_cycle
+stratum_network
+StratificationResult
+pullback_stratify
 ```
 
 ```@example catpd

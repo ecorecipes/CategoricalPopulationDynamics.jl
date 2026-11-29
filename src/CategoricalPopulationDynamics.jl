@@ -109,6 +109,12 @@ export OpenCommunity, species, community, compose, system, species_names, diagra
 include("time_lag.jl")
 export lag_expand, lag_stratify
 
+# Categorical stratification via Catlab pullbacks (Phase C.1)
+include("pullback_stratification.jl")
+export unlabel, TypedProjectionNet, typed_projection_net,
+       patch_network, season_cycle, stratum_network,
+       StratificationResult, pullback_stratify, lag_expand_typed
+
 # Timescale nesting
 include("nesting.jl")
 export TimescaleEmbedding, NestableVPN, nest, evaluate, extract_summary, ⋉

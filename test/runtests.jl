@@ -559,8 +559,16 @@ end
         @test stage_names(vnet) == [:seed, :small, :large]
         @test Set(transition_names(vnet)) == Set([:survival, :fecundity])
         @test vnet.net isa LabelledProjectionNet
-        @test n_states(vnet.net) == 1
-        @test n_transitions(vnet.net) == 2
+        @test n_states(vnet.net) == 3
+        @test sname(vnet.net) == [:seed, :small, :large]
+        @test n_transitions(vnet.net) == 6
+        # Ordered deterministically by sorted process name (:fecundity, then :survival), then entry order
+        @test tname(vnet.net) == [:fecundity, :fecundity, :survival, :survival, :survival, :survival]
+        @test [(sname(vnet.net, only(sources(vnet.net, t))) => sname(vnet.net, only(targets(vnet.net, t))))
+               for t in 1:n_transitions(vnet.net)] == [
+            :large => :seed, :small => :seed,
+            :seed => :small, :small => :large, :small => :small, :large => :large,
+        ]
     end
 
     @testset "transition_matrix" begin
@@ -1724,6 +1732,7 @@ include("test_responsive.jl")
 include("test_open_communities.jl")
 include("test_rand_category.jl")
 include("test_naturality.jl")
+include("test_pullback_stratification.jl")
 
 # ---------------------------------------------------------------------------
 end # top-level testset

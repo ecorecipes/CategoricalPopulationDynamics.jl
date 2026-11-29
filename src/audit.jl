@@ -269,3 +269,83 @@ end
 
 derivation_events(c::OpenCommunity; name::Union{Nothing,Symbol} = nothing) =
     derivation_events(derivation_ledger(c; name = name))
+
+function derivation_events(tpn::TypedProjectionNet; name::Symbol = :typed_projection_net)
+    stages = copy(sname(tpn.net))
+    processes = sort!(unique(tpn.process_names))
+    type_states = copy(sname(tpn.type_net))
+    type_transitions = copy(tname(tpn.type_net))
+    witness = Dict{Symbol,Any}(
+        :stages => stages,
+        :processes => processes,
+        :n_states => n_states(tpn.net),
+        :n_transitions => n_transitions(tpn.net),
+        :type_states => type_states,
+        :type_transitions => type_transitions,
+        :natural => is_natural(tpn.type_map),
+    )
+    ev = DerivationEvent(:type, name;
+        inputs = type_transitions,
+        witness = witness,
+        verification = :checked_runtime,
+        note = "TypedProjectionNet ($(n_states(tpn.net)) state(s), $(n_transitions(tpn.net)) transition(s)) typed over $(length(type_states)) state type(s) and $(length(type_transitions)) transition type(s)")
+    return DerivationEvent[ev]
+end
+
+function derivation_ledger(tpn::TypedProjectionNet; name::Symbol = :typed_projection_net)
+    events = derivation_events(tpn; name = name)
+    meta = Dict{Symbol,Any}(
+        :type => :TypedProjectionNet,
+        :n_states => n_states(tpn.net),
+        :n_transitions => n_transitions(tpn.net),
+        :type_states => copy(sname(tpn.type_net)),
+        :type_transitions => copy(tname(tpn.type_net)),
+    )
+    return ModelLedger(name, events, meta)
+end
+
+function derivation_events(res::StratificationResult;
+                           name::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]))
+    type_states = copy(sname(res.typed.type_net))
+    type_transitions = copy(tname(res.typed.type_net))
+    n1 = nparts(codom(res.proj1), :S)
+    n2 = nparts(codom(res.proj2), :S)
+    np = n_states(res.typed.net)
+    ntp = n_transitions(res.typed.net)
+    u_p = unlabel(res.typed.net)
+    commutes = is_natural(res.proj1) &&
+               is_natural(res.proj2) &&
+               is_natural(res.typed.type_map) &&
+               dom(res.proj1) == u_p &&
+               dom(res.proj2) == u_p
+    witness = Dict{Symbol,Any}(
+        :factors => res.factors,
+        :n_states_1 => n1,
+        :n_states_2 => n2,
+        :n_states_pullback => np,
+        :n_transitions_pullback => ntp,
+        :type_states => type_states,
+        :type_transitions => type_transitions,
+        :commutes => commutes,
+    )
+    ev = DerivationEvent(:stratify, name;
+        inputs = Symbol[res.factors[1], res.factors[2]],
+        witness = witness,
+        verification = :checked_runtime,
+        note = "Catlab pullback stratification $(res.factors[1]) ×_B $(res.factors[2]) ($(n1) ×_B $(n2) -> $(np) state(s), $(ntp) transition(s))")
+    return DerivationEvent[ev]
+end
+
+function derivation_ledger(res::StratificationResult;
+                           name::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]))
+    events = derivation_events(res; name = name)
+    meta = Dict{Symbol,Any}(
+        :type => :StratificationResult,
+        :factors => res.factors,
+        :n_states_pullback => n_states(res.typed.net),
+        :n_transitions_pullback => n_transitions(res.typed.net),
+        :type_states => copy(sname(res.typed.type_net)),
+        :type_transitions => copy(tname(res.typed.type_net)),
+    )
+    return ModelLedger(name, events, meta)
+end

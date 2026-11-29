@@ -5,6 +5,7 @@ Time-lag operations introduce reproductive delays into projection models via a f
 ```@docs
 lag_expand
 lag_stratify
+lag_expand_typed
 ```
 
 ```@example catpd
