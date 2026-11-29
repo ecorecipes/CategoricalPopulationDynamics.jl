@@ -1723,6 +1723,7 @@ end
 include("test_responsive.jl")
 include("test_open_communities.jl")
 include("test_rand_category.jl")
+include("test_naturality.jl")
 
 # ---------------------------------------------------------------------------
 end # top-level testset

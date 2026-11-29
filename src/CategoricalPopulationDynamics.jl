@@ -28,6 +28,8 @@ using Catlab: UndirectedWiringDiagram, RelationDiagram, nparts, subpart, junctio
 # `ContinuousDomain` and for plain matrices live in StructuredPopulationCore).
 import StructuredPopulationCore: meshpoints, step_size, bounds, n_states, stochastic_growth_rate,
     left_kan_extension, right_kan_extension, stratify, coarsen, compose_from_uwd, discretise_kernel
+import ResilienceCore: DerivationEvent, ModelLedger, derivation_events, derivation_ledger,
+    record_event, merge_ledgers
 
 # Schemas
 export SchProjectionNet, SchLabelledProjectionNet,
@@ -117,5 +119,9 @@ export StochasticKernelSet, n_environments, state_dim,
        dirac_embed, expected_kernel,
        stochastic_growth_rate, tuljapurkar_bound, variance_decomposition,
        ModelCubeVertex
+
+# Compositional provenance & audit ledger (Phase B.2)
+include("audit.jl")
+export derivation_events, derivation_ledger
 
 end # module

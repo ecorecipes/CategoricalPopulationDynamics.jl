@@ -6,8 +6,8 @@ authors = ["Simon Frost"]
 [deps]
 Catlab = "134e5e36-593f-5add-ad60-77f754baafbe"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
 StructuredPopulationCore = "33358fd2-7d60-4541-bded-caea801370e0"
 
 [weakdeps]
@@ -18,12 +18,13 @@ IntegralProjectionModels = "00376763-44f4-49c9-a075-cdcba60854bb"
 MatrixProjectionModels = "521f12cc-5854-454d-93a2-8be28ae7cee2"
 
 [sources]
-ContinuousStatePopulationDynamics = {path = "../ContinuousStatePopulationDynamics.jl"}
-FiniteStatePopulationDynamics = {path = "../FiniteStatePopulationDynamics.jl"}
-IndividualBasedPopulationDynamics = {path = "../IndividualBasedPopulationDynamics.jl"}
-IntegralProjectionModels = {path = "../IntegralProjectionModels.jl"}
-MatrixProjectionModels = {path = "../MatrixProjectionModels.jl"}
-StructuredPopulationCore = {path = "../ProjectionModels.jl"}
+ContinuousStatePopulationDynamics = {url = "https://github.com/ecorecipes/ContinuousStatePopulationDynamics.jl"}
+FiniteStatePopulationDynamics = {url = "https://github.com/ecorecipes/FiniteStatePopulationDynamics.jl"}
+IndividualBasedPopulationDynamics = {url = "https://github.com/ecorecipes/IndividualBasedPopulationDynamics.jl"}
+IntegralProjectionModels = {url = "https://github.com/ecorecipes/IntegralProjectionModels.jl"}
+MatrixProjectionModels = {url = "https://github.com/ecorecipes/MatrixProjectionModels.jl"}
+ResilienceCore = {url = "https://github.com/ecorecipes/ResilienceCore.jl"}
+StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
 
 [extensions]
 CategoricalPopulationDynamicsContinuousStatePopulationDynamicsExt = "ContinuousStatePopulationDynamics"
@@ -39,10 +40,10 @@ FiniteStatePopulationDynamics = "0.1.0, 0.2"
 IntegralProjectionModels = "0.1.2, 0.2"
 LinearAlgebra = "1"
 MatrixProjectionModels = "0.1.4, 0.2"
-Plots = "1"
 Random = "1.11.0"
+ResilienceCore = "0.1"
 StructuredPopulationCore = "0.1.4"
-julia = "1.11"
+julia = "1.13"
 
 [extras]
 ContinuousStatePopulationDynamics = "5a68bfab-dffa-4d3c-8723-3d784ca1a3c3"
