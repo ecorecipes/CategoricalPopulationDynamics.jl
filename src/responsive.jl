@@ -642,7 +642,10 @@ What is attached to `net` is carried along:
 """
 function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
         coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_",
-        inflow_strata::AbstractVector{Symbol} = Symbol[first(strata)])
+        inflow_strata::AbstractVector{Symbol} = Symbol[first(strata)],
+        scope::Symbol = :global)
+    scope in (:global, :stratum) || throw(ArgumentError(
+        "scope must be :global or :stratum, got :$scope"))
     base = stratify(net.base, strata; coupling, sep)
     all(k -> k in strata, inflow_strata) || throw(ArgumentError(
         "inflow_strata $(inflow_strata) must be a subset of strata $(strata)"))
@@ -651,22 +654,27 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
     # stage (j - 1) * m + i is stage i in stratum j; what the responses return is read accordingly
     parent = repeat(1:m, length(strata))
     old = stage_names(net)
-    # Per-stratum stage names and group-name remapping for scoping pre-existing responses/inflows
+    # Per-stratum stage names and group-name remapping for stratum-scoped responses/inflows
     stratum_stages_map = Dict{Symbol, Vector{Symbol}}(
         k => [stratum_stage(s, k; sep) for s in old] for k in strata)
     group_map_by_stratum = Dict{Symbol, Dict{Symbol, Symbol}}(
         k => Dict{Symbol, Symbol}(g => stratum_stage(g, k; sep) for g in keys(net.groups))
         for k in strata)
 
-    # A response on transition `t` applies to every transition derived from `t`,
+    # A response on transition `t` applies to every transition derived from `t`.
+    # With `scope = :global` (default, e.g. disease/trait classes within one population),
+    # `ctx.n` exposes total abundances across strata (while per-stratum groups `stage_k` remain
+    # accessible). With `scope = :stratum` (e.g. spatially separate patches), each response is
     # scoped to the source stratum `kf` so local density dependence stays local per stratum.
     responses = Pair{Symbol, Any}[]
     for (t, f) in net.responses
         for kf in strata, kt in strata
             d = stratum_transition(t, kf, kt; sep)
             d in derived || continue
-            push!(responses, d => _refine_stratum(
-                f, parent, old, stratum_stages_map[kf], group_map_by_stratum[kf]))
+            wrapped = scope === :stratum ?
+                _refine_stratum(f, parent, old, stratum_stages_map[kf], group_map_by_stratum[kf]) :
+                _refine(f, parent, old)
+            push!(responses, d => wrapped)
         end
     end
 
@@ -683,9 +691,10 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
     for (j, stratum) in enumerate(strata)
         haskey(groups, stratum) || (groups[stratum] = collect(((j - 1) * m + 1):(j * m)))
     end
-    # Inflows route to each stratum in `inflow_strata` (default: first stratum), scoped to that stratum
+    # Inflows route to each stratum in `inflow_strata` (default: first stratum)
     inflows = Pair{Symbol, Any}[
-        stratum_stage(s, k; sep) => _StratumScoped(f, stratum_stages_map[k], group_map_by_stratum[k])
+        stratum_stage(s, k; sep) => (scope === :stratum ?
+            _StratumScoped(f, stratum_stages_map[k], group_map_by_stratum[k]) : f)
         for k in inflow_strata for (s, f) in net.inflows]
     meshes = _Mesh[_Mesh((stratum_stage(m.name, k; sep), m.domain, [stratum_stage(c, k; sep) for c in m.cells]))
                    for k in strata for m in net.meshes]

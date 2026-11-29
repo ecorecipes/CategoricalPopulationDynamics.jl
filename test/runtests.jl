@@ -1733,6 +1733,7 @@ include("test_open_communities.jl")
 include("test_rand_category.jl")
 include("test_naturality.jl")
 include("test_pullback_stratification.jl")
+include("test_phase_d.jl")
 
 # ---------------------------------------------------------------------------
 end # top-level testset

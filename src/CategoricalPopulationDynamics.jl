@@ -7,7 +7,7 @@ using Catlab.CategoricalAlgebra
 using Catlab.WiringDiagrams
 using Catlab.WiringDiagrams.UndirectedWiringDiagrams: AbstractUWD, ports_with_junction, ports
 using LinearAlgebra
-using StructuredPopulationCore: lambda, ContinuousDomain, DiscreteDomain,
+using StructuredPopulationCore: ContinuousDomain, DiscreteDomain,
        DemographicReaction, DemographicReactionSystem,
        AbstractStochasticity, Deterministic, Demographic
 import StructuredPopulationCore
@@ -26,10 +26,11 @@ using Catlab: UndirectedWiringDiagram, RelationDiagram, nparts, subpart, junctio
 # the accessors of a discretised domain, the count of states, the stochastic growth rate, and
 # the operations between kernels and matrices (whose methods for the core package's own
 # `ContinuousDomain` and for plain matrices live in StructuredPopulationCore).
-import StructuredPopulationCore: meshpoints, step_size, bounds, n_states, stochastic_growth_rate,
+import StructuredPopulationCore: lambda, meshpoints, step_size, bounds, n_states, stochastic_growth_rate,
     left_kan_extension, right_kan_extension, stratify, coarsen, compose_from_uwd, discretise_kernel
+import ResilienceCore
 import ResilienceCore: DerivationEvent, ModelLedger, derivation_events, derivation_ledger,
-    record_event, merge_ledgers
+    record_event, merge_ledgers, tuljapurkar_growth_rate, furstenberg_kesten
 
 # Schemas
 export SchProjectionNet, SchLabelledProjectionNet,
@@ -123,11 +124,25 @@ export TimescaleEmbedding, NestableVPN, nest, evaluate, extract_summary, ⋉
 include("rand_category.jl")
 export StochasticKernelSet, n_environments, state_dim,
        dirac_embed, expected_kernel,
-       stochastic_growth_rate, tuljapurkar_bound, variance_decomposition,
+       stochastic_growth_rate, furstenberg_kesten_rate,
+       tuljapurkar_growth_rate, furstenberg_kesten,
+       tuljapurkar_bound, variance_decomposition,
        ModelCubeVertex
+
+# Compositional spectral, stratification & lumping bridge (Phase D Wave 2 — Bridge 2)
+include("spectral_lumping.jl")
+export dominant_eigenvalue, lambda,
+       lumping_bound, coarsen_with_bound, pf_coarsen,
+       stratified_spectrum, kronecker_check
 
 # Compositional provenance & audit ledger (Phase B.2)
 include("audit.jl")
 export derivation_events, derivation_ledger
+
+# Explicit typed management & ecological indicator ports (Phase D Wave 2 — Bridge 5)
+include("management_ports.jl")
+export VALID_MANAGEMENT_PORT_KINDS, ManagementPort, IndicatorPort, ManagedOpenCommunity,
+       with_management_ports, management_ports, indicator_ports,
+       compose_managed, rollout_outcomes, discretize_rollout_kernels
 
 end # module

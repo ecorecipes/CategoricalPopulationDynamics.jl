@@ -21,3 +21,16 @@ A = left_kan_extension(kernel, domain)
     summary = adjunction_errors(kernel, domain; n_quad=31),
 )
 ```
+
+## Stochastic Environments (`Rand(C)`)
+
+`StochasticKernelSet` delegates stochastic growth rate estimation and small-noise analysis directly to `ResilienceCore.furstenberg_kesten` and `ResilienceCore.tuljapurkar_growth_rate`.
+
+```@docs
+StochasticKernelSet
+stochastic_growth_rate(::StochasticKernelSet)
+furstenberg_kesten_rate
+tuljapurkar_growth_rate(::StochasticKernelSet)
+tuljapurkar_bound
+variance_decomposition
+```

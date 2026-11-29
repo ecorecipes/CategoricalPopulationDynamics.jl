@@ -73,7 +73,8 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix, Demographic
         # Stratifying a responsive net records a :stratify witness in addition to :build/:respond/:inflow/:after_step
         strat = stratify(rnet, [:north, :south];
             coupling = Dict(:breeding => [0.9 0.1; 0.1 0.9]),
-            inflow_strata = [:north, :south])
+            inflow_strata = [:north, :south],
+            scope = :stratum)
         led_s = derivation_ledger(strat; name = :metapop)
         evs_s = derivation_events(strat; name = :metapop)
         kinds_s = [e.kind for e in evs_s]

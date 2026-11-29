@@ -487,3 +487,19 @@ state_layout
 ```
 
 With IntegralProjectionModels.jl loaded, `lower(com, CoupledIPMTarget(state, (0, 400); p = nothing))` turns a pooled system into a `CoupledIPMProblem`. Each component's model returns, at each step, a `DiscretizedKernel` of its net evaluated at the pools of that step: its survival and fecundity matrices laid out by `state_layout`. The pools, inflows and after-step maps are handled exactly as for a `CoupledMPMProblem`, so the two problems give the same trajectory. With `stochasticity = Demographic()` the inflows are handed to the problem for its demographic mode to draw as Poisson numbers, each component's after its own survival and births.
+
+## Management and Indicator Ports
+
+An [`OpenCommunity`](@ref) can expose explicit typed [`ManagementPort`](@ref)s (`:remove`, `:press`, `:harvest`, `:custom`) and [`IndicatorPort`](@ref)s through [`ManagedOpenCommunity`](@ref). Ports compose across undirected wiring diagrams via [`compose_managed`](@ref), execute finite-horizon rollouts with `ResilienceCore.ModelLedger` provenance via [`rollout_outcomes`](@ref), and discretize into Catlab-free column-stochastic transition kernels and reward tables via [`discretize_rollout_kernels`](@ref).
+
+```@docs
+ManagementPort
+IndicatorPort
+ManagedOpenCommunity
+with_management_ports
+management_ports
+indicator_ports
+compose_managed
+rollout_outcomes
+discretize_rollout_kernels
+```

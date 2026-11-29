@@ -17,6 +17,12 @@ season_cycle
 stratum_network
 StratificationResult
 pullback_stratify
+dominant_eigenvalue
+lumping_bound
+coarsen_with_bound
+pf_coarsen
+stratified_spectrum
+kronecker_check
 ```
 
 ```@example catpd

@@ -44,17 +44,18 @@ function expand_stage(vnet::ValuedProjectionNet{T}, stage::Symbol, n::Integer;
         s === stage ? append!(new_stages, classes) : push!(new_stages, s)
     end
 
-    transitions = Pair{Symbol, Vector{Pair{Pair{Symbol, Symbol}, Float64}}}[]
+    T_out = _valued_eltype(promote_type(T, eltype(steps)))
+    transitions = Pair{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T_out}}}[]
     for tname_val in _ordered_transition_names(vnet)
-        entries = Pair{Pair{Symbol, Symbol}, Float64}[]
+        entries = Pair{Pair{Symbol, Symbol}, T_out}[]
         for ((from, to), val) in vnet.transition_values[tname_val]
             (from === stage && to === stage) && throw(ArgumentError(
                 "transition :$tname_val keeps individuals in :$stage, which cannot be given a fixed duration"))
-            push!(entries, ((from === stage ? classes[end] : from) => (to === stage ? classes[1] : to)) => val)
+            push!(entries, ((from === stage ? classes[end] : from) => (to === stage ? classes[1] : to)) => convert(T_out, val))
         end
         push!(transitions, tname_val => entries)
     end
-    push!(transitions, name => [(classes[i] => classes[i + 1]) => Float64(steps[i]) for i in 1:(n - 1)])
+    push!(transitions, name => [(classes[i] => classes[i + 1]) => convert(T_out, steps[i]) for i in 1:(n - 1)])
     return ValuedProjectionNet(new_stages, transitions...)
 end
 
@@ -68,7 +69,7 @@ function expand_stages(vnet::ValuedProjectionNet, durations::Pair{Symbol, <:Inte
         ageing::AbstractDict = Dict{Symbol, Any}())
     result = vnet
     for (stage, n) in durations
-        result = expand_stage(result, stage, n; ageing = get(ageing, stage, 1.0))
+        result = expand_stage(result, stage, n; ageing = get(ageing, stage, one(_net_eltype(result))))
     end
     return result
 end
@@ -122,24 +123,28 @@ sort(transition_names(two))
 The matrix of the result equals the sum over transitions of the matrix form
 `stratify(transition_matrix(vnet, t), C)`, so the two levels agree.
 """
-function stratify(vnet::ValuedProjectionNet, strata::AbstractVector{Symbol};
-        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_")
+function stratify(vnet::ValuedProjectionNet{T}, strata::AbstractVector{Symbol};
+        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_") where {T}
     allunique(strata) || throw(ArgumentError("strata must be distinct, got $(strata)"))
     isempty(strata) && throw(ArgumentError("at least one stratum is needed"))
     k = length(strata)
+    T_out = T
     for (t, C) in coupling
         haskey(vnet.transition_values, t) || throw(ArgumentError("coupling given for unknown transition :$t"))
         size(C) == (k, k) || throw(DimensionMismatch("coupling for :$t must be $(k)×$(k), got $(size(C))"))
+        T_out = promote_type(T_out, eltype(C))
     end
+    T_out = _valued_eltype(T_out)
     new_stages = [stratum_stage(s, stratum; sep) for stratum in strata for s in vnet.stage_names]
-    transitions = Pair{Symbol, Vector{Pair{Pair{Symbol, Symbol}, Float64}}}[]
+    transitions = Pair{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T_out}}}[]
     for t in _ordered_transition_names(vnet)
         C = get(coupling, t, nothing)
         for (jf, kf) in enumerate(strata), (jt, kt) in enumerate(strata)
-            weight = C === nothing ? (jf == jt ? 1.0 : 0.0) : Float64(C[jt, jf])
-            weight == 0 && continue
-            entries = [(stratum_stage(from, kf; sep) => stratum_stage(to, kt; sep)) => weight * val
-                       for ((from, to), val) in vnet.transition_values[t]]
+            weight = C === nothing ? (jf == jt ? one(T_out) : zero(T_out)) : convert(T_out, C[jt, jf])
+            iszero(weight) && continue
+            entries = Pair{Pair{Symbol, Symbol}, T_out}[
+                (stratum_stage(from, kf; sep) => stratum_stage(to, kt; sep)) => convert(T_out, weight * val)
+                for ((from, to), val) in vnet.transition_values[t]]
             push!(transitions, stratum_transition(t, kf, kt; sep) => entries)
         end
     end

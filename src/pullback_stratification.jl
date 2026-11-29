@@ -565,8 +565,8 @@ function stratum_network(strata::AbstractVector{Symbol},
         end
     end
 
-    T_w = isempty(weights_raw) ? Float64 : promote_type(Float64, map(typeof, weights_raw)...)
-    weights = T_w[T_w(w) for w in weights_raw]
+    T_w = isempty(weights_raw) ? Float64 : _valued_eltype(promote_type(map(typeof, weights_raw)...))
+    weights = T_w[convert(T_w, w) for w in weights_raw]
     return typed_projection_net(pn, type_net;
         state_types = S_map,
         transition_types = T_map,
@@ -831,8 +831,8 @@ function season_cycle(seasons::AbstractVector{Symbol},
         end
     end
 
-    T_w = isempty(weights_raw) ? Float64 : promote_type(Float64, map(typeof, weights_raw)...)
-    w_vec = T_w[T_w(w) for w in weights_raw]
+    T_w = isempty(weights_raw) ? Float64 : _valued_eltype(promote_type(map(typeof, weights_raw)...))
+    w_vec = T_w[convert(T_w, w) for w in weights_raw]
     return typed_projection_net(pn, type_net;
         state_types = S_map,
         transition_types = T_map,
@@ -991,7 +991,7 @@ function pullback_stratify(a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
         t2 = π₂_raw[:T](raw_t)
         lbl = raw_labels[raw_t]
         tid = add_part!(P_net, :T; tname = lbl)
-        p_weights[new_t] = T_out(a.weights[t1] * b.weights[t2])
+        p_weights[new_t] = convert(T_out, a.weights[t1] * b.weights[t2])
         p_pnames[new_t] = lbl
         for raw_src in incident(P_raw, raw_t, :src_t)
             raw_s = subpart(P_raw, raw_src, :src_s)

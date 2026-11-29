@@ -109,4 +109,52 @@
         @test string(ModelCubeVertex(false, false, false)) == "Meas"
         @test string(ModelCubeVertex(true, true, true)) == "Rand(FinStoch)"
     end
+
+    @testset "Furstenberg–Kesten & Tuljapurkar small-noise agreement (ResilienceCore delegation)" begin
+        # Exact delegation to ResilienceCore.tuljapurkar_growth_rate & furstenberg_kesten
+        A0 = [0.2 3.0; 0.5 0.4]
+        E1 = [0.02 0.15; 0.03 0.02]
+        E2 = [-0.02 -0.15; -0.03 -0.02]
+        sks_small = StochasticKernelSet([A0 .+ E1, A0 .+ E2], [0.5, 0.5])
+
+        tg = tuljapurkar_growth_rate(sks_small)
+        tg_rc = CategoricalPopulationDynamics.ResilienceCore.tuljapurkar_growth_rate(
+            sks_small.matrices, sks_small.weights)
+        @test tg == tg_rc
+
+        tb = tuljapurkar_bound(sks_small)
+        @test tb.log_lambda_0 ≈ tg.log_lambda_0 atol=1e-14
+        @test tb.log_lambda_tuljapurkar ≈ tg.log_lambda_tuljapurkar atol=1e-14
+        @test tb.lambda_tuljapurkar ≈ tg.lambda_tuljapurkar atol=1e-14
+        @test tb.tau_squared ≈ tg.tau_squared atol=1e-14
+        @test tb.tau_squared > 0.0
+
+        fk_cpd = furstenberg_kesten_rate(Random.Xoshiro(707), sks_small;
+                                         steps=40_000, burnin=1_000, batches=20)
+        fk_rc = CategoricalPopulationDynamics.ResilienceCore.furstenberg_kesten(
+            Random.Xoshiro(707), sks_small.matrices, sks_small.weights;
+            steps=40_000, burnin=1_000, batches=20)
+        @test fk_cpd.log_lambda_s == fk_rc.log_lambda_s
+        @test fk_cpd.lambda_s == fk_rc.lambda_s
+        @test fk_cpd.se == fk_rc.se
+        @test fk_cpd.ci_lower <= fk_cpd.log_lambda_s <= fk_cpd.ci_upper
+
+        # Non-commuting small-noise agreement: Tuljapurkar approximation matches FK Monte Carlo
+        B_base = [0.1 2.2 4.0;
+                  0.45 0.2 0.0;
+                  0.0 0.55 0.6]
+        B1 = B_base .+ [0.0 0.25 -0.10; 0.04 -0.02 0.0; 0.0 0.03 0.04]
+        B2 = B_base .- [0.0 0.25 -0.10; 0.04 -0.02 0.0; 0.0 0.03 0.04]
+        @test B1 * B2 != B2 * B1  # genuinely non-commuting
+        sks_nc = StochasticKernelSet([B1, B2], [0.5, 0.5])
+
+        tg_nc = tuljapurkar_growth_rate(sks_nc)
+        fk_nc = furstenberg_kesten_rate(sks_nc; steps=120_000, burnin=2_000, batches=24,
+                                        rng=Random.Xoshiro(808))
+        @test abs(fk_nc.log_lambda_s - tg_nc.log_lambda_tuljapurkar) < 2e-3
+        @test fk_nc.log_lambda_s < tg_nc.log_lambda_0
+        # Tuljapurkar approximation captures the variance penalty better than log λ₀
+        @test abs(fk_nc.log_lambda_s - tg_nc.log_lambda_tuljapurkar) <
+              abs(fk_nc.log_lambda_s - tg_nc.log_lambda_0)
+    end
 end

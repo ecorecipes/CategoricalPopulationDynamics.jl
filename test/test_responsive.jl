@@ -160,8 +160,17 @@ end
     local_dd = respond(life,
         :breeding => ctx -> exp(-0.01 * ctx.n[:adult]),
         :surviving => ctx -> 1.0 / (1.0 + 0.005 * sum(ctx.n)))
-    two_patches = stratify(local_dd, [:north, :south])
+    # Default scope = :global sees aggregate totals across strata (e.g. disease states in one colony)
+    global_two = stratify(local_dd, [:north, :south])
     n_north, n_south = [10.0, 100.0], [10.0, 5.0]
+    ctx_global = context(global_two, vcat(n_north, n_south), NamedTuple(), nothing)
+    A_global = to_matrix(global_two, ctx_global)
+    A_total = to_matrix(local_dd, context(local_dd, n_north .+ n_south, NamedTuple(), nothing))
+    @test A_global[1:2, 1:2] ≈ A_total && A_global[3:4, 3:4] ≈ A_total
+    @test_throws ArgumentError stratify(local_dd, [:north, :south]; scope = :invalid)
+
+    # Explicit scope = :stratum scopes local density dependence per spatial patch
+    two_patches = stratify(local_dd, [:north, :south]; scope = :stratum)
     ctx_both = context(two_patches, vcat(n_north, n_south), NamedTuple(), nothing)
     A_both = to_matrix(two_patches, ctx_both)
     A_north = to_matrix(local_dd, context(local_dd, n_north, NamedTuple(), nothing))
@@ -179,7 +188,7 @@ end
     @test A_exp[3, 5] ≈ A_south[1, 2]           # south breeding sees south adults (=5), not north (=100)
     @test A_exp[5, 5] ≈ A_south[2, 2]           # south survival sees sum(south) = 4+6+5 = 15
 
-    nested_strata = stratify(two_patches, [:young, :old])
+    nested_strata = stratify(two_patches, [:young, :old]; scope = :stratum)
     ctx_nest = context(nested_strata, [10.0, 100.0, 10.0, 5.0, 2.0, 1.0, 3.0, 50.0], NamedTuple(), nothing)
     A_nest = to_matrix(nested_strata, ctx_nest)
     @test A_nest[1:2, 1:2] ≈ A_north
@@ -189,11 +198,11 @@ end
 
     # Inflow routing: default first stratum vs explicit `inflow_strata`, with stratum-scoped ctx.n
     local_inflow = inflow(life, :juvenile => ctx -> 0.2 * ctx.n[:adult])
-    strat_first = stratify(local_inflow, [:north, :south])
+    strat_first = stratify(local_inflow, [:north, :south]; scope = :stratum)
     @test [p.first for p in strat_first.inflows] == [:juvenile_north]
     @test CategoricalPopulationDynamics._inflows(strat_first, context(strat_first, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
           [0.2 * 100.0, 0.0, 0.0, 0.0]
-    strat_all = stratify(local_inflow, [:north, :south]; inflow_strata = [:north, :south])
+    strat_all = stratify(local_inflow, [:north, :south]; inflow_strata = [:north, :south], scope = :stratum)
     @test [p.first for p in strat_all.inflows] == [:juvenile_north, :juvenile_south]
     @test CategoricalPopulationDynamics._inflows(strat_all, context(strat_all, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
           [0.2 * 100.0, 0.0, 0.2 * 5.0, 0.0]

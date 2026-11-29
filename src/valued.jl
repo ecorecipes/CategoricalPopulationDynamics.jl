@@ -31,6 +31,12 @@ struct ValuedProjectionNet{T<:Real}
     transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}
 end
 
+# Promote Integer/Rational values to Float64 while preserving floating-point types
+# (Float32, Float64, BigFloat) and non-AbstractFloat Real types such as ForwardDiff.Dual.
+_valued_eltype(::Type{T}) where {T<:Real} =
+    (T <: Integer || T <: Rational) ? Float64 : T
+_net_eltype(::ValuedProjectionNet{T}) where {T} = T
+
 function _build_valued_net(stage_names::AbstractVector{Symbol},
         transition_values::AbstractDict{Symbol, <:AbstractVector})
     net = LabelledProjectionNet()
@@ -77,13 +83,12 @@ function ValuedProjectionNet(stage_names::AbstractVector{Symbol},
         end
     end
 
-    T = isempty(all_vals) ? Float64 : promote_type(map(typeof, all_vals)...)
-    T = T <: AbstractFloat ? T : Float64
+    T = isempty(all_vals) ? Float64 : _valued_eltype(promote_type(map(typeof, all_vals)...))
 
     # Store transition values with promoted type
     tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}()
     for (tname_val, entries) in transitions
-        tv[tname_val] = [((from => to) => T(val)) for ((from, to), val) in entries]
+        tv[tname_val] = [((from => to) => convert(T, val)) for ((from, to), val) in entries]
     end
 
     # Build the real multi-stage, multi-transition LabelledProjectionNet
@@ -167,10 +172,10 @@ function _merge_two(a::ValuedProjectionNet{Ta}, b::ValuedProjectionNet{Tb}) wher
 
     merged_tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}()
     for (k, v) in a.transition_values
-        merged_tv[k] = [((e.first.first => e.first.second) => T(e.second)) for e in v]
+        merged_tv[k] = [((e.first.first => e.first.second) => convert(T, e.second)) for e in v]
     end
     for (k, v) in b.transition_values
-        merged_tv[k] = [((e.first.first => e.first.second) => T(e.second)) for e in v]
+        merged_tv[k] = [((e.first.first => e.first.second) => convert(T, e.second)) for e in v]
     end
 
     stages = copy(a.stage_names)
@@ -238,15 +243,14 @@ function map_values(f, vnet::ValuedProjectionNet{T}, tname::Symbol) where {T}
 
     # Determine new element type
     new_vals = [e.second for e in new_entries]
-    S = isempty(new_vals) ? T : promote_type(T, map(typeof, new_vals)...)
-    S = S <: AbstractFloat ? S : Float64
+    S = isempty(new_vals) ? T : _valued_eltype(promote_type(T, map(typeof, new_vals)...))
 
     new_tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, S}}}()
     for (k, v) in vnet.transition_values
         if k == tname
-            new_tv[k] = [((e.first.first => e.first.second) => S(e.second)) for e in new_entries]
+            new_tv[k] = [((e.first.first => e.first.second) => convert(S, e.second)) for e in new_entries]
         else
-            new_tv[k] = [((e.first.first => e.first.second) => S(e.second)) for e in v]
+            new_tv[k] = [((e.first.first => e.first.second) => convert(S, e.second)) for e in v]
         end
     end
 

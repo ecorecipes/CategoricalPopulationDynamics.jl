@@ -1,13 +1,17 @@
 """
 Environmental stochasticity via the Rand(C) construction.
 
-Implements weighted iid kernel collections and stochastic growth-rate diagnostics:
+Implements weighted iid kernel collections and stochastic growth-rate diagnostics backed by
+`ResilienceCore.furstenberg_kesten` and `ResilienceCore.tuljapurkar_growth_rate`:
 - `StochasticKernelSet`: weighted iid kernel collection
-- `stochastic_growth_rate`: top Lyapunov exponent
+- `furstenberg_kesten_rate` & `stochastic_growth_rate`: top Furstenberg–Kesten Lyapunov exponent
   `log(λ_s) = lim_{T→∞} (1/T) log ‖A_{eₜ} ⋯ A_{e₁} n₀‖`
   (reduces to `exp(E[log λ(K_e)])` only for 1D or commuting matrices with a shared
   dominant eigenvector)
-- `tuljapurkar_bound`: upper bound `λ_s ≤ ρ(E[K])` for iid nonnegative kernels
+- `tuljapurkar_growth_rate`: small-noise Tuljapurkar (1982) approximation
+  `log λ_s ≈ log λ₀ − τ² / (2 λ₀²)`
+- `tuljapurkar_bound`: Cohen–Tuljapurkar upper bound `λ_s ≤ ρ(E[K])` together with the
+  Tuljapurkar small-noise approximation fields
 - `variance_decomposition`: environmental variance of per-environment dominant eigenvalues
   `Var_env[λ(K_e)]` (environmental component only; does not estimate demographic variance)
 
@@ -109,36 +113,100 @@ function expected_kernel(sks::StochasticKernelSet)
 end
 
 # ---------------------------------------------------------------------------
-# Stochastic growth rate: top Lyapunov exponent (Furstenberg–Kesten)
-# Note: λ_s = exp(E[log λ(K_e)]) holds in general only for 1D or commuting
-# matrices sharing a dominant eigenvector; for non-commuting matrices the
-# random matrix product must be evaluated directly.
+# Stochastic growth rate: Furstenberg–Kesten Lyapunov exponent &
+# Tuljapurkar (1982) small-noise approximation (delegated to ResilienceCore)
 # ---------------------------------------------------------------------------
+
+"""
+    tuljapurkar_growth_rate(sks::StochasticKernelSet) -> NamedTuple
+
+Small-noise Tuljapurkar (1982) approximation to the stochastic growth rate of `sks`,
+delegating directly to `ResilienceCore.tuljapurkar_growth_rate(sks.matrices, sks.weights)`.
+
+Returns `(log_lambda_0, log_lambda_tuljapurkar, lambda_tuljapurkar, tau_squared)`.
+"""
+function tuljapurkar_growth_rate(sks::StochasticKernelSet)
+    return ResilienceCore.tuljapurkar_growth_rate(sks.matrices, sks.weights)
+end
+
+function furstenberg_kesten(rng::AbstractRNG, sks::StochasticKernelSet;
+                            steps::Integer = 20_000,
+                            burnin::Integer = 1_000,
+                            batches::Integer = 20)
+    return ResilienceCore.furstenberg_kesten(rng, sks.matrices, sks.weights;
+                                             steps = steps, burnin = burnin, batches = batches)
+end
+
+function furstenberg_kesten(sks::StochasticKernelSet; kwargs...)
+    return furstenberg_kesten(Random.default_rng(), sks; kwargs...)
+end
+
+"""
+    furstenberg_kesten_rate(sks::StochasticKernelSet;
+                            steps=20_000, burnin=1_000, batches=20,
+                            rng=Random.default_rng()) -> NamedTuple
+    furstenberg_kesten_rate(rng::AbstractRNG, sks::StochasticKernelSet;
+                            steps=20_000, burnin=1_000, batches=20) -> NamedTuple
+
+Estimate the top Furstenberg–Kesten Lyapunov exponent `log λ_s` and stochastic growth rate
+`λ_s` of `sks` by delegating to `ResilienceCore.furstenberg_kesten`.
+
+Returns a `NamedTuple` with fields `(log_lambda_s, lambda_s, se, ci_lower, ci_upper)`.
+"""
+function furstenberg_kesten_rate(rng::AbstractRNG, sks::StochasticKernelSet;
+                                 steps::Integer = 20_000,
+                                 burnin::Integer = 1_000,
+                                 batches::Integer = 20)
+    fk = ResilienceCore.furstenberg_kesten(rng, sks.matrices, sks.weights;
+                                           steps = steps, burnin = burnin, batches = batches)
+    se = (batches > 1 && isfinite(fk.log_lambda_s)) ? fk.se : NaN
+    # Guard zero-variance deterministic runs against O(batch_len * eps) summation drift
+    round_floor = max(Float64(steps) / max(Float64(batches), 1.0), 1.0) *
+                  eps(max(1.0, abs(fk.log_lambda_s)))
+    half_width = isfinite(se) ? max(1.96 * se, round_floor) : NaN
+    ci_lo = isfinite(fk.log_lambda_s) && isfinite(half_width) ? fk.log_lambda_s - half_width : NaN
+    ci_hi = isfinite(fk.log_lambda_s) && isfinite(half_width) ? fk.log_lambda_s + half_width : NaN
+    return (
+        log_lambda_s = fk.log_lambda_s,
+        lambda_s = fk.lambda_s,
+        se = se,
+        ci_lower = ci_lo,
+        ci_upper = ci_hi,
+    )
+end
+
+function furstenberg_kesten_rate(sks::StochasticKernelSet;
+                                 steps::Integer = 20_000,
+                                 burnin::Integer = 1_000,
+                                 batches::Integer = 20,
+                                 rng::AbstractRNG = Random.default_rng())
+    return furstenberg_kesten_rate(rng, sks; steps = steps, burnin = burnin, batches = batches)
+end
 
 """
     stochastic_growth_rate(sks::StochasticKernelSet;
                            horizon=10_000, burn_in=1000, n_replicates=5,
                            rng=Random.default_rng())
 
-Estimate the stochastic growth rate λ_s via simulation of a random matrix
-product.
+Estimate the stochastic growth rate λ_s via `ResilienceCore.furstenberg_kesten` (top
+Furstenberg–Kesten Lyapunov exponent over `n_replicates` batches of `horizon` steps after
+`burn_in` relaxation steps):
 
-The stochastic growth rate is given by the top Lyapunov exponent (Furstenberg–Kesten):
     log(λ_s) = lim_{T→∞} (1/T) · log ‖A_{eₜ} ⋯ A_{e₁} n₀‖
 
-where environments `eₜ` are drawn iid from the weight distribution. (This simplifies to
-`exp(E[log λ(K_e)])` only in 1D or when the matrices commute with a shared dominant
-eigenvector.) If a trajectory reaches extinction (`sum(v_new) <= 0`), its log growth rate
-is recorded as `-Inf` (`lambda_s = 0.0`) rather than dividing `0.0 / 0`.
+where environments `eₜ` are drawn iid from the weight distribution. If a trajectory reaches
+extinction (`‖v_new‖ == 0`), its log growth rate is recorded as `-Inf` (`lambda_s = 0.0`)
+rather than dividing `0.0 / 0`.
 
 Returns a NamedTuple with:
 - `lambda_s`: estimated stochastic growth rate
 - `log_lambda_s`: log of stochastic growth rate (Lyapunov exponent)
-- `se`: standard error across replicates (`NaN` if `n_replicates == 1` or extinct)
+- `se`: batch standard error (`NaN` if `n_replicates == 1` or extinct)
 - `ci_lower`, `ci_upper`: 95% confidence interval for `log(λ_s)`
 - `horizon`, `burn_in`, `n_replicates`: simulation parameters used
 
 ## References
+- Furstenberg & Kesten (1960), "Products of Random Matrices"
 - Tuljapurkar (1990), "Population Dynamics in Variable Environments"
 """
 function stochastic_growth_rate(sks::StochasticKernelSet;
@@ -146,88 +214,45 @@ function stochastic_growth_rate(sks::StochasticKernelSet;
                                 burn_in::Int=1000,
                                 n_replicates::Int=5,
                                 rng::AbstractRNG=Random.default_rng())
-    n = state_dim(sks)
-    cum_weights = cumsum(sks.weights)
+    horizon >= 1 || throw(ArgumentError("horizon must be >= 1, got $horizon"))
+    burn_in >= 0 || throw(ArgumentError("burn_in must be >= 0, got $burn_in"))
+    n_replicates >= 1 || throw(ArgumentError("n_replicates must be >= 1, got $n_replicates"))
 
-    log_lambdas = Float64[]
-    for _ in 1:n_replicates
-        # Random initial vector (positive)
-        v = rand(rng, n)
-        v ./= sum(v)
-
-        log_growth_sum = 0.0
-        count = 0
-        extinct = false
-        for t in 1:(horizon + burn_in)
-            # Sample environment
-            u = rand(rng)
-            e = searchsortedfirst(cum_weights, u)
-            e = clamp(e, 1, length(sks.matrices))
-
-            # Apply matrix
-            v_new = sks.matrices[e] * v
-            total = sum(v_new)
-            if total > 0
-                v_new ./= total
-                if t > burn_in
-                    log_growth_sum += log(total)
-                    count += 1
-                end
-            else
-                extinct = true
-                break
-            end
-            v = v_new
-        end
-        if extinct || count == 0
-            push!(log_lambdas, -Inf)
-        else
-            push!(log_lambdas, log_growth_sum / count)
-        end
-    end
-
-    mean_log_λ = sum(log_lambdas) / length(log_lambdas)
-    se = if length(log_lambdas) > 1 && all(isfinite, log_lambdas)
-        std_dev = sqrt(sum((x - mean_log_λ)^2 for x in log_lambdas) / (length(log_lambdas) - 1))
-        std_dev / sqrt(length(log_lambdas))
-    else
-        NaN
-    end
+    total_steps = horizon * n_replicates
+    fk = furstenberg_kesten_rate(rng, sks; steps = total_steps, burnin = burn_in, batches = n_replicates)
 
     return (
-        lambda_s = exp(mean_log_λ),
-        log_lambda_s = mean_log_λ,
-        se = se,
-        ci_lower = isfinite(se) ? mean_log_λ - 1.96 * se : NaN,
-        ci_upper = isfinite(se) ? mean_log_λ + 1.96 * se : NaN,
+        lambda_s = fk.lambda_s,
+        log_lambda_s = fk.log_lambda_s,
+        se = fk.se,
+        ci_lower = fk.ci_lower,
+        ci_upper = fk.ci_upper,
         horizon = horizon,
         burn_in = burn_in,
-        n_replicates = n_replicates
+        n_replicates = n_replicates,
     )
 end
 
 # ---------------------------------------------------------------------------
-# Tuljapurkar's bound: λ_s ≤ ρ(E[K])
+# Tuljapurkar's bound: λ_s ≤ ρ(E[K]) + small-noise approximation
 # ---------------------------------------------------------------------------
 
 """
     tuljapurkar_bound(sks::StochasticKernelSet)
 
-Compute the Cohen–Tuljapurkar upper bound on the stochastic growth rate for iid
-nonnegative kernels:
-    λ_s ≤ ρ(E[K])
-
-where `ρ` denotes the spectral radius (dominant eigenvalue).
-
-This follows from Jensen's inequality applied to the concave scalar logarithm on the
-expected 1-norm of the random matrix product (`E[log ‖A_{eₜ}⋯A_{e₁} n₀‖₁] ≤ log E[‖A_{eₜ}⋯A_{e₁} n₀‖₁] = log ‖E[K]ᵗ n₀‖₁`
-by iid independence and linearity of expectation for nonnegative matrices), dividing by `t`
-and letting `t → ∞`. (Note: `log ρ(·)` itself is **not** concave on nonnegative matrices.)
+Compute the Cohen–Tuljapurkar upper bound `λ_s ≤ ρ(E[K])` and the Tuljapurkar (1982)
+small-noise approximation `log λ_s ≈ log λ₀ − τ² / (2 λ₀²)` via
+`ResilienceCore.tuljapurkar_growth_rate`.
 
 Returns a NamedTuple with:
 - `bound`: ρ(E[K]) — upper bound on λ_s
 - `is_primitive`: whether E[K] is primitive
 - `expected_kernel`: the mean kernel E[K]
+- `log_lambda_0`: `log ρ(E[K])`
+- `log_lambda_tuljapurkar`: small-noise Tuljapurkar approximation to `log λ_s` (`NaN` if
+  `E[K]` lacks a positive non-defective real dominant eigenvalue)
+- `lambda_tuljapurkar`: `exp(log_lambda_tuljapurkar)`
+- `tau_squared`: small-noise environmental variance `τ² = Σ_k p_k (vᵀ (A_k - Ā) w)²`
 
 ## Assumptions (for the bound to be valid)
 - Environments are iid
@@ -236,13 +261,38 @@ Returns a NamedTuple with:
 """
 function tuljapurkar_bound(sks::StochasticKernelSet)
     E_K = expected_kernel(sks)
-    evals = eigvals(E_K)
-    ρ = maximum(abs.(evals))
-
-    # Check primitivity: irreducible + aperiodic
     is_prim = _is_primitive(E_K)
 
-    return (bound=ρ, is_primitive=is_prim, expected_kernel=E_K)
+    tulj = try
+        ResilienceCore.tuljapurkar_growth_rate(sks.matrices, sks.weights)
+    catch e
+        e isa ArgumentError || rethrow()
+        nothing
+    end
+
+    if tulj !== nothing
+        ρ = exp(tulj.log_lambda_0)
+        return (
+            bound = ρ,
+            is_primitive = is_prim,
+            expected_kernel = E_K,
+            log_lambda_0 = tulj.log_lambda_0,
+            log_lambda_tuljapurkar = tulj.log_lambda_tuljapurkar,
+            lambda_tuljapurkar = tulj.lambda_tuljapurkar,
+            tau_squared = tulj.tau_squared,
+        )
+    else
+        ρ = maximum(abs.(eigvals(E_K)))
+        return (
+            bound = ρ,
+            is_primitive = is_prim,
+            expected_kernel = E_K,
+            log_lambda_0 = ρ > 0.0 ? log(ρ) : -Inf,
+            log_lambda_tuljapurkar = NaN,
+            lambda_tuljapurkar = NaN,
+            tau_squared = NaN,
+        )
+    end
 end
 
 function _bool_mat_mul(X::Matrix{Int}, Y::Matrix{Int})
