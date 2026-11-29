@@ -464,17 +464,73 @@ end
 _pull_back(m::_WrittenFor, r::_RefinedResponse) = _WrittenFor(m.f, m.names, m.parent[r.parent])
 _pull_back(m, r::_RefinedResponse) = _WrittenFor(m, r.names, r.parent)
 
+# A response (or inflow) scoped to a single stratum of a stratified net.
+# Resolves the stratum's stages and group names dynamically through `ctx.n.groups`,
+# so it composes cleanly through subsequent `expand_stage`, `stratify`, and `PoolView`
+# wrappers without hardcoded index offsets.
+struct _StratumScoped{F}
+    f::F
+    stratum_stages::Vector{Symbol}
+    group_map::Dict{Symbol, Symbol}
+end
+
+function _stratum_context(ctx::ResponseContext, stratum_stages::Vector{Symbol},
+                          group_map::Dict{Symbol, Symbol})
+    n = ctx.n
+    n isa StageVector || return ctx
+    idx = Int[]
+    for s in stratum_stages
+        append!(idx, n.groups[s])
+    end
+    pos = Dict{Int, Int}()
+    for (local_i, global_i) in enumerate(idx)
+        pos[global_i] = local_i
+    end
+    local_groups = Dict{Symbol, Vector{Int}}()
+    for (g, sg) in group_map
+        haskey(n.groups, sg) || continue
+        local_groups[g] = [pos[gi] for gi in n.groups[sg]]
+    end
+    return ResponseContext(StageVector(view(n.values, idx), local_groups), ctx.pool, ctx.env)
+end
+
+(s::_StratumScoped)(ctx::ResponseContext) = s.f(_stratum_context(ctx, s.stratum_stages, s.group_map))
+
 # `parent[i]`: the position, among the stages `names` the net had, of the one stage `i` descends from.
 _refine(f, parent::Vector{Int}, names::Vector{Symbol}) = _RefinedResponse(f, parent, names)
 _refine(r::_RefinedResponse, parent::Vector{Int}, names::Vector{Symbol}) =
     _RefinedResponse(r.f, r.parent[parent], r.names)
+
+_refine_stratum(f, parent::Vector{Int}, names::Vector{Symbol},
+                stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}) =
+    _RefinedResponse(_StratumScoped(f, stratum_stages, group_map), parent, names)
+_refine_stratum(r::_RefinedResponse, parent::Vector{Int}, names::Vector{Symbol},
+                stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}) =
+    _RefinedResponse(_StratumScoped(r.f, stratum_stages, group_map), r.parent[parent], r.names)
+
+function _merge_meshes(ma::Vector{_Mesh}, mb::Vector{_Mesh})
+    out = copy(ma)
+    by_name = Dict(m.name => m for m in out)
+    for m in mb
+        existing = get(by_name, m.name, nothing)
+        if existing === nothing
+            push!(out, m)
+            by_name[m.name] = m
+        elseif existing != m
+            throw(ArgumentError(
+                "conflicting definitions for mesh :$(m.name) when merging nets"))
+        end
+    end
+    return out
+end
 
 function _merge_two(a::ResponsiveProjectionNet, b::ResponsiveProjectionNet)
     base = _merge_two(a.base, b.base)
     groups = merge(a.groups, b.groups)
     return ResponsiveProjectionNet(base; responses = vcat(a.responses, b.responses),
         inflows = vcat(a.inflows, b.inflows), after = vcat(a.after, b.after),
-        fecundity = union(a.fecundity, b.fecundity), groups = groups, meshes = vcat(a.meshes, b.meshes))
+        fecundity = union(a.fecundity, b.fecundity), groups = groups,
+        meshes = _merge_meshes(a.meshes, b.meshes))
 end
 _merge_two(a::ResponsiveProjectionNet, b::ValuedProjectionNet) = _merge_two(a, ResponsiveProjectionNet(b))
 _merge_two(a::ValuedProjectionNet, b::ResponsiveProjectionNet) = _merge_two(ResponsiveProjectionNet(a), b)
@@ -553,7 +609,7 @@ function expand_stages(net::ResponsiveProjectionNet, durations::Pair{Symbol, <:I
 end
 
 """
-    stratify(net::ResponsiveProjectionNet, strata; coupling = Dict(), sep = "_")
+    stratify(net::ResponsiveProjectionNet, strata; coupling = Dict(), sep = "_", inflow_strata = [first(strata)])
 
 Replicate a responsive net across `strata` and return a responsive net. The stages,
 transitions and values are those that the valued method of [`stratify`](@ref) gives for
@@ -562,39 +618,60 @@ the net underneath: stage `s` becomes `s_k` in each stratum `k`, transition `t` 
 What is attached to `net` is carried along:
 
 - **Responses**: a response on `t` applies to every transition derived from `t`, within
-  each stratum and between strata. A response attached before the stratification is read
-  against the stages it was written for. If it returns a matrix, the matrix is laid out
-  over those earlier stages, and the entry of the stratified net from stage `j` to stage
-  `i` is multiplied by `M[p(i), p(j)]`, where `p` gives the earlier stage of which a stage
-  is a copy, in any stratum (`p(s_k) = s`). If it returns a function of stage names, the
-  function is called with the earlier names (`:adult`, not `:adult_infected`). If it
-  returns a number, the number is used unchanged. This holds through any number of
-  refinements by `stratify` and [`expand_stage`](@ref).
-- **Inflows** into a stage `s` enter its copy in the first stratum, `s_k` with
-  `k = first(strata)`.
+  each stratum and between strata. Responses attached *before* stratification are scoped
+  to their **source stratum**'s own stages (`ctx.n[:adult]`, `sum(ctx.n)`, and positional
+  indices read only the source stratum), so local self-density-dependence stays local per
+  stratum rather than becoming a global sum across strata. If a response returns a matrix,
+  it is laid out over the earlier stages and pulled back via `M[p(i), p(j)]`; if it returns
+  a function of stage names, it is called with the earlier names. Responses attached *after*
+  stratification receive the full stratified `ctx`.
+- **Inflows**: inflows into a stage `s` enter `s_k` for each stratum `k` in `inflow_strata`
+  (default `[first(strata)]`; pass `inflow_strata = strata` to replicate inflows across all
+  strata), with each inflow's `ctx.n` scoped to stratum `k`.
 - **Births**: every transition derived from a transition marked by [`births`](@ref) is
   marked.
 - **After-step maps** are kept as they are, and receive the stage vector of the
   stratified net.
 - **Meshes**: each mesh `m` becomes one mesh per stratum `k`, `stratum_stage(m, k)`, whose
   cells are the copies of its cells in that stratum.
-- **Group totals**: in `ctx.n` and in pool contributions written with stage names, every
-  name that was valid before now stands for its total over all strata (`ctx.n[:adult]` is
-  the adults of every stratum). `name_k` gives that total within stratum `k`, and the name
-  of a stratum, `k`, gives everything in that stratum unless the name was already in use.
+- **Group totals**: in `context(strat, n, pool, env)` and in pool contributions written with
+  stage names, every name that was valid before stands for its total over all strata
+  (`ctx.n[:adult]` is the adults of every stratum), `name_k` gives that total within
+  stratum `k`, and the name of a stratum, `k`, gives everything in that stratum unless the
+  name was already in use.
 """
 function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
-        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_")
+        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_",
+        inflow_strata::AbstractVector{Symbol} = Symbol[first(strata)])
     base = stratify(net.base, strata; coupling, sep)
+    all(k -> k in strata, inflow_strata) || throw(ArgumentError(
+        "inflow_strata $(inflow_strata) must be a subset of strata $(strata)"))
     m = length(stage_names(net))
     derived = Set(_ordered_transition_names(base))
-    # a response on a transition applies to every transition derived from it
-    names_from(t) = [stratum_transition(t, kf, kt; sep) for kf in strata for kt in strata
-                     if stratum_transition(t, kf, kt; sep) in derived]
     # stage (j - 1) * m + i is stage i in stratum j; what the responses return is read accordingly
     parent = repeat(1:m, length(strata))
     old = stage_names(net)
-    responses = Pair{Symbol, Any}[d => _refine(f, parent, old) for (t, f) in net.responses for d in names_from(t)]
+    # Per-stratum stage names and group-name remapping for scoping pre-existing responses/inflows
+    stratum_stages_map = Dict{Symbol, Vector{Symbol}}(
+        k => [stratum_stage(s, k; sep) for s in old] for k in strata)
+    group_map_by_stratum = Dict{Symbol, Dict{Symbol, Symbol}}(
+        k => Dict{Symbol, Symbol}(g => stratum_stage(g, k; sep) for g in keys(net.groups))
+        for k in strata)
+
+    # A response on transition `t` applies to every transition derived from `t`,
+    # scoped to the source stratum `kf` so local density dependence stays local per stratum.
+    responses = Pair{Symbol, Any}[]
+    for (t, f) in net.responses
+        for kf in strata, kt in strata
+            d = stratum_transition(t, kf, kt; sep)
+            d in derived || continue
+            push!(responses, d => _refine_stratum(
+                f, parent, old, stratum_stages_map[kf], group_map_by_stratum[kf]))
+        end
+    end
+
+    names_from(t) = [stratum_transition(t, kf, kt; sep) for kf in strata for kt in strata
+                     if stratum_transition(t, kf, kt; sep) in derived]
     fecundity = Symbol[d for t in net.fecundity for d in names_from(t)]
     groups = Dict{Symbol, Vector{Int}}()
     for (g, idx) in net.groups
@@ -606,8 +683,10 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
     for (j, stratum) in enumerate(strata)
         haskey(groups, stratum) || (groups[stratum] = collect(((j - 1) * m + 1):(j * m)))
     end
-    # inflows enter the first stratum
-    inflows = Pair{Symbol, Any}[stratum_stage(s, first(strata); sep) => f for (s, f) in net.inflows]
+    # Inflows route to each stratum in `inflow_strata` (default: first stratum), scoped to that stratum
+    inflows = Pair{Symbol, Any}[
+        stratum_stage(s, k; sep) => _StratumScoped(f, stratum_stages_map[k], group_map_by_stratum[k])
+        for k in inflow_strata for (s, f) in net.inflows]
     meshes = _Mesh[_Mesh((stratum_stage(m.name, k; sep), m.domain, [stratum_stage(c, k; sep) for c in m.cells]))
                    for k in strata for m in net.meshes]
     return ResponsiveProjectionNet(base; responses, inflows, after = net.after, fecundity, groups, meshes)

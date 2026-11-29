@@ -4,12 +4,13 @@ A Julia package for categorical and functorial approaches to structured populati
 
 ## Features
 
-- **Projection nets**: `LabelledProjectionNet` and `ValuedProjectionNet` for categorical specification of population models
-- **Kan extensions**: left and right Kan extensions for coarsening and refining state spaces
-- **Stratification**: spatial stratification via Kronecker products, with commutativity guarantees
-- **Composition**: compose models via undirected wiring diagrams and structured cospans
-- **Time-lagged models**: functorial lag expansion (`lag_expand`) with delay endofunctor
-- **Lowering/lifting**: convert between categorical nets and concrete matrix/IPM models
+- **Projection nets**: `LabelledProjectionNet` and `ValuedProjectionNet` for categorical specification of structured population models, with stage expansion (`expand_stage`) and named stratification (`stratify`)
+- **Responsive nets & pooled systems**: `ResponsiveProjectionNet` (`respond`, `inflow`, `after_step`, `births`, `meshes`), `Pool`, and `PooledProjectionSystem` for state- and environment-dependent demographic models without hand-written simulation loops
+- **Open communities (UWD composition)**: `OpenCommunity`, `species`, `community`, `subcommunity`, and Catlab's `compose` for composing multi-species communities along undirected wiring diagrams (with nested composites, shared/private pools, and deterministic or demographic-stochastic `advance`)
+- **Discretisation & coarsening**: quadrature discretisation (`left_kan_extension`: midpoint, trapezoidal, Simpson), piecewise-constant embedding (`right_kan_extension`), and uniform or measure-weighted functorial `coarsen`
+- **Stratification & time lags**: spatial/trait stratification via Kronecker products (`stratify`), lag expansion (`lag_expand`, `lag_stratify`), and timescale nesting (`TimescaleEmbedding`, `nest`, `⋉`)
+- **Environmental stochasticity**: `StochasticKernelSet`, `stochastic_growth_rate`, `tuljapurkar_bound`, and `variance_decomposition`
+- **Cross-backend lowering/lifting**: lower one categorical specification to matrix (`MPMTarget`, `StateDependentMPMTarget`, `DemographicMPMTarget`), integral (`IPMTarget`, `CoupledIPMTarget`, `DemographicIPMTarget`), continuous-time ODE/DDE/CTMC (`FiniteStateDynamicsTarget`, `DemographicFiniteStateTarget`, `ContinuousIPMTarget`, `PSPMTarget`), and individual-based Ark ECS (`IBMStageTarget`) backends
 
 ## Quick Start
 
@@ -17,20 +18,36 @@ A Julia package for categorical and functorial approaches to structured populati
 using CategoricalPopulationDynamics
 using StructuredPopulationCore: lambda
 
-# Define a valued projection net
-vnet = ValuedProjectionNet([:seed, :small, :large],
-    :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                  (:small => :small) => 0.3, (:large => :large) => 0.7],
-    :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+# 1. Define a valued projection net and attach density-dependent responses
+life = ValuedProjectionNet([:seedling, :adult],
+    :establishing => [(:seedling => :adult) => 0.30],
+    :persisting   => [(:adult => :adult) => 0.50],
+    :seeding      => [(:adult => :seedling) => 6.0])
 
-# Materialize to a projection matrix
-A = to_matrix(vnet)
-println("λ = ", lambda(A))
+A = to_matrix(life)
+println("Density-independent λ = ", lambda(A))
 
-# Time-lag expansion
-vnet_lag = lag_expand(vnet, Dict(:fecundity => 1))
-A_lag = to_matrix(vnet_lag)
-println("Lagged λ = ", lambda(A_lag))
+# 2. Wrap into a ResponsiveProjectionNet and OpenCommunity
+crowding(ctx) = max(0.0, 1 - ctx.pool.space / 1000.0)
+grass_net = births(respond(life, :seeding => crowding), :seeding)
+grass = species(:grass, grass_net; occupies = [:space => [:seedling => 0.1, :adult => 1.0]])
+
+shrub_life = ValuedProjectionNet([:seedling, :juvenile, :adult],
+    :establishing => [(:seedling => :juvenile) => 0.30],
+    :maturing     => [(:juvenile => :adult) => 0.50],
+    :persisting   => [(:adult => :adult) => 0.95],
+    :seeding      => [(:adult => :seedling) => 3.0])
+shrub = species(:shrub, births(respond(shrub_life, :seeding => crowding), :seeding);
+                occupies = [:space => [0.1, 1.0, 4.0]])
+
+# Compose along shared pools (or an explicit Catlab @relation UWD via `compose`)
+com = community(grass, shrub)
+n0 = state_vector(com, :grass => [50.0, 10.0], :shrub => [5.0, 0.0, 1.0])
+n1 = advance(com, n0, nothing)
+
+# 3. Time-lag expansion
+vnet_lag = lag_expand(life, Dict(:seeding => 1))
+println("Lagged λ = ", lambda(to_matrix(vnet_lag)))
 ```
 
 ## Vignettes

@@ -62,7 +62,10 @@ function _open(names, nets, aliases, contributions, ports, diagram)
                 after = net.after, fecundity = net.fecundity, groups = net.groups, meshes = meshes(net))
         end
     end
-    pool_order = copy(ports)
+    pool_order = Symbol[]
+    for p in ports
+        p in pool_order || push!(pool_order, p)
+    end
     for (pool, _, _) in contributions
         pool in pool_order || push!(pool_order, pool)
     end
@@ -195,11 +198,41 @@ function compose(d::UndirectedWiringDiagram, components::AbstractVector{<:OpenCo
     nj = nparts(d, :Junction)
     portjunction = [[junction(d, p) for p in boxports[b]] for b in 1:nb]
     outer = [junction(d, q; outer = true) for q in 1:nparts(d, :OuterPort)]
-    jnames = _junction_names(d, comps, portjunction, nj)
-    for j in 1:nj
-        # a junction that is not exposed gets a name nothing outside can clash with
-        j in outer || (jnames[j] = Symbol(jnames[j], "#", _JUNCTION_COUNTER[] += 1))
+    for b in 1:nb, (i, j) in enumerate(portjunction[b])
+        1 <= j <= nj || throw(ArgumentError("box $b port $i is not connected to a junction"))
     end
+    for (q, j) in enumerate(outer)
+        1 <= j <= nj || throw(ArgumentError("outer port $q is not connected to a junction"))
+    end
+
+    # Key pools by Catlab junction equivalence classes (union-find over 1:nj) rather than
+    # raw local port names, so distinct junctions never silently merge and components that
+    # expose the same junction on multiple outer ports properly identify attached junctions.
+    parent = collect(1:nj)
+    for b in 1:nb
+        c = comps[b]
+        seen = Dict{Symbol, Int}()
+        for (i, j) in enumerate(portjunction[b])
+            p = c.ports[i]
+            if haskey(seen, p)
+                _union_roots!(parent, seen[p], j)
+            else
+                seen[p] = j
+            end
+        end
+    end
+    roots = [_find_root!(parent, j) for j in 1:nj]
+    exposed_roots = Set(roots[j] for j in outer)
+
+    used = Set{Symbol}()
+    for c in comps
+        exposed_set = Set(c.ports)
+        for p in pool_names(c.system)
+            p in exposed_set || push!(used, p)
+        end
+    end
+
+    jnames = _junction_names(d, comps, portjunction, roots, exposed_roots, used, nj)
 
     names = Symbol[]
     nets = Dict{Symbol, ResponsiveProjectionNet}()
@@ -207,7 +240,7 @@ function compose(d::UndirectedWiringDiagram, components::AbstractVector{<:OpenCo
     contributions = Tuple{Symbol, Symbol, Any}[]
     for b in 1:nb
         c = comps[b]
-        rename = Dict(c.ports[i] => jnames[j] for (i, j) in enumerate(portjunction[b]))
+        rename = Dict(c.ports[i] => jnames[roots[j]] for (i, j) in enumerate(portjunction[b]))
         for name in c.names
             name in names && throw(ArgumentError("species :$name appears twice in the composite"))
             push!(names, name)
@@ -218,21 +251,56 @@ function compose(d::UndirectedWiringDiagram, components::AbstractVector{<:OpenCo
             push!(contributions, (get(rename, pool, pool), name, w))
         end
     end
-    return _open(names, nets, aliases, contributions, Symbol[jnames[j] for j in outer], d)
+    return _open(names, nets, aliases, contributions, Symbol[jnames[roots[j]] for j in outer], d)
 end
 
-function _junction_names(d, comps, portjunction, nj)
+function _junction_names(d, comps, portjunction, roots, exposed_roots, used, nj)
     vars = try
         subpart(d, :variable)
     catch
         nothing
     end
-    vars !== nothing && eltype(vars) == Symbol && return collect(Symbol, vars)
-    names = Vector{Symbol}(undef, nj)
-    for (b, js) in enumerate(portjunction), (i, j) in enumerate(js)
-        isassigned(names, j) || (names[j] = comps[b].ports[i])
+    has_vars = vars !== nothing && eltype(vars) == Symbol
+
+    base_name = Dict{Int, Symbol}()
+    if has_vars
+        for j in 1:nj
+            r = roots[j]
+            haskey(base_name, r) || (base_name[r] = Symbol(vars[j]))
+        end
+    else
+        for (b, js) in enumerate(portjunction), (i, j) in enumerate(js)
+            r = roots[j]
+            haskey(base_name, r) || (base_name[r] = comps[b].ports[i])
+        end
     end
-    return names
+
+    unique_roots = sort!(unique(roots))
+    jnames = Dict{Int, Symbol}()
+    for r in unique_roots
+        base = get(base_name, r, Symbol(:junction_, r))
+        if !(r in exposed_roots)
+            cand = Symbol(base, "#", _JUNCTION_COUNTER[] += 1)
+            while cand in used
+                cand = Symbol(base, "#", _JUNCTION_COUNTER[] += 1)
+            end
+            jnames[r] = cand
+            push!(used, cand)
+        elseif !(base in used)
+            jnames[r] = base
+            push!(used, base)
+        else
+            k = 2
+            cand = Symbol(base, "_", k)
+            while cand in used
+                k += 1
+                cand = Symbol(base, "_", k)
+            end
+            jnames[r] = cand
+            push!(used, cand)
+        end
+    end
+    return jnames
 end
 
 """
@@ -306,7 +374,8 @@ stages` pairs), as a `NamedTuple`; with `internal = true`, of all of its pools.
 function pool_totals(c::OpenCommunity, n::AbstractVector, env; internal::Bool = false)
     all_pools = pool_totals(c.system, _split(c, _state(c, n)), env)
     internal && return all_pools
-    return NamedTuple{Tuple(c.ports)}(Tuple(all_pools[p] for p in c.ports))
+    exposed = unique(c.ports)
+    return NamedTuple{Tuple(exposed)}(Tuple(all_pools[p] for p in exposed))
 end
 
 """

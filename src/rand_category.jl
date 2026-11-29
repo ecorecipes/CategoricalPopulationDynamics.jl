@@ -1,14 +1,17 @@
 """
 Environmental stochasticity via the Rand(C) construction.
 
-Formalizes the Lean `RandCategory.lean` and `EnvStochastic.lean` results:
-- `StochasticKernelSet`: weighted iid kernel collection (Lean: `StochEnv`)
-- `stochastic_growth_rate`: Lyapunov exponent λ_s = exp(E[log λ(K_{eₜ})])
-  (Lean: Result 98)
-- `tuljapurkar_bound`: upper bound ρ(E[K]) ≥ λ_s (Lean: Result 99)
-- `variance_decomposition`: environmental + demographic (Lean: Result 101)
+Implements weighted iid kernel collections and stochastic growth-rate diagnostics:
+- `StochasticKernelSet`: weighted iid kernel collection
+- `stochastic_growth_rate`: top Lyapunov exponent
+  `log(λ_s) = lim_{T→∞} (1/T) log ‖A_{eₜ} ⋯ A_{e₁} n₀‖`
+  (reduces to `exp(E[log λ(K_e)])` only for 1D or commuting matrices with a shared
+  dominant eigenvector)
+- `tuljapurkar_bound`: upper bound `λ_s ≤ ρ(E[K])` for iid nonnegative kernels
+- `variance_decomposition`: environmental variance of per-environment dominant eigenvalues
+  `Var_env[λ(K_e)]` (environmental component only; does not estimate demographic variance)
 
-## Model cube classification (Lean: Results 109–110)
+## Model cube classification
 
 The 8 model types arise from 3 binary axes:
 - Discretisation: continuous (Meas/Stoch) vs discrete (Mat/FinStoch)
@@ -106,8 +109,10 @@ function expected_kernel(sks::StochasticKernelSet)
 end
 
 # ---------------------------------------------------------------------------
-# Stochastic growth rate: Lyapunov exponent
-# Lean: Result 98 (λ_s = exp(E[log λ(K_{eₜ})]))
+# Stochastic growth rate: top Lyapunov exponent (Furstenberg–Kesten)
+# Note: λ_s = exp(E[log λ(K_e)]) holds in general only for 1D or commuting
+# matrices sharing a dominant eigenvector; for non-commuting matrices the
+# random matrix product must be evaluated directly.
 # ---------------------------------------------------------------------------
 
 """
@@ -118,21 +123,23 @@ end
 Estimate the stochastic growth rate λ_s via simulation of a random matrix
 product.
 
-The stochastic growth rate is the Lyapunov exponent:
+The stochastic growth rate is given by the top Lyapunov exponent (Furstenberg–Kesten):
     log(λ_s) = lim_{T→∞} (1/T) · log ‖A_{eₜ} ⋯ A_{e₁} n₀‖
 
-where environments `eₜ` are drawn iid from the weight distribution.
+where environments `eₜ` are drawn iid from the weight distribution. (This simplifies to
+`exp(E[log λ(K_e)])` only in 1D or when the matrices commute with a shared dominant
+eigenvector.) If a trajectory reaches extinction (`sum(v_new) <= 0`), its log growth rate
+is recorded as `-Inf` (`lambda_s = 0.0`) rather than dividing `0.0 / 0`.
 
 Returns a NamedTuple with:
 - `lambda_s`: estimated stochastic growth rate
 - `log_lambda_s`: log of stochastic growth rate (Lyapunov exponent)
-- `se`: standard error across replicates
-- `ci_lower`, `ci_upper`: 95% confidence interval for log(λ_s)
+- `se`: standard error across replicates (`NaN` if `n_replicates == 1` or extinct)
+- `ci_lower`, `ci_upper`: 95% confidence interval for `log(λ_s)`
 - `horizon`, `burn_in`, `n_replicates`: simulation parameters used
 
 ## References
 - Tuljapurkar (1990), "Population Dynamics in Variable Environments"
-- Lean: `EnvStochastic.lean`, Result 98
 """
 function stochastic_growth_rate(sks::StochasticKernelSet;
                                 horizon::Int=10_000,
@@ -150,6 +157,7 @@ function stochastic_growth_rate(sks::StochasticKernelSet;
 
         log_growth_sum = 0.0
         count = 0
+        extinct = false
         for t in 1:(horizon + burn_in)
             # Sample environment
             u = rand(rng)
@@ -158,21 +166,28 @@ function stochastic_growth_rate(sks::StochasticKernelSet;
 
             # Apply matrix
             v_new = sks.matrices[e] * v
-            growth = sum(v_new)
-            if growth > 0
-                v_new ./= growth
+            total = sum(v_new)
+            if total > 0
+                v_new ./= total
                 if t > burn_in
-                    log_growth_sum += log(growth)
+                    log_growth_sum += log(total)
                     count += 1
                 end
+            else
+                extinct = true
+                break
             end
             v = v_new
         end
-        push!(log_lambdas, log_growth_sum / count)
+        if extinct || count == 0
+            push!(log_lambdas, -Inf)
+        else
+            push!(log_lambdas, log_growth_sum / count)
+        end
     end
 
     mean_log_λ = sum(log_lambdas) / length(log_lambdas)
-    se = if length(log_lambdas) > 1
+    se = if length(log_lambdas) > 1 && all(isfinite, log_lambdas)
         std_dev = sqrt(sum((x - mean_log_λ)^2 for x in log_lambdas) / (length(log_lambdas) - 1))
         std_dev / sqrt(length(log_lambdas))
     else
@@ -183,8 +198,8 @@ function stochastic_growth_rate(sks::StochasticKernelSet;
         lambda_s = exp(mean_log_λ),
         log_lambda_s = mean_log_λ,
         se = se,
-        ci_lower = mean_log_λ - 1.96 * se,
-        ci_upper = mean_log_λ + 1.96 * se,
+        ci_lower = isfinite(se) ? mean_log_λ - 1.96 * se : NaN,
+        ci_upper = isfinite(se) ? mean_log_λ + 1.96 * se : NaN,
         horizon = horizon,
         burn_in = burn_in,
         n_replicates = n_replicates
@@ -193,31 +208,31 @@ end
 
 # ---------------------------------------------------------------------------
 # Tuljapurkar's bound: λ_s ≤ ρ(E[K])
-# Lean: Result 99/108
 # ---------------------------------------------------------------------------
 
 """
     tuljapurkar_bound(sks::StochasticKernelSet)
 
-Compute the Tuljapurkar upper bound on the stochastic growth rate:
+Compute the Cohen–Tuljapurkar upper bound on the stochastic growth rate for iid
+nonnegative kernels:
     λ_s ≤ ρ(E[K])
 
-where ρ denotes the spectral radius (dominant eigenvalue).
+where `ρ` denotes the spectral radius (dominant eigenvalue).
 
-This follows from Jensen's inequality applied to the concave function
-`log ρ(·)` and Kingman's subadditive ergodic theorem.
+This follows from Jensen's inequality applied to the concave scalar logarithm on the
+expected 1-norm of the random matrix product (`E[log ‖A_{eₜ}⋯A_{e₁} n₀‖₁] ≤ log E[‖A_{eₜ}⋯A_{e₁} n₀‖₁] = log ‖E[K]ᵗ n₀‖₁`
+by iid independence and linearity of expectation for nonnegative matrices), dividing by `t`
+and letting `t → ∞`. (Note: `log ρ(·)` itself is **not** concave on nonnegative matrices.)
 
 Returns a NamedTuple with:
 - `bound`: ρ(E[K]) — upper bound on λ_s
-- `is_primitive`: whether E[K] is primitive (required for strict inequality)
+- `is_primitive`: whether E[K] is primitive
 - `expected_kernel`: the mean kernel E[K]
 
 ## Assumptions (for the bound to be valid)
 - Environments are iid
 - All kernels are non-negative
-- E[K] is primitive (irreducible and aperiodic)
-
-(Lean: `tuljapurkar_spectral_contraction`, Results 99/108)
+- E[K] is primitive (irreducible and aperiodic) for unique positive stable structure
 """
 function tuljapurkar_bound(sks::StochasticKernelSet)
     E_K = expected_kernel(sks)
@@ -225,45 +240,61 @@ function tuljapurkar_bound(sks::StochasticKernelSet)
     ρ = maximum(abs.(evals))
 
     # Check primitivity: irreducible + aperiodic
-    n = state_dim(sks)
     is_prim = _is_primitive(E_K)
 
     return (bound=ρ, is_primitive=is_prim, expected_kernel=E_K)
 end
 
-"""Check if a non-negative matrix is primitive (some power has all positive entries)."""
+function _bool_mat_mul(X::Matrix{Int}, Y::Matrix{Int})
+    return Int.((X * Y) .> 0)
+end
+
+"""
+Check if a non-negative matrix is primitive (some positive power has all strictly positive
+entries) using boolean/integer adjacency reachability via binary exponentiation at the
+Wielandt bound `(n - 1)^2 + 1`, avoiding floating-point underflow or overflow.
+"""
 function _is_primitive(A::AbstractMatrix; max_power::Int=0)
     n = size(A, 1)
-    if max_power == 0
-        max_power = n^2  # sufficient for primitive matrices
+    size(A, 2) == n || return false
+    n == 0 && return false
+    any(<(0), A) && return false
+    if n == 1
+        return A[1, 1] > 0
     end
-    B = copy(A)
-    for _ in 1:max_power
-        B = B * A
-        if all(x -> x > 0, B)
-            return true
+    power = max_power > 0 ? max_power : (n - 1)^2 + 1
+    base = Int.(A .> 0)
+    result = Matrix{Int}(I, n, n)
+    p = power
+    while p > 0
+        if isodd(p)
+            result = _bool_mat_mul(result, base)
+        end
+        p >>= 1
+        if p > 0
+            base = _bool_mat_mul(base, base)
         end
     end
-    return false
+    return all(>(0), result)
 end
 
 # ---------------------------------------------------------------------------
-# Variance decomposition
-# Lean: Result 101
+# Environmental variance of per-environment dominant eigenvalues
 # ---------------------------------------------------------------------------
 
 """
     variance_decomposition(sks::StochasticKernelSet)
 
-Decompose growth-rate variance into environmental and sampling components:
-    Var[λ] ≈ Var_env[λ_e] + Var_demo/N
+Compute the **environmental variance** of per-environment dominant eigenvalues across the
+environments in `sks`:
 
-Returns a NamedTuple with:
-- `lambda_env`: vector of per-environment dominant eigenvalues
-- `mean_lambda`: weighted mean of per-environment λ
-- `var_env`: weighted variance of per-environment λ (environmental component)
+- `lambda_env`: vector of per-environment dominant eigenvalues `ρ(K_e)`
+- `mean_lambda`: weighted mean `∑_e w_e ρ(K_e)`
+- `var_env`: weighted environmental variance `∑_e w_e (ρ(K_e) - mean_lambda)^2`
 
-(Lean: `variance_decomposition`, Result 101)
+Note: this function computes the **environmental variance component only**; it does not
+estimate demographic variance (which depends on finite population size `N` and
+individual-level vital-rate distributions).
 """
 function variance_decomposition(sks::StochasticKernelSet)
     lambdas = [maximum(abs.(eigvals(M))) for M in sks.matrices]

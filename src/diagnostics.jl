@@ -1,17 +1,22 @@
 """
-Adjunction diagnostics for the Lan_D ⊣ D* ⊣ Ran_D chain.
+Round-trip and convergence diagnostics for kernel discretisation (`left_kan_extension`)
+and piecewise-constant embedding (`right_kan_extension`).
 
-Measures how well discretisation and refinement preserve model properties.
-Includes theoretical error bounds from the Lean formalization.
+Measures how faithfully discretisation and bin-wise reconstruction preserve matrix entries,
+kernel densities, and dominant growth rates. (Function names `unit_error`, `counit_error`,
+and `adjunction_errors` are kept for API compatibility; they measure the retraction and
+reconstruction errors of this projection/embedding pair rather than the unit/counit of a
+composable Left/Right Kan extension adjunction.)
 """
 
 """
     unit_error(A::AbstractMatrix, domain::ContinuousProjectionDomain; rule=:midpoint)
 
-Round-trip error for the unit of the adjunction: A → Ran_D(A) → Lan_D(Ran_D(A)).
+Discrete round-trip (retraction) error: `A → right_kan_extension(A) → left_kan_extension(...)`.
 
-Returns relative Frobenius norm error ‖A' - A‖ / ‖A‖.
-For a self-consistent discretisation this should be ≈ 0.
+Returns the relative Frobenius norm error `‖A' - A‖ / ‖A‖`.
+For midpoint discretisation (or any quadrature rule evaluated on a piecewise-constant
+kernel), this is ≈ 0 up to floating-point rounding.
 """
 function unit_error(A::AbstractMatrix, domain::ContinuousProjectionDomain;
                     rule::Symbol=:midpoint)
@@ -25,10 +30,10 @@ end
 """
     counit_error(kernel_fn, domain::ContinuousProjectionDomain; rule=:midpoint, n_quad=1000)
 
-Round-trip error for the counit: K → Lan_D(K) → Ran_D(Lan_D(K)).
+Continuous round-trip (reconstruction) error: `K → left_kan_extension(K) → right_kan_extension(...)`.
 
-Approximates the L2 error between the original kernel and the
-piecewise-constant reconstruction via numerical quadrature.
+Approximates the relative L2 error between the original kernel density `K` and its
+piecewise-constant reconstruction `K_pw` via numerical quadrature.
 """
 function counit_error(kernel_fn, domain::ContinuousProjectionDomain;
                       rule::Symbol=:midpoint, n_quad::Int=1000)

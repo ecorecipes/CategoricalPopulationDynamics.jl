@@ -141,34 +141,66 @@
         # (L+1)m × (L+1)m = 4×4 lag matrix, then 2 patches → 8×8
         @test size(A_ls) == (8, 8)
 
-        # Should equal stratify(expand_lag_matrix(...), D)
-        K_lag = expand_lag_matrix([U, F], lag_struct)
-        A_expected = stratify(K_lag, D)
-        @test A_ls ≈ A_expected
+        # Demographic top rows are stratified by D, while delay-shift memory registers are
+        # patch-local identities (I within each patch, 0 across patches — NOT kron(D, I)).
+        @test A_ls[1:2, 1:2] ≈ D[1, 1] .* U
+        @test A_ls[1:2, 3:4] ≈ D[1, 1] .* F
+        @test A_ls[1:2, 5:6] ≈ D[1, 2] .* U
+        @test A_ls[1:2, 7:8] ≈ D[1, 2] .* F
+        @test A_ls[3:4, 1:2] ≈ Matrix{Float64}(I, 2, 2)   # patch 1 lag0 -> lag1 shift = I
+        @test A_ls[3:4, 5:6] ≈ zeros(2, 2)               # NO cross-patch shift dispersal
+        @test A_ls[7:8, 5:6] ≈ Matrix{Float64}(I, 2, 2)   # patch 2 lag0 -> lag1 shift = I
+        @test A_ls[7:8, 1:2] ≈ zeros(2, 2)               # NO cross-patch shift dispersal
     end
 
-    @testset "Lag-stratification commutativity (eigenvalue)" begin
+    @testset "Lag-stratification commutativity (permutation similarity & full spectrum)" begin
         using StructuredPopulationCore: expand_lag_matrix, TimeLagStructure
+
+        # Permutation matrix mapping (patch, lag, stage) -> (lag, patch, stage)
+        function perm_patch_lag(p::Int, n_lags::Int, m::Int)
+            N = p * n_lags * m
+            P = zeros(Float64, N, N)
+            for s in 1:p, k in 0:(n_lags - 1), i in 1:m
+                old_idx = ((s - 1) * n_lags + k) * m + i
+                new_idx = (k * p + (s - 1)) * m + i
+                P[new_idx, old_idx] = 1.0
+            end
+            return P
+        end
 
         U = [0.0 0.0; 0.5 0.3]
         F = [0.0 2.0; 0.0 0.0]
-        D = [0.8 0.2; 0.3 0.7]
 
-        lag_struct = TimeLagStructure(1)
+        # Test BOTH column-stochastic D and lossy dispersal D (ρ(D) < 1)!
+        # Regression: previously lag_stratify used stratify(K_lag, D) = kron(D, K_lag),
+        # which double-dispersed lagged fecundity (D^2 ⊗ F) and broke both permutation
+        # similarity and eigenvalues (even dominant λ!) for lossy D.
+        for D in ([0.8 0.2; 0.3 0.7], [0.5 0.1; 0.2 0.4])
+            lag_struct = TimeLagStructure(1)
+            A_lag_strat = lag_stratify([U, F], D, lag_struct)
+            A_strat_lag = expand_lag_matrix([stratify(U, D), stratify(F, D)], lag_struct)
 
-        # Path 1: lag then stratify
-        K_lag = expand_lag_matrix([U, F], lag_struct)
-        A_lag_strat = stratify(K_lag, D)
+            P = perm_patch_lag(2, 2, 2)
+            @test P * A_lag_strat * P' ≈ A_strat_lag atol=1e-14
 
-        # Path 2: stratify then lag
-        U_strat = stratify(U, D)
-        F_strat = stratify(F, D)
-        A_strat_lag = expand_lag_matrix([U_strat, F_strat], lag_struct)
+            # Full spectrum equality (all eigenvalues, not just dominant λ)
+            ev1 = sort(eigvals(A_lag_strat); by = z -> (real(z), imag(z)))
+            ev2 = sort(eigvals(A_strat_lag); by = z -> (real(z), imag(z)))
+            @test ev1 ≈ ev2 atol=1e-10
+            @test lambda(A_lag_strat) ≈ lambda(A_strat_lag) atol=1e-10
+        end
 
-        # State orderings differ (patch×lag vs lag×patch) but eigenvalues match
-        λ1 = lambda(A_lag_strat)
-        λ2 = lambda(A_strat_lag)
-        @test λ1 ≈ λ2 atol=1e-10
+        # Multi-lag L = 2 with 3-patch lossy dispersal
+        D3 = [0.5 0.1 0.0; 0.2 0.4 0.1; 0.0 0.1 0.6]
+        F2 = [0.0 1.2; 0.0 0.0]
+        lag2 = TimeLagStructure(2)
+        A_ls2 = lag_stratify([U, F, F2], D3, lag2)
+        A_sl2 = expand_lag_matrix([stratify(U, D3), stratify(F, D3), stratify(F2, D3)], lag2)
+        P3 = perm_patch_lag(3, 3, 2)
+        @test P3 * A_ls2 * P3' ≈ A_sl2 atol=1e-14
+        ev_a = sort(eigvals(A_ls2); by = z -> (real(z), imag(z)))
+        ev_b = sort(eigvals(A_sl2); by = z -> (real(z), imag(z)))
+        @test ev_a ≈ ev_b atol=1e-10
     end
 
     @testset "Lambda of lagged ValuedProjectionNet" begin

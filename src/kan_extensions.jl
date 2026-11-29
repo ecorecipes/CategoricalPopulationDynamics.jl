@@ -1,24 +1,35 @@
 """
-Kan extension functors between kernel spaces and matrix spaces.
+Kernel-to-matrix discretisation and matrix-to-kernel piecewise-constant embedding operators.
 
-- **Left Kan extension** (Lan_D): kernel → matrix (discretisation)
-- **Right Kan extension** (Ran_D): matrix → piecewise-constant kernel (refinement)
+- **`left_kan_extension`**: kernel density → transition matrix (quadrature discretisation)
+- **`right_kan_extension`**: transition matrix → piecewise-constant kernel density (bin-wise embedding)
 
-These form the adjunction chain: Lan_D ⊣ D* ⊣ Ran_D
+The function names `left_kan_extension` and `right_kan_extension` are retained for API
+compatibility. Mathematically, they form a quadrature discretisation (projection) and
+piecewise-constant embedding (prolongation) pair satisfying the grid retraction identity
+`left_kan_extension(right_kan_extension(A, dom), dom) ≈ A`, rather than a composable
+Left/Right Kan extension adjunction ``\\mathrm{Lan}_D \\dashv D^* \\dashv \\mathrm{Ran}_D``
+along the same functor.
 
 ## Quadrature Rules
 
-Three quadrature rules are supported, corresponding to formal results in the
-Lean formalization (`kan_markov_bridge`):
+Three 1D bin-quadrature rules are supported for integrating the source variable ``z`` over
+each bin ``[a_j, b_j]`` (evaluating the target variable ``z'`` at bin midpoints ``z_i``):
 
-- `:midpoint` — `A[i,j] = h·K(zᵢ,zⱼ)`, error O(h²) with coefficient M₂/24
-- `:trapezoidal` — endpoint-average weighting, error O(h²) with coefficient M₂/12
-- `:simpson` — `(K(a,·) + 4K(m,·) + K(b,·))/6`, error O(h⁴) with coefficient M₄/720
+- `:midpoint` — `A[i,j] = h·K(zᵢ, zⱼ)`, 1D per-bin quadrature error O(h²) with coefficient M₂/24
+- `:trapezoidal` — endpoint-average weighting, 1D per-bin quadrature error O(h²) with coefficient M₂/12
+- `:simpson` — `(K(zᵢ, aⱼ) + 4K(zᵢ, mⱼ) + K(zᵢ, bⱼ))/6`, 1D per-bin quadrature error O(h⁴) with coefficient M₄/720
 
-**Note on stochastic kernels:** Higher-order rules (especially Simpson's) can
-produce negative matrix entries for non-smooth kernels. Use `ensure_nonneg=true`
-to clamp negative values and `normalize_rows=true` to restore column-sum structure
-when constructing Markov transition matrices.
+Because the target variable ``z'`` is evaluated at bin midpoints, global eigenvalue
+convergence ``|\\lambda_h - \\lambda|`` is ``O(h^2)`` for all three rules (though Simpson's
+rule typically has a smaller leading error constant than midpoint).
+
+**Note on positivity and normalisation:** All three rules use strictly positive weights
+(including Simpson's weights `1/6, 4/6, 1/6`), so any nonnegative kernel density ``K \\ge 0``
+produces a nonnegative matrix without clamping. Use `ensure_nonneg=true` only when
+discretising approximate or signed kernels that may take negative values, and
+`normalize_columns=true` to rescale positive columns to sum to 1 (column-stochastic
+normalisation under the package's `M[to, from]` convention).
 """
 
 # ---------------------------------------------------------------------------
@@ -28,11 +39,12 @@ when constructing Markov transition matrices.
 """
     QuadratureRule
 
-Quadrature rule for kernel discretisation.
+1D bin-quadrature rule for source-bin integration in kernel discretisation.
 
-- `Midpoint()` — O(h²), coefficient M₂/24 (Lean: Part 5, Result 15)
-- `Trapezoidal()` — O(h²), coefficient M₂/12 (Lean: Part 9, Results 31–33)
-- `Simpson()` — O(h⁴), coefficient M₄/720 (Lean: Part 14, Results 58–72)
+- `Midpoint()` — 1D bin quadrature order O(h²), coefficient M₂/24
+- `Trapezoidal()` — 1D bin quadrature order O(h²), coefficient M₂/12
+- `Simpson()` — 1D bin quadrature order O(h⁴), coefficient M₄/720 (global 2D operator
+  eigenvalue convergence remains O(h²) due to midpoint evaluation in the target variable)
 """
 abstract type QuadratureRule end
 struct Midpoint <: QuadratureRule end
@@ -42,7 +54,9 @@ struct Simpson <: QuadratureRule end
 """
     theoretical_error_order(::QuadratureRule)
 
-Return the convergence order of the quadrature rule.
+Return the 1D per-bin quadrature convergence order of the rule (2 for midpoint and
+trapezoidal, 4 for Simpson). Note that global 2D kernel eigenvalue convergence is O(h²)
+for all three rules because the target variable is evaluated at bin midpoints.
 """
 theoretical_error_order(::Midpoint) = 2
 theoretical_error_order(::Trapezoidal) = 2
@@ -51,43 +65,46 @@ theoretical_error_order(::Simpson) = 4
 """
     theoretical_error_coefficient(::QuadratureRule)
 
-Return the leading error coefficient (numerator/denominator of M_k·h^p bound).
+Return the leading 1D per-bin quadrature error coefficient (numerator/denominator of M_k·h^p bound).
 """
 theoretical_error_coefficient(::Midpoint) = (1, 24)    # M₂·h²/24
 theoretical_error_coefficient(::Trapezoidal) = (1, 12) # M₂·h²/12
 theoretical_error_coefficient(::Simpson) = (1, 720)    # M₄·h⁴/720
 
 # ---------------------------------------------------------------------------
-# Left Kan extension (discretisation)
+# Discretisation (left_kan_extension)
 # ---------------------------------------------------------------------------
 
 """
-    left_kan_extension(kernel_fn, domain; rule=:midpoint, ensure_nonneg=false, normalize_rows=false)
+    left_kan_extension(kernel_fn, domain; rule=:midpoint, ensure_nonneg=false, normalize_columns=false)
 
-Discretise a continuous kernel `kernel_fn(z_new, z)` into a matrix.
+Discretise a continuous kernel density `kernel_fn(z_new, z)` into a matrix.
 
 ## Quadrature rules
 
-- `:midpoint` (default) — `A[i,j] = h·K(zᵢ, zⱼ)` where zᵢ are bin midpoints.
-  Error O(h²) with coefficient M₂/24. (Lean: `midpoint_quadrature_error`)
-- `:trapezoidal` — averages kernel values at bin endpoints.
-  Error O(h²) with coefficient M₂/12. (Lean: `trapezoidal_approximates_binAverage`)
-- `:simpson` — weighted combination: `(K(aᵢ,·) + 4K(mᵢ,·) + K(bᵢ,·))/6`.
-  Error O(h⁴) with coefficient M₄/720. (Lean: `simpsonAverage_eq_weighted`)
+- `:midpoint` (default) — `A[i,j] = h·K(zᵢ, zⱼ)` where `zᵢ` are bin midpoints.
+  1D per-bin error O(h²) with coefficient M₂/24.
+- `:trapezoidal` — averages kernel values at source-bin endpoints `aⱼ, bⱼ`.
+  1D per-bin error O(h²) with coefficient M₂/12.
+- `:simpson` — weighted combination: `h·(K(zᵢ, aⱼ) + 4K(zᵢ, mⱼ) + K(zᵢ, bⱼ))/6`.
+  1D per-bin error O(h⁴) with coefficient M₄/720 (all weights `1/6, 4/6, 1/6` are strictly
+  positive; global operator eigenvalue convergence remains O(h²) due to midpoint evaluation
+  in the target variable `zᵢ`).
 
-## Positivity options
+## Post-processing options
 
-- `ensure_nonneg=true`: clamp negative entries to zero (Simpson can produce negatives)
-- `normalize_rows=true`: rescale each column so entries sum to the original column sum
-
-These options are essential when constructing Markov transition matrices where
-positivity and column-sum structure must be preserved under the package's
-`M[to, from]` convention.
+- `ensure_nonneg=true`: clamp any negative entries to zero (relevant only if `kernel_fn`
+  itself can return negative values; all three quadrature rules have positive weights).
+- `normalize_columns=true`: rescale every column with positive sum so its entries sum to 1
+  (column-stochastic normalisation under the package's `M[to, from]` convention; applied
+  independently of `ensure_nonneg`). The deprecated alias `normalize_rows` is still accepted
+  for backwards compatibility and performs the same column normalisation.
 """
 function left_kan_extension(kernel_fn, domain::ContinuousProjectionDomain;
                             rule::Symbol=:midpoint,
                             ensure_nonneg::Bool=false,
-                            normalize_rows::Bool=false)
+                            normalize_columns::Bool=false,
+                            normalize_rows::Union{Nothing, Bool}=nothing)
     A = if rule == :midpoint
         _midpoint_discretise(kernel_fn, domain)
     elseif rule == :trapezoidal
@@ -97,7 +114,7 @@ function left_kan_extension(kernel_fn, domain::ContinuousProjectionDomain;
     else
         throw(ArgumentError("Unknown quadrature rule: $rule. Use :midpoint, :trapezoidal, or :simpson."))
     end
-    _postprocess!(A; ensure_nonneg, normalize_rows)
+    _postprocess!(A; ensure_nonneg, normalize_columns, normalize_rows)
     return A
 end
 
@@ -116,15 +133,16 @@ end
 Rectangular discretisation of a kernel `kernel_fn(z_new, z)` where the source
 variable `z` ranges over `src_domain` and the target variable `z_new` over
 `tgt_domain`. Produces an `n_tgt × n_src` matrix whose quadrature weight is
-taken over the source domain (the integration variable). When
-`tgt_domain == src_domain` this reduces to the square single-domain method, and
+taken over the source domain (the integration variable for density-to-density operators).
+When `tgt_domain == src_domain` this reduces to the square single-domain method, and
 it is used to assemble the off-diagonal blocks of a multi-state generator.
 """
 function left_kan_extension(kernel_fn, tgt_domain::ContinuousProjectionDomain,
                             src_domain::ContinuousProjectionDomain;
                             rule::Symbol=:midpoint,
                             ensure_nonneg::Bool=false,
-                            normalize_rows::Bool=false)
+                            normalize_columns::Bool=false,
+                            normalize_rows::Union{Nothing, Bool}=nothing)
     A = if rule == :midpoint
         _midpoint_discretise(kernel_fn, tgt_domain, src_domain)
     elseif rule == :trapezoidal
@@ -134,7 +152,7 @@ function left_kan_extension(kernel_fn, tgt_domain::ContinuousProjectionDomain,
     else
         throw(ArgumentError("Unknown quadrature rule: $rule. Use :midpoint, :trapezoidal, or :simpson."))
     end
-    _postprocess!(A; ensure_nonneg, normalize_rows)
+    _postprocess!(A; ensure_nonneg, normalize_columns, normalize_rows)
     return A
 end
 
@@ -272,19 +290,28 @@ function _simpson_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
 end
 
 # ---------------------------------------------------------------------------
-# Post-processing for positivity/stochasticity preservation
+# Post-processing for positivity / column-stochastic normalisation
 # ---------------------------------------------------------------------------
 
-function _postprocess!(A::AbstractMatrix; ensure_nonneg::Bool=false, normalize_rows::Bool=false)
+function _postprocess!(A::AbstractMatrix;
+                       ensure_nonneg::Bool=false,
+                       normalize_columns::Bool=false,
+                       normalize_rows::Union{Nothing, Bool}=nothing)
+    if normalize_rows !== nothing
+        Base.depwarn(
+            "`normalize_rows` is deprecated (under `M[to, from]` it normalises columns); " *
+            "use `normalize_columns` instead.",
+            :left_kan_extension)
+        normalize_columns = normalize_columns || normalize_rows
+    end
     if ensure_nonneg
-        column_sums_before = normalize_rows ? vec(sum(A; dims=1)) : nothing
         @. A = max(A, 0.0)
-        if normalize_rows && column_sums_before !== nothing
-            for j in axes(A, 2)
-                s = sum(@view A[:, j])
-                if s > 0 && column_sums_before[j] > 0
-                    A[:, j] .*= column_sums_before[j] / s
-                end
+    end
+    if normalize_columns
+        for j in axes(A, 2)
+            s = sum(@view A[:, j])
+            if s > 0
+                A[:, j] ./= s
             end
         end
     end
@@ -292,23 +319,28 @@ function _postprocess!(A::AbstractMatrix; ensure_nonneg::Bool=false, normalize_r
 end
 
 # ---------------------------------------------------------------------------
-# Right Kan extension (refinement)
+# Piecewise-constant embedding (right_kan_extension)
 # ---------------------------------------------------------------------------
 
 """
     right_kan_extension(A::AbstractMatrix, domain::ContinuousProjectionDomain)
 
-Construct a piecewise-constant kernel function from a matrix and domain.
+Construct a piecewise-constant kernel density function from a matrix and domain.
 
-``K_{pw}(z', z) = A_{ij} / h`` where ``z \\in B_j, z' \\in B_i``
+Each bin ``j \\in \\{1, \\dots, m\\}`` covers the half-open interval
+``B_j = [a_j, a_{j+1})`` (with ``a_j = z_{\\min} + (j - 1)h`` and the final bin closed at
+``z_{\\max}``), clamped to ``\\{1, \\dots, m\\}`` outside ``[z_{\\min}, z_{\\max}]``:
+
+``K_{\\mathrm{pw}}(z', z) = A_{ij} / h \\quad \\text{where } z \\in B_j,\\; z' \\in B_i``
 """
 function right_kan_extension(A::AbstractMatrix, domain::ContinuousProjectionDomain)
     z_min = domain.lower
     h = step_size(domain)
-    n = size(A, 1)
+    m_rows = size(A, 1)
+    m_cols = size(A, 2)
     function piecewise_kernel(z_new, z)
-        j = clamp(Int(ceil((z - z_min) / h)), 1, n)
-        i = clamp(Int(ceil((z_new - z_min) / h)), 1, n)
+        j = clamp(floor(Int, (z - z_min) / h) + 1, 1, m_cols)
+        i = clamp(floor(Int, (z_new - z_min) / h) + 1, 1, m_rows)
         return A[i, j] / h
     end
     return piecewise_kernel

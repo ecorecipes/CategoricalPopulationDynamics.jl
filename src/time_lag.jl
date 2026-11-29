@@ -133,16 +133,56 @@ end
                  dispersal::AbstractMatrix,
                  lag_structure::TimeLagStructure)
 
-Combined time-lag and spatial stratification.
+Combined time-lag and spatial stratification in `patch × lag × stage` state ordering.
 
-First builds the `(L+1)m × (L+1)m` lag-augmented matrix from `components`,
-then applies spatial stratification with the `dispersal` matrix.
+Demographic transition components `[K_0, K_1, ..., K_L]` (top block row of the
+lag-augmented operator) are spatially stratified by `dispersal` (`D ⊗ K_k`), while the
+delay-shift memory registers remain strictly local to each patch (`I_p ⊗ S_shift`, i.e.,
+`kron(I_p, I_m)` per shift step in `lag × patch × stage` ordering). This avoids
+double-dispersing lagged transitions (`D^2 ⊗ F`) and guarantees exact permutation
+similarity with stratify-then-lag:
 
-This commutes with the reverse order (stratify first, then lag-expand).
+``\\Pi \\cdot \\text{lag\\_stratify}([K_0, \\dots, K_L], D, L) \\cdot \\Pi^\\top = \\text{expand\\_lag\\_matrix}([\\text{stratify}(K_0, D), \\dots, \\text{stratify}(K_L, D)], L)``
+
+preserving the entire spectrum (including for lossy dispersal matrices with ``\\rho(D) < 1``).
 """
 function lag_stratify(components::AbstractVector{<:AbstractMatrix},
         dispersal::AbstractMatrix,
         lag_structure::TimeLagStructure)
-    K_lag = expand_lag_matrix(components, lag_structure)
-    return stratify(K_lag, dispersal)
+    L = lag_structure.max_lag
+    length(components) == L + 1 ||
+        throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(components))"))
+    m = size(components[1], 1)
+    for (i, K) in enumerate(components)
+        size(K) == (m, m) ||
+            throw(DimensionMismatch("All lag kernels must be $m × $m; kernel $i is $(size(K))"))
+    end
+    size(dispersal, 1) == size(dispersal, 2) ||
+        throw(DimensionMismatch("dispersal matrix must be square, got $(size(dispersal))"))
+
+    p = size(dispersal, 1)
+    T = promote_type(map(eltype, components)..., eltype(dispersal))
+    n_lag = (L + 1) * m
+
+    # Stratify demographic transition blocks (top block row of the lag matrix) by dispersal D.
+    K_demo = zeros(T, n_lag, n_lag)
+    for k in 0:L
+        cols = (k * m + 1):((k + 1) * m)
+        K_demo[1:m, cols] .= components[k + 1]
+    end
+    A = stratify(K_demo, dispersal)
+
+    # Delay-shift memory registers use patch-local identity shifts (I_p ⊗ I_m per lag step),
+    # NOT dispersal D, so historical states are remembered without re-dispersal.
+    for s in 1:p
+        base = (s - 1) * n_lag
+        for k in 0:(L - 1)
+            row_off = base + (k + 1) * m
+            col_off = base + k * m
+            for i in 1:m
+                A[row_off + i, col_off + i] += one(T)
+            end
+        end
+    end
+    return A
 end

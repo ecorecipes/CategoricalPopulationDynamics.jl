@@ -406,36 +406,67 @@ end
 _demographic_propensity(coef, i) = (n, p, t) -> coef * n[i]
 
 """
-    demographic_reactions(vnet; fecundity = Symbol[])
+    demographic_reactions(vnet; fecundity = Symbol[], death = nothing)
 
 Build a continuous-time `DemographicReactionSystem` from a `ValuedProjectionNet`
-by interpreting each transition value as a per-capita rate. Entries of a
-**fecundity** transition `(from => to) => r` become **birth** reactions
-(`+e_to` at rate `r·n_from`; the parent persists). Entries of other transitions
-`(from => to) => r` with `from ≠ to` become **migration** reactions
-(`-e_from + e_to`); `from == to` entries are skipped (no event in continuous
-time). Model death as migration to an absorbing stage.
+by interpreting each transition value as a per-capita rate (consistent with
+[`IBMStageTarget`](@ref)):
+
+- Entries of a **fecundity** transition `(from => to) => r` (`r > 0`) become **birth**
+  reactions (`+e_to` at rate `r·n_from`; the parent persists).
+- Off-diagonal entries of non-fecundity transitions `(from => to) => r` (`from ≠ to`,
+  `r > 0`) become **migration** reactions (`-e_from + e_to` at rate `r·n_from`).
+- Negative diagonal entries `(s => s) => -d` (`d > 0`) become **death / loss** reactions
+  (`-e_s` at rate `d·n_s`), added to any per-stage rates supplied via `death`.
+- Positive non-fecundity diagonal entries `(s => s) => b` (`b > 0`) become self-birth
+  reactions (`+e_s` at rate `b·n_s`) so diagonal rate terms are never silently dropped.
+
+The resulting CTMC has mean generator
+`G = Q_off - Diagonal(vec(sum(Q_off; dims=1)) .+ death_eff) + birth_eff`, matching the
+mean of [`IBMStageTarget`](@ref) and the corresponding continuous-time ODE.
 """
-function demographic_reactions(vnet::ValuedProjectionNet; fecundity = Symbol[])
-    fec = Set(Symbol.(fecundity))
-    snames = stage_names(vnet)
-    n = length(snames)
-    idx = Dict(s => i for (i, s) in enumerate(snames))
+function demographic_reactions(vnet::ValuedProjectionNet;
+                               fecundity = Symbol[],
+                               death = nothing)
+    U, F = survival_fecundity_matrices(vnet; fecundity = fecundity)
+    n = size(U, 1)
+    extra_death = if death === nothing
+        zeros(Float64, n)
+    else
+        d = collect(Float64, death)
+        length(d) == n || throw(DimensionMismatch(
+            "death has length $(length(d)); expected $n stages"))
+        all(>=(0), d) || throw(ArgumentError("death rates must be non-negative"))
+        d
+    end
+
     reactions = DemographicReaction[]
-    for tn in transition_names(vnet)
-        isfec = tn in fec
-        for pr in vnet.transition_values[tn]
-            from, to = pr.first.first, pr.first.second
-            val = pr.second
-            val == 0 && continue
-            i = idx[from]
-            j = idx[to]
-            if isfec
-                push!(reactions, DemographicReaction(_demographic_propensity(val, i), n, j => +1))
-            elseif i != j
-                push!(reactions, DemographicReaction(_demographic_propensity(val, i), n,
-                    i => -1, j => +1))
-            end
+    for i in 1:n, j in 1:n
+        fval = F[j, i]
+        if fval > 0
+            push!(reactions, DemographicReaction(_demographic_propensity(fval, i), n, j => +1))
+        elseif fval < 0
+            throw(ArgumentError("fecundity rate F[$j, $i] = $fval is negative; not a valid birth rate"))
+        end
+    end
+    for i in 1:n, j in 1:n
+        i == j && continue
+        uval = U[j, i]
+        if uval > 0
+            push!(reactions, DemographicReaction(_demographic_propensity(uval, i), n,
+                i => -1, j => +1))
+        elseif uval < 0
+            throw(ArgumentError("off-diagonal rate U[$j, $i] = $uval is negative; not a valid migration rate"))
+        end
+    end
+    for i in 1:n
+        diag_val = U[i, i]
+        death_rate = extra_death[i] + (diag_val < 0 ? -diag_val : 0.0)
+        if death_rate > 0
+            push!(reactions, DemographicReaction(_demographic_propensity(death_rate, i), n, i => -1))
+        end
+        if diag_val > 0
+            push!(reactions, DemographicReaction(_demographic_propensity(diag_val, i), n, i => +1))
         end
     end
     return DemographicReactionSystem(n, reactions)
@@ -493,25 +524,27 @@ end
 DemographicIPMTarget(pairs::Pair...; kwargs...) = DemographicIPMTarget(Dict(pairs...); kwargs...)
 
 """
-    DemographicFiniteStateTarget(n0, tspan; fecundity = Symbol[], p = nothing)
+    DemographicFiniteStateTarget(n0, tspan; fecundity = Symbol[], death = nothing, p = nothing)
 
 Target for lowering a `ValuedProjectionNet` to a demographic-stochastic
 `FiniteStateReactionProblem` (continuous-time Markov jump process), using
-[`demographic_reactions`](@ref) (transition values are per-capita rates).
+[`demographic_reactions`](@ref) (transition values are per-capita rates, with negative
+diagonal entries and optional `death` lowered as per-capita mortality reactions).
 Requires the FiniteStatePopulationDynamics extension. Solve with
 `solve(prob, Demographic())`.
 """
-struct DemographicFiniteStateTarget{N, T<:Real, P, F} <: AbstractLoweringTarget
+struct DemographicFiniteStateTarget{N, T<:Real, P, F, D} <: AbstractLoweringTarget
     n0::N
     tspan::Tuple{T, T}
     fecundity::F
+    death::D
     p::P
 end
 
 function DemographicFiniteStateTarget(n0, tspan::Tuple{<:Real, <:Real};
-        fecundity = Symbol[], p = nothing)
+        fecundity = Symbol[], death = nothing, p = nothing)
     return DemographicFiniteStateTarget(collect(n0), (float(tspan[1]), float(tspan[2])),
-        collect(Symbol, fecundity), p)
+        collect(Symbol, fecundity), death, p)
 end
 
 """

@@ -1,6 +1,12 @@
 # Time Reparametrization Morphisms
 Simon Frost
 
+> **Illustrative conceptual note:** `CategoricalPopulationDynamics.jl` provides fixed-step
+> timescale nesting (`TimescaleEmbedding`, `nest`, `⋉`), not a dedicated variable-clock
+> time-reparametrization API. The degree-day clocks (`linear_dd`, `briere_rate`) and
+> matrix-exponential time-change loops below are self-contained inline illustrations of the
+> mathematical concept.
+
 ## Overview
 
 Physiologically based demographic models (PBDMs) use **degree-days** —
@@ -213,9 +219,10 @@ println("Generator G (10×10), column sums: ", round.(vec(sum(G, dims=1)), digit
 
     Generator G (10×10), column sums: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.145]
 
-The column sums are  ≤ 0: zero for immature stages (no mortality) and
-−*μ*<sub>*a*</sub> for the adult stage (mortality sink). This is a
-proper generator for a sub-Markovian process.
+The immature-stage column sums are zero (conservative development transitions without
+immature mortality), while the adult column sums to $f - \mu_a = 0.15 - 0.005 = +0.145 > 0$
+because adult reproduction adds eggs faster than adults die. Thus `G` is a continuous-time
+population-growth generator (Metzler matrix, not sub-Markovian).
 
 ## Temperature and the Degree-Day Clock
 
@@ -390,18 +397,15 @@ this:
 # For each calendar day t, the cumulative DD is τ(t).
 # The physiological-time trajectory at τ(t) should equal the calendar-time trajectory at t.
 
-# Compute physiological-time population at τ(t) for each calendar day
+# Compute physiological-time population directly at cumulative τ(t) = ∑ Δτ(d)
+# via exp(τ(t) * G) * n0, and compare with the daily-stepped calendar trajectory.
 n_phys_at_tau = Matrix{Float64}(undef, n_stages, length(days))
 τ_running = 0.0
 n_phys_at_tau[:, 1] = n0
-current = copy(n0)
 
 for i in 2:length(days)
-    Δτ_i = Δτ(days[i-1])
-    if Δτ_i > 0
-        current = exp(Δτ_i * G) * current
-    end
-    n_phys_at_tau[:, i] = current
+    τ_running += Δτ(days[i-1])
+    n_phys_at_tau[:, i] = exp(τ_running * G) * n0
 end
 
 # Compare total populations
@@ -413,31 +417,9 @@ println("Maximum difference between calendar and reindexed physiological: $(max_
 println("Relative error: $(max_diff / maximum(total_cal))")
 ```
 
-    Maximum difference between calendar and reindexed physiological: 0.0
-    Relative error: 0.0
-
-``` julia
-# Visual verification: overlay both trajectories
-p1 = plot(days, total_cal, lw=3, color=:steelblue, label="Calendar time F_cal(t)",
-    xlabel="Calendar day", ylabel="Total population", alpha=0.8)
-plot!(p1, days, total_phys_reindexed, lw=2, ls=:dash, color=:firebrick,
-    label="Physiological F_phys(τ(t))")
-title!("Morphism verification: F_cal(t) = F_phys ∘ τ (t)")
-
-# The reparametrization diagram
-p2 = plot(days, τ_cumulative, lw=2, color=:darkorange,
-    xlabel="Calendar day", ylabel="Degree-days",
-    label="τ(t)", title="Time-change map")
-
-plot(p1, p2, layout=(2,1), size=(700,500), margin=3Plots.mm)
-```
-
-![](27_time_reparametrization_files/figure-markdown_strict/cell-12-output-1.svg)
-
-The match is exact (up to floating-point precision) because both
-computations apply the **same** matrix exponential
-*e*<sup>*Δ**τ*(*t*) *G*</sup> at each step. This is not an approximation
-— it is the mathematical identity:
+The stepped calendar-time trajectory `∏ exp(Δτ(d) G) n0` and the single physiological-time
+evaluation `exp(τ(t) G) n0` agree to floating-point precision because `G` commutes with
+itself:
 
 ```math
 \prod_{d=0}^{t-1} e^{\Delta\tau(d)\,G}
@@ -474,13 +456,12 @@ T_const = 25.0
 Δτ_const = linear_dd(T_const)
 println("At T = $(T_const)°C: Δτ = $(Δτ_const) DD/day")
 
-# Build a DD-step VPN for the immature submodel
+# Build a DD-step VPN for the immature submodel (Euler step I + G)
 dd_vpn = ValuedProjectionNet(stages,
     :egg_dev   => [(:e1 => :e2) => γ_e, (:e2 => :e3) => γ_e, (:e3 => :l1) => γ_e],
     :larva_dev => [(:l1 => :l2) => γ_l, (:l2 => :l3) => γ_l, (:l3 => :p1) => γ_l],
     :pupa_dev  => [(:p1 => :p2) => γ_p, (:p2 => :p3) => γ_p, (:p3 => :adult) => γ_p],
     :fecundity => [(:adult => :e1) => f],
-    :mortality => [(:adult => :adult) => -μ_a],
     :stay_e    => [(:e1 => :e1) => 1 - γ_e, (:e2 => :e2) => 1 - γ_e, (:e3 => :e3) => 1 - γ_e],
     :stay_l    => [(:l1 => :l1) => 1 - γ_l, (:l2 => :l2) => 1 - γ_l, (:l3 => :l3) => 1 - γ_l],
     :stay_p    => [(:p1 => :p1) => 1 - γ_p, (:p2 => :p2) => 1 - γ_p, (:p3 => :p3) => 1 - γ_p],
@@ -637,11 +618,13 @@ println("Final population (stochastic mean ± SD): " *
     Final population (deterministic): 4.5923071012e9
     Final population (stochastic mean ± SD): 6.6185587433e9 ± 2.01248697e9
 
-In the `Rand(C)` framework, the deterministic trajectory is the
-**expected kernel** *E*\[*K*\], which generally **differs** from the
-trajectory under expected temperature *K*(*E*\[*T*\]) — this is the
-Jensen gap (Tuljapurkar’s inequality), formalized in the Lean file
-`EnvStochastic.lean`.
+Here the deterministic curve is the trajectory evaluated at the **expected temperature**
+`K(E[T])`, whereas the Monte Carlo mean across sample trajectories estimates the
+expectation of the random product `E[∏ K(T_d)]` (which exceeds `K(E[T])` here because both
+thresholded degree-day accumulation near `T_lower` and exponential population growth are
+convex). By contrast, Tuljapurkar's inequality `λ_s ≤ ρ(E[K])` compares the **typical
+(geometric-mean / log-scale)** stochastic growth rate `λ_s` against the spectral radius of
+the **expected kernel** `E[K]`.
 
 ## Summary
 

@@ -176,6 +176,37 @@ end
         # Piecewise kernel at midpoints should reconstruct matrix entries
         h = step_size(domain)
         @test K_pw(z[1], z[1]) ≈ A[1, 1] / h
+
+        # Regression: half-open bin boundaries [a_j, a_{j+1}), with last bin closed at z_max
+        d_bdy = ContinuousProjectionDomain(0.0, 8.0, 4)   # h = 2.0, bins [0,2), [2,4), [4,6), [6,8]
+        M = Float64[10i + j for i in 1:4, j in 1:4]
+        K_bdy = right_kan_extension(M, d_bdy)
+        h_bdy = step_size(d_bdy)
+        @test K_bdy(0.0, 0.0) == M[1, 1] / h_bdy          # z == z_min -> bin 1
+        @test K_bdy(8.0, 8.0) == M[4, 4] / h_bdy          # z == z_max -> bin m
+        for j in 2:4
+            a_j = d_bdy.lower + (j - 1) * h_bdy
+            @test K_bdy(a_j, a_j) == M[j, j] / h_bdy      # interior left edge a_j -> bin j
+            @test K_bdy(a_j - 1e-9, a_j - 1e-9) == M[j - 1, j - 1] / h_bdy
+        end
+    end
+
+    @testset "Column-stochastic normalisation (regression)" begin
+        d_norm = ContinuousProjectionDomain(0.0, 5.0, 20)
+        # normalize_columns=true must normalize columns even when ensure_nonneg=false
+        A_col = left_kan_extension(P_kernel, d_norm; rule=:simpson, normalize_columns=true)
+        @test all(A_col .>= 0)
+        @test all(isapprox.(vec(sum(A_col; dims=1)), 1.0; atol=1e-12))
+
+        # With ensure_nonneg=true on a signed kernel, clamping happens before column normalisation
+        signed_k(z_new, z) = (z_new > 1.0 ? 1.0 : -0.5)
+        A_signed = left_kan_extension(signed_k, d_norm; ensure_nonneg=true, normalize_columns=true)
+        @test all(A_signed .>= 0)
+        @test all(isapprox.(vec(sum(A_signed; dims=1)), 1.0; atol=1e-12))
+
+        # Backwards-compatible deprecated alias normalize_rows still normalises columns
+        A_dep = @test_deprecated left_kan_extension(P_kernel, d_norm; normalize_rows=true)
+        @test all(isapprox.(vec(sum(A_dep; dims=1)), 1.0; atol=1e-12))
     end
 
     @testset "Round-trip (unit): A → Ran → Lan → A'" begin
@@ -308,6 +339,49 @@ end
         @test_throws DimensionMismatch coarsen(rect, f)
         @test_throws DimensionMismatch coarsen(rect, d4, d2)
     end
+
+    @testset "Measure-weighted functorial coarsening (regression)" begin
+        # Unequal fibre sizes: 5 -> 3 -> 2
+        # f maps [1,2]->1 (size 2), [3]->2 (size 1), [4,5]->3 (size 2)
+        # g maps [1,2]->1 (size 2), [3]->2 (size 1)
+        # So g∘f maps [1,2,3]->1 (size 3), [4,5]->2 (size 2)
+        f_vec = [1, 1, 2, 3, 3]
+        g_vec = [1, 1, 2]
+        gf_vec = [g_vec[f_vec[i]] for i in 1:5]
+        f = FinFunction(f_vec, 3)
+        g = FinFunction(g_vec, 2)
+        gf = FinFunction(gf_vec, 2)
+
+        A5 = [0.2 1.5 0.0 0.8 2.0;
+              0.5 0.1 0.3 0.0 0.4;
+              0.0 0.6 0.4 0.2 0.1;
+              0.1 0.0 0.5 0.7 0.3;
+              0.0 0.2 0.1 0.4 0.6]
+
+        # Uniform coarsening is NOT functorial under unequal fibre sizes
+        C_unif_seq = coarsen(coarsen(A5, f), g)
+        C_unif_dir = coarsen(A5, gf)
+        @test !(C_unif_seq ≈ C_unif_dir)
+
+        # Measure-weighted coarsening IS strictly functorial: R_{g, f_*π}(R_{f,π}(A)) == R_{g∘f, π}(A)
+        π = [0.3, 0.1, 0.25, 0.2, 0.15]
+        π_f = [sum(π[i] for i in 1:5 if f(i) == c) for c in 1:3]
+        C_seq = coarsen(coarsen(A5, f, π), g, π_f)
+        C_dir = coarsen(A5, gf, π)
+        @test C_seq ≈ C_dir atol=1e-14
+        # Vector-partition and keyword forms match identically
+        @test coarsen(A5, f_vec, π) ≈ coarsen(A5, f; weights=π) atol=1e-14
+
+        # Exact Perron-Frobenius eigenvalue preservation when weights = right eigenvector w
+        ev = eigen(A5)
+        idx_dom = argmax(real.(ev.values))
+        λ_exact = real(ev.values[idx_dom])
+        w = abs.(real.(ev.vectors[:, idx_dom]))
+        C_pf = coarsen(A5, f, w)
+        @test lambda(C_pf) ≈ λ_exact atol=1e-12
+        w_coarse = [sum(w[i] for i in 1:5 if f(i) == c) for c in 1:3]
+        @test C_pf * w_coarse ≈ λ_exact * w_coarse atol=1e-12
+    end
 end
 
 @testset "Diagnostics" begin
@@ -436,10 +510,19 @@ end
             :survive_grow => P_kernel,
             :reproduce => F_kernel)
 
-        K = compose_from_uwd(uwd, sub_kernels, domain)
+        # Multi-junction UWD emits a warning documenting that junction wiring is ignored
+        K = @test_logs (:warn, r"ignores UWD junction wiring") compose_from_uwd(uwd, sub_kernels, domain)
         K_direct = left_kan_extension(
             (z_new, z) -> P_kernel(z_new, z) + F_kernel(z_new, z), domain)
         @test K ≈ K_direct
+
+        # Single-junction UWD does not warn
+        uwd1 = @relation (z,) begin
+            survive_grow(z)
+            reproduce(z)
+        end
+        K1 = @test_logs compose_from_uwd(uwd1, sub_kernels, domain)
+        @test K1 ≈ K_direct
     end
 end
 
@@ -1396,6 +1479,60 @@ end
             @test isapprox(acc[g] ./ reps, exp(G .* t) * n0; rtol=0.06, atol=1.5)
         end
     end
+
+    @testset "Diagonal mortality/loss preserved across CTMC, IBM, and ODE (regression)" begin
+        # Multi-stage net with mortality encoded on diagonal (from == to => -d)
+        vnet = ValuedProjectionNet([:juv, :adult],
+            :maturation => [(:juv => :adult) => 0.4],
+            :fecundity  => [(:adult => :juv) => 0.6],
+            :mortality  => [(:juv => :juv) => -0.15, (:adult => :adult) => -0.25])
+        sys = demographic_reactions(vnet; fecundity=[:fecundity])
+        stoichs = [r.stoichiometry for r in sys.reactions]
+        @test [-1, 0] in stoichs          # juvenile death reaction
+        @test [0, -1] in stoichs          # adult death reaction
+        @test [-1, 1] in stoichs          # maturation
+        @test [1, 0] in stoichs           # birth
+
+        G = [-0.55 0.6; 0.4 -0.25]        # exact implied generator: diag = -(outflow + mortality)
+        n0 = [200, 100]
+        tend = 1.5
+        expected = exp(G .* tend) * Float64.(n0)
+
+        # CTMC mean matches exp(G*t) * n0
+        ctmc_prob = lower(vnet, DemographicFiniteStateTarget(n0, (0.0, tend); fecundity=[:fecundity]))
+        reps = 1500
+        ctmc_acc = zeros(2)
+        rng_m = Random.Xoshiro(1234)
+        for _ in 1:reps
+            s = solve(ctmc_prob, Demographic(); rng=rng_m, saveat=[tend])
+            ctmc_acc .+= s.u[end]
+        end
+        @test isapprox(ctmc_acc ./ reps, expected; rtol=0.06)
+
+        # IBM (with death=nothing!) extracts diagonal mortality from vnet and matches exp(G*t) * n0
+        ibm_n0 = [8000, 4000]
+        w = lower(vnet, IBMStageTarget(ibm_n0; fecundity=[:fecundity], rng=Random.Xoshiro(5678)))
+        res = ibm_run_stage!(w, (0.0, tend); dt=0.01, saveat=tend, n_stages=2)
+        @test isapprox(Float64.(res.counts[end]), exp(G .* tend) * Float64.(ibm_n0); rtol=0.05)
+
+        # Single-stage birth-death net: ODE (no generator_transform), CTMC, and IBM all agree directly!
+        bd_net = ValuedProjectionNet([:pop],
+            :birth => [(:pop => :pop) => 0.5],
+            :death => [(:pop => :pop) => -0.3])
+        ode_bd = lower(bd_net, FiniteStateDynamicsTarget(; u0=[100.0], tspan=(0.0, 2.0)))
+        @test ode_bd.generator ≈ fill(0.2, 1, 1)
+        exact_bd = 100.0 * exp(0.2 * 2.0)
+        ctmc_bd = lower(bd_net, DemographicFiniteStateTarget([100], (0.0, 2.0); fecundity=[:birth]))
+        bd_acc = 0.0
+        for _ in 1:1000
+            s = solve(ctmc_bd, Demographic(); rng=rng_m, saveat=[2.0])
+            bd_acc += s.u[end][1]
+        end
+        @test isapprox(bd_acc / 1000, exact_bd; rtol=0.06)
+        w_bd = lower(bd_net, IBMStageTarget([5000]; fecundity=[:birth], rng=Random.Xoshiro(99)))
+        res_bd = ibm_run_stage!(w_bd, (0.0, 2.0); dt=0.01, saveat=2.0, n_stages=1)
+        @test isapprox(Float64(res_bd.counts[end][1]), 5000.0 * exp(0.2 * 2.0); rtol=0.05)
+    end
 end
 
 @testset "Demographic lowering: continuous-state backends" begin
@@ -1475,6 +1612,60 @@ end
         @test isapprox(tot ./ reps, dt; rtol=0.07)
     end
 
+    @testset "multi-state DemographicIPMTarget with unequal domains (regression)" begin
+        # Regression: previously block assembly used step_size(src) instead of step_size(tgt),
+        # causing transition probabilities to be off by h_tgt / h_src (and violating sub-stochasticity).
+        net = LabelledProjectionNet([:juv, :adult],
+            :growth => (:juv => :juv),
+            :maturation => (:juv => :adult),
+            :adult_survival => (:adult => :adult),
+            :reproduction => (:adult => :juv))
+        dj = ContinuousProjectionDomain(0.0, 2.0, 4)     # h_j = 0.5
+        da = ContinuousProjectionDomain(0.0, 10.0, 5)    # h_a = 2.0
+        hj, ha = step_size(dj), step_size(da)
+        @test hj == 0.5 && ha == 2.0
+
+        # Kernel densities per unit target trait:
+        # juv->juv: total prob 0.3 on [0,2] -> density 0.15
+        # juv->adult: total prob 0.5 on [0,10] -> density 0.05 (col sum for juv survival = 0.3 + 0.5 = 0.8 <= 1)
+        # adult->adult: total prob 0.7 on [0,10] -> density 0.07
+        # adult->juv (fecundity): total 2.0 offspring on [0,2] -> density 1.0
+        kernels = Dict(
+            :growth => (z_new, z) -> 0.15,
+            :maturation => (z_new, z) -> 0.05,
+            :adult_survival => (z_new, z) -> 0.07,
+            :reproduction => (z_new, z) -> 1.0)
+        n0 = [20, 20, 20, 20, 10, 10, 10, 10, 10]
+        target = DemographicIPMTarget(Dict(:juv => dj, :adult => da);
+            n0=n0, tspan=(0, 3), fecundity=[:reproduction])
+        prob = lower(net, target, kernels)
+        P_mat, F_mat = prob.matrix.U, prob.matrix.F
+
+        # Each block integrates with target step size!
+        @test all(P_mat[1:4, 1:4] .≈ hj * 0.15)          # col sum = 4 * 0.5 * 0.15 = 0.3
+        @test all(P_mat[5:9, 1:4] .≈ ha * 0.05)          # col sum = 5 * 2.0 * 0.05 = 0.5
+        @test all(P_mat[5:9, 5:9] .≈ ha * 0.07)          # col sum = 5 * 2.0 * 0.07 = 0.7
+        @test all(F_mat[1:4, 5:9] .≈ hj * 1.0)           # col sum = 4 * 0.5 * 1.0 = 2.0
+        # Sub-stochasticity holds strictly: juv col sums = 0.8, adult col sums = 0.7
+        @test all(isapprox.(vec(sum(P_mat; dims=1))[1:4], 0.8; atol=1e-12))
+        @test all(isapprox.(vec(sum(P_mat; dims=1))[5:9], 0.7; atol=1e-12))
+
+        # Exact diagonal similarity with ContinuousIPMTarget density operator: A_counts = D_h * A_density * D_h^-1
+        cprob = lower(net, ContinuousIPMTarget(Dict(:juv => dj, :adult => da)), kernels)
+        Dh = Diagonal(vcat(fill(hj, 4), fill(ha, 5)))
+        @test (P_mat + F_mat) ≈ Dh * cprob.generator * inv(Dh) atol=1e-12
+
+        # Unbiased demographic ensemble mean
+        reps = 1500
+        acc = zeros(9)
+        rng_u = Random.Xoshiro(4242)
+        for _ in 1:reps
+            s = solve(prob, DirectIteration(); rng=rng_u)
+            acc .+= s.u[end]
+        end
+        @test isapprox(acc ./ reps, (P_mat + F_mat)^3 * Float64.(n0); rtol=0.06)
+    end
+
     @testset "ContinuousIPMTarget output is demographic-realizable (compose)" begin
         net = LabelledProjectionNet([:size],
             :sg => (:size => :size), :fec => (:size => :size))
@@ -1531,6 +1722,7 @@ end
 
 include("test_responsive.jl")
 include("test_open_communities.jl")
+include("test_rand_category.jl")
 
 # ---------------------------------------------------------------------------
 end # top-level testset

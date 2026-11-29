@@ -177,11 +177,26 @@ end
 """
     compose_from_uwd(uwd, sub_kernels::Dict, domain::ContinuousProjectionDomain)
 
-Evaluate a UWD with concrete kernel functions. Each box is looked up by name
-in `sub_kernels`; composition sums all sub-kernel contributions.
+Discretise and additively sum box kernels onto a **single shared domain**.
+
+Each box in `uwd` is looked up by name in `sub_kernels`, discretised with the midpoint
+rule on `domain`, and summed into one `m × m` transition matrix.
+
+!!! note "Junction wiring is ignored"
+    `compose_from_uwd` does **not** use the UWD's junction wiring to merge or separate
+    distinct state variables — it treats all boxes as additive contributions on the single
+    shared `domain`. When `uwd` has more than one junction, a warning is emitted. For true
+    UWD-wired composition across distinct junctions, use [`oapply`](@ref) on
+    [`ProjectionSharer`](@ref)s or [`OpenCommunity`](@ref) with [`compose`](@ref).
 """
 function compose_from_uwd(uwd, sub_kernels::Dict,
         domain::ContinuousProjectionDomain)
+    n_junctions = nparts(uwd, :Junction)
+    if n_junctions > 1
+        @warn "compose_from_uwd ignores UWD junction wiring ($n_junctions junctions) and " *
+              "sums all box kernels onto the single shared domain. Use `oapply` on " *
+              "`ProjectionSharer`s or `compose` on `OpenCommunity`s for UWD-wired composition."
+    end
     z = meshpoints(domain)
     h = step_size(domain)
     m = length(z)

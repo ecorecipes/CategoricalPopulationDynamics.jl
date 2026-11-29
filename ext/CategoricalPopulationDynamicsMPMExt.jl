@@ -299,6 +299,11 @@ function CategoricalPopulationDynamics.lower(
         i, j = srcs[1], tgts[1]
         block = CategoricalPopulationDynamics.left_kan_extension(transition_data[tn],
             cpds[j], cpds[i]; rule = target.rule)
+        # DemographicIPMTarget evolves bin counts N_j = h_j * u_j rather than densities u_j,
+        # so off-diagonal count transition probabilities integrate over target bin width
+        # step_size(tgt) instead of step_size(src): A_counts[j,i] = (h_tgt / h_src) * A_density[j,i].
+        block .*= CategoricalPopulationDynamics.step_size(cpds[j]) /
+                  CategoricalPopulationDynamics.step_size(cpds[i])
         dest = tn in fec ? F : P
         ro, co = offsets[j], offsets[i]
         @view(dest[(ro + 1):(ro + sizes[j]), (co + 1):(co + sizes[i])]) .+= block

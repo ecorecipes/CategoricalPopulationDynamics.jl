@@ -102,18 +102,17 @@ K(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
     end
 
     # -----------------------------------------------------------------
-    @testset "Positivity preservation (ensure_nonneg)" begin
+    @testset "Positivity and column-stochastic normalisation" begin
         d = ContinuousProjectionDomain(0.0, 5.0, 50)
         A = left_kan_extension(K, d; rule=:simpson, ensure_nonneg=true)
         @test all(A .>= 0)
 
-        # With normalization, column sums should be preserved under M[to, from]
-        A_raw = left_kan_extension(K, d; rule=:simpson)
+        # normalize_columns=true rescales each positive column to sum to 1 (independently of ensure_nonneg)
+        A_norm = left_kan_extension(K, d; rule=:simpson, normalize_columns=true)
+        @test all(isapprox.(vec(sum(A_norm; dims=1)), 1.0; atol=1e-10))
         A_safe = left_kan_extension(K, d; rule=:simpson,
-                                    ensure_nonneg=true, normalize_rows=true)
-        raw_sums = vec(sum(A_raw; dims=1))
-        safe_sums = vec(sum(A_safe; dims=1))
-        @test isapprox(raw_sums, safe_sums; rtol=1e-10)
+                                    ensure_nonneg=true, normalize_columns=true)
+        @test all(isapprox.(vec(sum(A_safe; dims=1)), 1.0; atol=1e-10))
     end
 
     # -----------------------------------------------------------------

@@ -1,9 +1,35 @@
 # Stage durations, stratification of named nets, responsive nets and pooled systems.
 
-# Loaded here rather than with the other packages: its Catlab extension adds a method of
-# `coarsen` for `(::Matrix, ::FinFunction)` that would take over from this package's in the
-# coarsening tests of runtests.jl, which run before this file.
 import IntegralProjectionModels
+
+@testset "IntegralProjectionModelsCatlabExt interop (no coarsen hijacking)" begin
+    SPC = StructuredPopulationCore
+    ext_mod = Base.get_extension(IntegralProjectionModels, :IntegralProjectionModelsCatlabExt)
+    @test ext_mod !== nothing
+    # IntegralProjectionModelsCatlabExt must not hijack coarsen(::Matrix, ::FinFunction)
+    @test !any(m -> m.module === ext_mod, methods(coarsen))
+    A4 = [0.2 0.8 0.1 0.5; 0.3 0.1 0.4 0.2; 0.1 0.2 0.3 0.4; 0.4 0.0 0.2 0.3]
+    f_unbal = FinFunction([1, 1, 1, 2], 2)
+    w4 = [0.4, 0.2, 0.1, 0.3]
+    @test coarsen(A4, f_unbal; weights=w4) ≈ coarsen(A4, f_unbal, w4)
+
+    # IntegralProjectionModelsCatlabExt compose_from_uwd on ContinuousDomain works cleanly
+    cdom = SPC.ContinuousDomain(0.0, 5.0, 15)
+    k1(y, x) = exp(-0.5 * (y - 0.8x)^2)
+    k2(y, x) = 0.2 * exp(-0.5 * (y - 1.0)^2)
+    sk = Dict(:survive_grow => k1, :reproduce => k2)
+    uwd1 = @relation (z,) begin
+        survive_grow(z)
+        reproduce(z)
+    end
+    uwd2 = @relation (z, z_new) begin
+        survive_grow(z, z_new)
+        reproduce(z, z_new)
+    end
+    K_ref = IntegralProjectionModels.compose_kernels(sk, cdom)
+    @test (@test_logs compose_from_uwd(uwd1, sk, cdom)) ≈ K_ref
+    @test (@test_logs (:warn, r"ignores UWD junction wiring") compose_from_uwd(uwd2, sk, cdom)) ≈ K_ref
+end
 
 # Two layouts of states are the same if they have the same names, levels and meshes
 # (`DiscreteDomain` compares its levels by identity).
@@ -129,6 +155,49 @@ end
     @test stage_names(expand_stage(seeded, :juvenile, 2)) == [:juvenile1, :juvenile2, :adult]
     @test first(expand_stage(seeded, :juvenile, 2).inflows).first == :juvenile1
     @test first(stratify(seeded, [:a, :b]).inflows).first == :juvenile_a
+
+    # Regression: local self-density-dependence stays scoped per stratum after `stratify`
+    local_dd = respond(life,
+        :breeding => ctx -> exp(-0.01 * ctx.n[:adult]),
+        :surviving => ctx -> 1.0 / (1.0 + 0.005 * sum(ctx.n)))
+    two_patches = stratify(local_dd, [:north, :south])
+    n_north, n_south = [10.0, 100.0], [10.0, 5.0]
+    ctx_both = context(two_patches, vcat(n_north, n_south), NamedTuple(), nothing)
+    A_both = to_matrix(two_patches, ctx_both)
+    A_north = to_matrix(local_dd, context(local_dd, n_north, NamedTuple(), nothing))
+    A_south = to_matrix(local_dd, context(local_dd, n_south, NamedTuple(), nothing))
+    @test A_both[1:2, 1:2] ≈ A_north
+    @test A_both[3:4, 3:4] ≈ A_south
+    @test iszero(A_both[1:2, 3:4]) && iszero(A_both[3:4, 1:2])
+    @test !(A_north[1, 2] ≈ A_south[1, 2])      # crowded north vs uncrowded south differ!
+
+    # Scoped responses compose through expand_stage (after stratify) and double stratify
+    expanded_after = expand_stage(two_patches, :juvenile_south, 2)
+    ctx_exp = context(expanded_after, [10.0, 100.0, 4.0, 6.0, 5.0], NamedTuple(), nothing)
+    A_exp = to_matrix(expanded_after, ctx_exp)
+    @test A_exp[1, 2] ≈ A_north[1, 2]
+    @test A_exp[3, 5] ≈ A_south[1, 2]           # south breeding sees south adults (=5), not north (=100)
+    @test A_exp[5, 5] ≈ A_south[2, 2]           # south survival sees sum(south) = 4+6+5 = 15
+
+    nested_strata = stratify(two_patches, [:young, :old])
+    ctx_nest = context(nested_strata, [10.0, 100.0, 10.0, 5.0, 2.0, 1.0, 3.0, 50.0], NamedTuple(), nothing)
+    A_nest = to_matrix(nested_strata, ctx_nest)
+    @test A_nest[1:2, 1:2] ≈ A_north
+    @test A_nest[3:4, 3:4] ≈ A_south
+    @test A_nest[5:6, 5:6] ≈ to_matrix(local_dd, context(local_dd, [2.0, 1.0], NamedTuple(), nothing))
+    @test A_nest[7:8, 7:8] ≈ to_matrix(local_dd, context(local_dd, [3.0, 50.0], NamedTuple(), nothing))
+
+    # Inflow routing: default first stratum vs explicit `inflow_strata`, with stratum-scoped ctx.n
+    local_inflow = inflow(life, :juvenile => ctx -> 0.2 * ctx.n[:adult])
+    strat_first = stratify(local_inflow, [:north, :south])
+    @test [p.first for p in strat_first.inflows] == [:juvenile_north]
+    @test CategoricalPopulationDynamics._inflows(strat_first, context(strat_first, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
+          [0.2 * 100.0, 0.0, 0.0, 0.0]
+    strat_all = stratify(local_inflow, [:north, :south]; inflow_strata = [:north, :south])
+    @test [p.first for p in strat_all.inflows] == [:juvenile_north, :juvenile_south]
+    @test CategoricalPopulationDynamics._inflows(strat_all, context(strat_all, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
+          [0.2 * 100.0, 0.0, 0.2 * 5.0, 0.0]
+    @test_throws ArgumentError stratify(local_inflow, [:north, :south]; inflow_strata = [:missing])
 end
 
 @testset "matrix-valued responses" begin
@@ -473,6 +542,15 @@ end
     @test meshes(after_step(inflow(net, :seed => ctx -> 1.0), identity)) == meshes(net)
     dying = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]))
     @test meshes(net ⊕ dying) == meshes(net) && meshes(dying ⊕ net) == meshes(net)
+    # Regression: merging two nets that share the same mesh metadata deduplicates cleanly
+    dying_meshed = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
+        meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])])
+    @test meshes(net ⊕ dying_meshed) == meshes(net)
+    # Conflicting definitions for the same mesh name still error
+    d_other = SPC.ContinuousDomain(0.0, 6.0, 3)
+    bad_mesh = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
+        meshes = [(name = :size, domain = d_other, cells = [:z1, :z2, :z3])])
+    @test_throws ArgumentError net ⊕ bad_mesh
     @test meshes(expand_stage(net, :seed, 2)) == meshes(net)
     @test meshes(expand_stages(net, :seed => 3)) == meshes(net)
     @test isempty(meshes(expand_stage(net, :z2, 2)))                              # its cells are no longer one stage each

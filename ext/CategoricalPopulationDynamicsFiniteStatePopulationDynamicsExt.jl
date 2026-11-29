@@ -179,14 +179,15 @@ end
 
 Lower to a demographic-stochastic `FiniteStateReactionProblem` (continuous-time
 Markov jump process), building reactions via `demographic_reactions`: transition
-values are per-capita rates, `fecundity`-tagged entries are births and the rest
-are migrations. Solve with `solve(prob, Demographic())`.
+values are per-capita rates, `fecundity`-tagged entries are births, off-diagonal
+non-fecundity entries are migrations, and negative diagonal entries (plus optional
+`target.death`) are mortality reactions. Solve with `solve(prob, Demographic())`.
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
         target::CategoricalPopulationDynamics.DemographicFiniteStateTarget)
     reactions = CategoricalPopulationDynamics.demographic_reactions(vnet;
-        fecundity = target.fecundity)
+        fecundity = target.fecundity, death = target.death)
     return FiniteStatePopulationDynamics.FiniteStateReactionProblem(reactions,
         target.n0, target.tspan; p = target.p)
 end

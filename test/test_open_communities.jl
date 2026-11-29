@@ -127,6 +127,50 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         @test pool_names(rcom) == [:space] && pool_names(reader) == [:space]
         @test advance(rcom, [50.0, 10.0, 1.0], nothing)[3] ≈ 1 / (1 + 15.0)
 
+        # Regression: duplicate outer ports pointing to the same junction do not crash
+        dup_outer = @relation (space, space) begin
+            grass(space)
+        end
+        dc = compose(dup_outer, [grass])
+        @test pool_names(dc) == [:space, :space]
+        @test pool_totals(dc, [50.0, 10.0], nothing) == (space = 15.0,)
+        # Nesting a duplicate-outer-port composite into a 2-port box identifies its two junctions
+        outer_join = @relation (s1, s2) begin
+            g(s1, s2)
+            sh(s2)
+        end
+        joined = compose(outer_join, [dc, shrub])
+        @test oc_run(joined, n0, 30) ≈ oc_run(com, n0, 30) rtol = 1e-13
+
+        # Regression: anonymous outer-only junction does not throw UndefRefError
+        outer_only = Catlab.WiringDiagrams.UndirectedWiringDiagram(2)
+        Catlab.add_junctions!(outer_only, 2)
+        b1 = Catlab.add_box!(outer_only, 1)
+        Catlab.set_junction!(outer_only, Catlab.ports(outer_only, b1), [1])
+        Catlab.set_junction!(outer_only, [1, 2]; outer = true)
+        ooc = compose(outer_only, [grass])
+        @test length(pool_names(ooc)) == 2
+        @test pool_names(ooc)[1] == :space
+        pt_ooc = pool_totals(ooc, [50.0, 10.0], nothing)
+        @test pt_ooc.space == 15.0 && pt_ooc[2] == 0.0
+
+        # Regression: unrelated anonymous junctions sharing a local port name stay independent
+        disjoint_anon = Catlab.WiringDiagrams.UndirectedWiringDiagram(2)
+        Catlab.add_junctions!(disjoint_anon, 2)
+        bg = Catlab.add_box!(disjoint_anon, 1)
+        bs = Catlab.add_box!(disjoint_anon, 1)
+        Catlab.set_junction!(disjoint_anon, Catlab.ports(disjoint_anon, bg), [1])
+        Catlab.set_junction!(disjoint_anon, Catlab.ports(disjoint_anon, bs), [2])
+        Catlab.set_junction!(disjoint_anon, [1, 2]; outer = true)
+        indep = compose(disjoint_anon, [grass, shrub])
+        @test length(unique(pool_names(indep))) == 2
+        pt_indep = pool_totals(indep, n0, nothing)
+        @test pt_indep[1] ≈ 0.1 * 50 + 10.0          # grass pool only
+        @test pt_indep[2] ≈ 0.1 * 5 + 4.0            # shrub pool only
+        # Each species evolves independently (matches running each alone!)
+        @test advance(indep, n0, nothing) ≈ vcat(advance(grass, n0[1:2], nothing),
+                                                  advance(shrub, n0[3:5], nothing))
+
         # errors
         @test_throws DimensionMismatch compose(d, [grass])
         @test_throws DimensionMismatch compose(d, [grass, herb, shrub])
