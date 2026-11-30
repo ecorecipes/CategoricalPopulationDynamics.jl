@@ -5,7 +5,20 @@ using StructuredPopulationCore
 # Headless plotting for runnable @example tutorials (GR).
 ENV["GKSwstype"] = "100"
 
+has_commit = success(pipeline(`git -C $(@__DIR__) rev-parse HEAD`; stderr = devnull,
+                              stdout = devnull))
+spc_dir = pkgdir(StructuredPopulationCore)
+remote_kw = if has_commit
+    extra_remotes = spc_dir === nothing ? Dict{String, Any}() :
+        Dict{String, Any}(spc_dir => (Remotes.GitHub("ecorecipes", "ProjectionModels.jl"), "main"))
+    (; repo = Remotes.GitHub("ecorecipes", "CategoricalPopulationDynamics.jl"),
+       remotes = extra_remotes)
+else
+    (; remotes = nothing)
+end
+
 makedocs(;
+    remote_kw...,
     modules = [CategoricalPopulationDynamics, StructuredPopulationCore],
     warnonly = true,
     authors = "Simon Frost",
@@ -62,7 +75,7 @@ makedocs(;
     ],
 )
 
-deploydocs(;
+"--no-deploy" in ARGS || deploydocs(;
     repo = "github.com/ecorecipes/CategoricalPopulationDynamics.jl.git",
     push_preview = true,
 )
