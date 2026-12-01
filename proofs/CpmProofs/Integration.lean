@@ -25,6 +25,8 @@ This operation is fundamental to the Kan extension story:
 These two facts are the workhorses of the bridge theorem (Part 4).
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory
 open ProbabilityTheory
 open MeasureTheory

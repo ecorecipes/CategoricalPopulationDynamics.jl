@@ -27,6 +27,8 @@ formal verification.
 ---
 -/
 
+set_option autoImplicit false
+
 
 /-!
 

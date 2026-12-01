@@ -45,6 +45,8 @@ formal verification.
 ---
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory CategoryTheory.Functor
 
 universe u v
@@ -154,16 +156,16 @@ def adjunction_chain_hom_equiv₂
     (M.obj X ⟶ Y) ≃ (X ⟶ R.obj Y) :=
   adj₂.homEquiv X Y
 
-/-- The unit η_X : X → M(L(X)) exists as a canonical morphism.
-    This is the comparison map used by `unit_error` in the package.
+/-- The unit `η_X : X ⟶ M (L X)` determines the forward adjunction bijection:
+    `adj.homEquiv X Y f = adj.unit.app X ≫ M.map f`.
 
-    Ecologically: η measures how much information is lost when a matrix is
-    discretised and then refined back to a piecewise-constant kernel. -/
-theorem unit_exists
+    Ecologically: comparing a discretised model to any MPM factors canonically
+    through the unit `η_X` followed by restricting the comparison morphism. -/
+theorem homEquiv_eq_unit_comp_map
     {L : C ⥤ D} {M : D ⥤ C}
-    (adj : L ⊣ M) (X : C) :
-    ∃ (η : X ⟶ M.obj (L.obj X)), η = adj.unit.app X :=
-  ⟨adj.unit.app X, rfl⟩
+    (adj : L ⊣ M) {X : C} {Y : D} (f : L.obj X ⟶ Y) :
+    adj.homEquiv X Y f = adj.unit.app X ≫ M.map f :=
+  adj.homEquiv_unit X Y f
 
 end AdjunctionChain
 
@@ -589,6 +591,7 @@ theorem flat_of_right_adjoint
 
     Reference: Mac Lane & Moerdijk, Sheaves in Geometry and Logic, VII.9;
     Mathlib `preservesFiniteLimits_of_flat`. -/
+@[implicit_reducible]
 noncomputable def flat_preserves_finite_limits
     {C : Type*} [Category C] {D : Type*} [Category D]
     (F : C ⥤ D) [RepresentablyFlat F] :

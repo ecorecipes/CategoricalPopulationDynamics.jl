@@ -60,15 +60,17 @@ enriched Kan extension framework (Parts 10, `WeightedColimit.lean`,
 
 | # | Result | Status |
 |---|--------|--------|
-| 111 | `assocIso` — associator isomorphism | ✅ |
-| 112 | `leftUnitorIso` — left unitor isomorphism | ✅ |
-| 113 | `rightUnitorIso` — right unitor isomorphism | ✅ |
-| 114 | `braidingIso` — braiding isomorphism | ✅ |
-| 115 | `fiberKernel` — fiber kernel κ(·, y) | ✅ |
-| 116 | `evalKernel` — evaluation (x, κ) ↦ κ(x) | ✅ (joint measurability hypothesis) |
-| 117 | `curryKernel` — curry of Kernel (X × Y) Z | ✅ (curry measurability hypothesis) |
-| 118 | `eval_curry_roundtrip` — ev ∘ (id × curry) = κ | ✅ (uses eval hypothesis) |
+| 111 | `assocIso` — associator isomorphism | Proved |
+| 112 | `leftUnitorIso` — left unitor isomorphism | Proved |
+| 113 | `rightUnitorIso` — right unitor isomorphism | Proved |
+| 114 | `braidingIso` — braiding isomorphism | Proved |
+| 115 | `fiberKernel` — fiber kernel κ(·, y) | Proved |
+| 116 | `evalKernel` — evaluation (x, κ) ↦ κ(x) | Proved (joint measurability hypothesis) |
+| 117 | `curryKernel` — curry of Kernel (X × Y) Z | Proved (curry measurability hypothesis) |
+| 118 | `eval_curry_roundtrip` — ev ∘ (id × curry) = κ | Proved (uses eval hypothesis) |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory

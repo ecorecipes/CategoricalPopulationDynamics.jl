@@ -16,22 +16,24 @@ the fourth-power moment integrals.
 
 | # | Result | Status |
 |---|--------|--------|
-| 58 | Simpson average definition | ✅ |
-| 59 | Simpson = 2/3 midpoint + 1/3 trapezoidal | ✅ |
-| 60 | Simpson is exact for affine functions | ✅ |
-| 61 | Per-cell O(h⁴) error bound | ✅ |
-| 62 | Error bound with explicit hypothesis | ✅ |
-| 63 | Composite Simpson error for non-uniform partitions | ✅ |
-| 64 | Per-bin Simpson error (partition wrapper) | ✅ |
-| 65 | Simpson O(h⁴) ≤ midpoint O(h²) for small h | ✅ |
-| 66 | Composite Simpson vs midpoint comparison | ✅ |
-| 67 | Simpson vs trapezoidal comparison | ✅ |
-| 68 | Simpson kernel construction | ✅ |
-| 69 | Integration against Simpson kernel | ✅ |
-| 70 | Kan extension via Simpson kernel | ✅ |
-| 71 | Simpson approximates the bin-average Kan value | ✅ |
-| 72 | Convergence rate for uniform refinement | ✅ |
+| 58 | Simpson average definition | Proved |
+| 59 | Simpson = 2/3 midpoint + 1/3 trapezoidal | Proved |
+| 60 | Simpson is exact for affine functions | Proved |
+| 61 | Per-cell O(h⁴) error bound | Proved |
+| 62 | Error bound with explicit hypothesis | Proved |
+| 63 | Composite Simpson error for non-uniform partitions | Proved |
+| 64 | Per-bin Simpson error (partition wrapper) | Proved |
+| 65 | Simpson O(h⁴) ≤ midpoint O(h²) for small h | Proved |
+| 66 | Composite Simpson vs midpoint comparison | Proved |
+| 67 | Simpson vs trapezoidal comparison | Proved |
+| 68 | Simpson kernel construction | Proved |
+| 69 | Integration against Simpson kernel | Proved |
+| 70 | Kan extension via Simpson kernel | Proved |
+| 71 | Simpson approximates the bin-average Kan value | Proved |
+| 72 | Convergence rate for uniform refinement | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open ProbabilityTheory
@@ -133,7 +135,7 @@ private lemma ftc_power_bound
       _ = C / (↑k + 1) * |x - m| ^ (k + 1) := by
           congr 1; rw [abs_of_nonneg (sub_nonneg.mpr hmx)]
   · -- Left half: x < m
-    push_neg at hmx
+    push Not at hmx
     have hxm := hmx.le
     have hs : Icc x m ⊆ Icc a b := Icc_subset_Icc hx.1 hm.2
     have hs' : Ioo x m ⊆ Ioo a b := Ioo_subset_Ioo hx.1 hm.2
@@ -439,10 +441,16 @@ theorem simpson_quadrature_error (I : IntervalBin) {f : ℝ → ℝ} {M₄ : ℝ
     rwa [Real.norm_eq_abs, Real.norm_eq_abs, Real.norm_eq_abs] at this
   linarith [add_le_add h_int_bound h_end_bound]
 
-/-- **Per-cell Simpson error with explicit bound hypothesis.** -/
-theorem simpson_quadrature_error_of_hyp (I : IntervalBin) {f : ℝ → ℝ} {C : ℝ}
-    (hC : |binAverage f I - simpsonAverage f I| ≤ C) :
-    |binAverage f I - simpsonAverage f I| ≤ C := hC
+/-- **Exactness of Simpson's rule for functions with vanishing fourth derivative**
+(e.g., all cubic polynomials). Follows directly from `simpson_quadrature_error` with `M₄ = 0`. -/
+theorem simpson_exact_of_fourth_deriv_zero (I : IntervalBin) {f : ℝ → ℝ}
+    (hf : ContDiffOn ℝ 4 f (Icc I.a I.b))
+    (h0 : ∀ x ∈ Icc I.a I.b, iteratedDerivWithin 4 f (Icc I.a I.b) x = 0) :
+    simpsonAverage f I = binAverage f I := by
+  have h := simpson_quadrature_error I (M₄ := 0) hf (fun x hx => by simp [h0 x hx])
+  simp only [zero_mul, zero_div] at h
+  have hzero : binAverage f I - simpsonAverage f I = 0 := abs_nonpos_iff.mp h
+  linarith
 
 /-!
 

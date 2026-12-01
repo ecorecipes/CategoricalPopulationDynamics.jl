@@ -35,17 +35,19 @@ proves it is preserved by `det`.
 
 | # | Result | Status |
 |---|--------|--------|
-| 73 | `MeasHom` — bundled measurable function type | ✅ |
-| 74 | `lanValueDet` — deterministic Kan extension as composition | ✅ |
-| 75 | `lanValueDet_eq_comp` — explicit formula | ✅ |
-| 76 | `lanValueDet_unique` — strict uniqueness | ✅ |
-| 77 | `det_preserves_lanValue` — `det` preserves Kan values | ✅ |
-| 78 | `lanValue_det_isStochKanExtension` — det Kan satisfies stoch predicate | ✅ |
-| 79 | `midpoint_det_exact` — zero error for deterministic midpoint | ✅ |
-| 80 | `stoch_vs_det_lanValue` — gap = quadrature error (midpoint) | ✅ |
-| 81 | `stoch_vs_det_simpson` — gap with Simpson quadrature | ✅ |
-| 82 | `det_vs_stoch_summary` — summary comparison | ✅ |
+| 73 | `MeasHom` — bundled measurable function type | Proved |
+| 74 | `lanValueDet` — deterministic Kan extension as composition | Proved |
+| 75 | `lanValueDet_eq_comp` — explicit formula | Proved |
+| 76 | `lanValueDet_unique` — strict uniqueness | Proved |
+| 77 | `det_preserves_lanValue` — `det` preserves Kan values | Proved |
+| 78 | `lanValue_det_isStochKanExtension` — det Kan satisfies stoch predicate | Proved |
+| 79 | `midpoint_det_exact` — zero error for deterministic midpoint | Proved |
+| 80 | `stoch_vs_det_lanValue` — gap = quadrature error (midpoint) | Proved |
+| 81 | `stoch_vs_det_simpson` — gap with Simpson quadrature | Proved |
+| 82 | `det_vs_stoch_summary` — summary comparison | Proved |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory

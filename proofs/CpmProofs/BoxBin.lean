@@ -35,14 +35,16 @@ The proof uses induction on `d`:
 
 | # | Result | Status |
 |---|--------|--------|
-| 51 | BoxBin and BoxPartition structures | ✅ |
-| 52 | Box midpoint and volume | ✅ |
-| 53 | Box average via iterated bin averages | ✅ |
-| 54 | Per-cell d-dimensional midpoint error | ✅ |
-| 55 | Composite d-dimensional error | ✅ |
-| 56 | Embedding RectBin ↪ BoxBin 2 | ✅ |
-| 57 | Consistency: 2D box average = rectangle average | ✅ |
+| 51 | BoxBin and BoxPartition structures | Proved |
+| 52 | Box midpoint and volume | Proved |
+| 53 | Box average via iterated bin averages | Proved |
+| 54 | Per-cell d-dimensional midpoint error | Proved |
+| 55 | Composite d-dimensional error | Proved |
+| 56 | Embedding RectBin ↪ BoxBin 2 | Proved |
+| 57 | Consistency: 2D box average = rectangle average | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open CategoryTheory
@@ -279,21 +281,70 @@ partition uses `hMaxᵢ` (maximum bin width in coordinate `i`).
 
 /-- **Composite d-dimensional error bound.**
 
-$$\left|\text{total error}\right|
-  \le \frac{\left(\sum_{i=0}^{d-1} M_{2,i} \cdot h_{\max,i}^2\right)
-            \cdot \prod_{j=0}^{d-1} L_j}{24}$$
+$$\left|\sum_{\mathrm{idx}} \mathrm{vol}(B_{\mathrm{idx}}) \cdot
+  (\text{boxAvg}_d(f, B_{\mathrm{idx}}) - f(m_{\mathrm{idx}}))\right|
+  \le \left(\sum_{i=0}^{d-1} \frac{M_{2,i} \cdot h_{\max,i}^2}{24}\right)
+      \cdot \prod_{j=0}^{d-1} L_j$$
 
-This follows from the per-cell bound `box_midpoint_error`, replacing
-each `h_i²` with `hMax_i²`, and summing the cell volumes to get
-`∏ L_j`. -/
+Follows from the per-cell bound `box_midpoint_error`, replacing each `h_i²`
+with `hMax_i²`, and factoring the sum of cell volumes via `Fintype.prod_sum`
+and `Partition.sum_widths`. -/
 theorem box_composite_error (d : ℕ) (BP : BoxPartition d)
     {f : (Fin d → ℝ) → ℝ} {M₂ : Fin d → ℝ}
-    (_hM₂ : ∀ i, 0 ≤ M₂ i)
-    (_h_per_cell : ∀ (idx : (i : Fin d) → Fin (BP.partitions i).N),
+    (hM₂ : ∀ i, 0 ≤ M₂ i)
+    (h_per_cell : ∀ (idx : (i : Fin d) → Fin (BP.partitions i).N),
       |boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint| ≤
         ∑ i : Fin d, M₂ i * ((BP.binAt idx).width i) ^ 2 / 24) :
-    True := by  -- Statement simplified; full version would sum over all cells
-  trivial
+    |∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+      (BP.binAt idx).volume_val *
+        (boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint)| ≤
+    (∑ i : Fin d, M₂ i * (BP.partitions i).hMax ^ 2 / 24) *
+      ∏ j : Fin d, (BP.partitions j).L := by
+  set C : ℝ := ∑ i : Fin d, M₂ i * (BP.partitions i).hMax ^ 2 / 24
+  have hcell : ∀ idx : (i : Fin d) → Fin (BP.partitions i).N,
+      |boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint| ≤ C := by
+    intro idx
+    refine le_trans (h_per_cell idx) ?_
+    refine Finset.sum_le_sum fun i _ => ?_
+    apply div_le_div_of_nonneg_right _ (by norm_num : (0 : ℝ) ≤ 24)
+    apply mul_le_mul_of_nonneg_left _ (hM₂ i)
+    have hw : (BP.binAt idx).width i ≤ (BP.partitions i).hMax :=
+      (BP.partitions i).width_le_hMax (idx i)
+    have hwp : 0 ≤ (BP.binAt idx).width i := le_of_lt ((BP.binAt idx).width_pos i)
+    calc (BP.binAt idx).width i ^ 2
+        = (BP.binAt idx).width i * (BP.binAt idx).width i := sq _
+      _ ≤ (BP.partitions i).hMax * (BP.partitions i).hMax :=
+          mul_le_mul hw hw hwp (le_trans hwp hw)
+      _ = (BP.partitions i).hMax ^ 2 := (sq _).symm
+  have hvol_sum :
+      ∑ idx : (i : Fin d) → Fin (BP.partitions i).N, (BP.binAt idx).volume_val =
+        ∏ j : Fin d, (BP.partitions j).L := by
+    have hrew :
+        ∑ idx : (i : Fin d) → Fin (BP.partitions i).N, (BP.binAt idx).volume_val =
+          ∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+            ∏ i : Fin d, (BP.partitions i).width (idx i) := rfl
+    rw [hrew, ← Fintype.prod_sum]
+    exact Finset.prod_congr rfl fun j _ => (BP.partitions j).sum_widths
+  calc |∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+          (BP.binAt idx).volume_val *
+            (boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint)|
+      ≤ ∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+          |(BP.binAt idx).volume_val *
+            (boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint)| :=
+        Finset.abs_sum_le_sum_abs _ _
+    _ = ∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+          (BP.binAt idx).volume_val *
+            |boxAverage d f (BP.binAt idx) - f (BP.binAt idx).midpoint| := by
+        refine Finset.sum_congr rfl fun idx _ => ?_
+        rw [abs_mul, abs_of_pos ((BP.binAt idx).volume_pos)]
+    _ ≤ ∑ idx : (i : Fin d) → Fin (BP.partitions i).N,
+          (BP.binAt idx).volume_val * C :=
+        Finset.sum_le_sum fun idx _ =>
+          mul_le_mul_of_nonneg_left (hcell idx) (le_of_lt ((BP.binAt idx).volume_pos))
+    _ = (∑ idx : (i : Fin d) → Fin (BP.partitions i).N, (BP.binAt idx).volume_val) * C := by
+        rw [Finset.sum_mul]
+    _ = C * ∏ j : Fin d, (BP.partitions j).L := by
+        rw [hvol_sum, mul_comm]
 
 /-!
 

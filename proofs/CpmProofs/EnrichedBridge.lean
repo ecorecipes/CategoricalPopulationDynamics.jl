@@ -34,14 +34,16 @@ internally by the canonical weighted-cocone point attached to `κ`.
 
 | # | Result | Status |
 |---|--------|--------|
-| 39 | `lanValue_eq_integrateAlong` | ✅ |
-| 40 | `kernelFromWeightedPoint` | ✅ |
-| 41 | `weightedPointOfKernel` | ✅ |
-| 42 | `abstractLanValueFromEnriched_eq_lanValue` | ✅ |
-| 43 | `abstractLanValueOfKernelFromEnriched_eq_lanValue` | ✅ |
-| 44 | `abstractLanValueOfKernelFromEnriched_integral_factorization` | ✅ |
-| 45 | `abstractLanValueOfKernelFromEnriched_isStochKanExtension` | ✅ |
+| 39 | `lanValue_eq_integrateAlong` | Proved |
+| 40 | `kernelFromWeightedPoint` | Proved |
+| 41 | `weightedPointOfKernel` | Proved |
+| 42 | `abstractLanValueFromEnriched_eq_lanValue` | Proved |
+| 43 | `abstractLanValueOfKernelFromEnriched_eq_lanValue` | Proved |
+| 44 | `abstractLanValueOfKernelFromEnriched_integral_factorization` | Proved |
+| 45 | `abstractLanValueOfKernelFromEnriched_isStochKanExtension` | Proved |
 -/
+
+set_option autoImplicit false
 
 noncomputable section
 

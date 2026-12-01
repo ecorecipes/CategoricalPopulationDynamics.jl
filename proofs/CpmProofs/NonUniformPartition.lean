@@ -30,13 +30,15 @@ the composite integral error is bounded by `M₂ * hMax² * L / 24` since each
 
 | # | Result | Status |
 |---|--------|--------|
-| 35 | Partition structure with adjacency | ✅ |
-| 36 | Bin widths positive, bounded by hMax | ✅ |
-| 37 | Telescoping sum of widths = L | ✅ |
-| 38 | Non-uniform kernel construction | ✅ |
-| 39 | Composite error for non-uniform partitions | ✅ |
-| 40 | Uniform partition embeds into Partition | ✅ |
+| 35 | Partition structure with adjacency | Proved |
+| 36 | Bin widths positive, bounded by hMax | Proved |
+| 37 | Telescoping sum of widths = L | Proved |
+| 38 | Non-uniform kernel construction | Proved |
+| 39 | Composite error for non-uniform partitions | Proved |
+| 40 | Uniform partition embeds into Partition | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open CategoryTheory

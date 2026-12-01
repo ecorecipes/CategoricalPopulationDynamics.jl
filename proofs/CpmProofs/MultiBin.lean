@@ -22,11 +22,13 @@ using `Fin N` as the target space.
 
 | # | Result | Status |
 |---|--------|--------|
-| 21 | Multi-bin kernel construction | ✅ |
-| 22 | Multi-bin kernel integral = bin average | ✅ |
-| 23 | Multi-bin Kan extension = bin averages | ✅ |
-| 24 | Midpoint approximation for all bins | ✅ |
+| 21 | Multi-bin kernel construction | Proved |
+| 22 | Multi-bin kernel integral = bin average | Proved |
+| 23 | Multi-bin Kan extension = bin averages | Proved |
+| 24 | Midpoint approximation for all bins | Proved |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory

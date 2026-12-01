@@ -1,0 +1,25 @@
+name = "cpm_proofs"
+defaultTargets = ["CpmProofs"]
+# Share one dependency checkout (Mathlib, about 7 GB) across the workspace's proofs/ projects.
+packagesDir = "../../.lake-packages"
+
+# mdgen turns module docstrings into Markdown (`make mdgen`). Listed before mathlib so Mathlib's
+# dependency pins take precedence and `lake exe cache get` computes the right hashes.
+[[require]]
+name = "mdgen"
+git = "https://github.com/Seasawher/mdgen"
+rev = "v4.30.0"
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.30.0"
+
+[[lean_lib]]
+name = "CpmProofs"
+
+# ShadowBench SA-PASS semantic-alignment shadow modules (`make shadows`).
+[[lean_lib]]
+name = "Shadows"
+srcDir = "."
+globs = ["CpmProofs.Shadows.+"]

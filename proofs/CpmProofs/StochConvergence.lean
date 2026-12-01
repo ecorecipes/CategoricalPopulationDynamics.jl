@@ -32,15 +32,17 @@ kernel-appropriate hypotheses.
 
 | # | Result | Status |
 |---|--------|--------|
-| 83 | `empiricalMean` — sample mean definition | ✅ |
-| 84 | `empiricalMean_tendsto` — SLLN for demographic stochasticity (N i.i.d. fates) | ✅ |
-| 85 | `stoch_to_det_convergence` — demographic convergence: finite-N sampling → kernel integration | ✅ |
-| 86 | `detOfIntegrateAlong` — deterministic kernel from integration | ✅ |
-| 87 | `integrateAlong_det_roundtrip` — `det` roundtrip = composition | ✅ |
-| 88 | `stoch_det_factorization` — Kan value = detOfIntegrateAlong | ✅ |
-| 89 | `convergence_rate_quadrature` — rate after SLLN convergence | ✅ |
-| 90 | `population_size_convergence` — as N → ∞, demographic noise vanishes | ✅ |
+| 83 | `empiricalMean` — sample mean definition | Proved |
+| 84 | `empiricalMean_tendsto` — SLLN for demographic stochasticity (N i.i.d. fates) | Proved |
+| 85 | `stoch_to_det_convergence` — demographic convergence: finite-N sampling → kernel integration | Proved |
+| 86 | `detOfIntegrateAlong` — deterministic kernel from integration | Proved |
+| 87 | `integrateAlong_det_roundtrip` — `det` roundtrip = composition | Proved |
+| 88 | `stoch_det_factorization` — Kan value = detOfIntegrateAlong | Proved |
+| 89 | `convergence_rate_quadrature` — rate after SLLN convergence | Proved |
+| 90 | `population_size_convergence` — as N → ∞, demographic noise vanishes | Proved |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory
@@ -70,7 +72,7 @@ $$\bar{f}_N = \frac{1}{N} \sum_{i=0}^{N-1} f(y_i)$$
 
 This is the fundamental estimator: each entry of the stochastic MPM
 matrix is (approximately) an empirical mean of kernel evaluations. -/
-noncomputable def empiricalMean (N : ℕ) (f : Y → ℝ) (ys : Fin N → Y) : ℝ :=
+noncomputable def empiricalMean {Y : Type*} (N : ℕ) (f : Y → ℝ) (ys : Fin N → Y) : ℝ :=
   (1 / (N : ℝ)) * ∑ i : Fin N, f (ys i)
 
 /-- **Result 84.** SLLN for demographic stochasticity — N i.i.d. individual fates.

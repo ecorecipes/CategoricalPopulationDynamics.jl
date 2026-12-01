@@ -26,6 +26,8 @@ so the tensor-on-morphisms identities can use Mathlib's `parallelComp` API
 without any junk-value fallback.
 -/
 
+set_option autoImplicit false
+
 noncomputable section
 
 open CategoryTheory
@@ -363,6 +365,7 @@ noncomputable def rightUnitorIso (X : StochMarkov) : tensorObj X tensorUnit ≅ 
     apply Subtype.ext
     simpa using pRightUnitorKernel_inv_comp X
 
+@[implicit_reducible]
 noncomputable def monoidalCategory : MonoidalCategory StochMarkov := by
   letI : MonoidalCategoryStruct StochMarkov := {
     tensorObj := StochMarkov.tensorObj
@@ -378,7 +381,7 @@ noncomputable def monoidalCategory : MonoidalCategory StochMarkov := by
     (id_tensorHom_id := by
       intro X Y
       apply Subtype.ext
-      simpa [StochMarkov.tensorHom] using (parallelComp_id_id X Y))
+      exact parallelComp_id_id X Y)
     (id_tensorHom := by
       intro X Y₁ Y₂ f
       rfl)

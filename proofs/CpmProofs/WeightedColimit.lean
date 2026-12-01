@@ -20,6 +20,8 @@ A weighted colimit of `F` by `W` is then an object `L : C` representing this
 weighted cocone object.
 -/
 
+set_option autoImplicit false
+
 noncomputable section
 
 universe v u₁ u₂ u₃

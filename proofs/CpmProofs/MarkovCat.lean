@@ -34,13 +34,15 @@ so Fritz restricts **Stoch** to Markov kernels.
 
 | # | Result | Status |
 |---|--------|--------|
-| 25 | Deterministic structural isomorphisms | ✅ |
-| 26 | Copy-then-project = identity (counit) | ✅ |
-| 27 | Copy is cocommutative | ✅ |
-| 28 | Discard is natural for Markov kernels | ✅ |
-| 29 | Braiding is an involution | ✅ |
-| 30 | Parallel composition of identities = identity | ✅ |
+| 25 | Deterministic structural isomorphisms | Proved |
+| 26 | Copy-then-project = identity (counit) | Proved |
+| 27 | Copy is cocommutative | Proved |
+| 28 | Discard is natural for Markov kernels | Proved |
+| 29 | Braiding is an involution | Proved |
+| 30 | Parallel composition of identities = identity | Proved |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory

@@ -37,6 +37,8 @@ of the left Kan extension of `f` along `D` at `y`. This is the key
 observation from Fritz §11 that we formalise in Part 4.
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory
 open ProbabilityTheory
 open MeasureTheory

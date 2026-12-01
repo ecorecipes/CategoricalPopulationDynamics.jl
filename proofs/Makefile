@@ -1,4 +1,6 @@
-.PHONY: build mdgen html pdf clean all
+.PHONY: build cache audit shadows mdgen html pdf clean all
+
+LIB := CpmProofs
 
 PANDOC_FLAGS = --standalone --toc --mathjax \
     --css=style.css \
@@ -21,9 +23,25 @@ MD_FILES = \
 
 all: build mdgen html
 
-# Build the Lean 4 project (verifies all proofs)
+# Fetch prebuilt Mathlib oleans (run once per Mathlib revision)
+cache:
+	lake exe cache get
+
+# Build the Lean 4 project (verifies all proofs with --wfail)
 build:
-	lake build
+	lake build --wfail
+
+# Fail-closed axiom audit for all headline theorems
+audit:
+	@mkdir -p .lake
+	@lake env lean Audit.lean > .lake/audit.log 2>&1 || { cat .lake/audit.log; exit 1; }
+	@cat .lake/audit.log
+	python3 scripts/audit.py .lake/audit.log
+
+# ShadowBench SA-PASS semantic-alignment shadows (arXiv:2608.29270v1)
+shadows:
+	lake build Shadows --wfail
+	python3 scripts/check_shadows.py
 
 # Generate markdown from Lean source via mdgen
 mdgen:

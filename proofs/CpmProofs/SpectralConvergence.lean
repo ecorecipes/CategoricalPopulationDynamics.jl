@@ -20,12 +20,14 @@ existing quadrature formalisation.
 
 | # | Result | Status |
 |---|--------|--------|
-| 91 | Exact and midpoint discretisation rows | ✅ |
-| 92 | `discretizationRow_entry_error` | ✅ |
-| 93 | `discretizationRow_l1_error` | ✅ |
-| 94 | `rowSumNormDist_midpoint_le` | ✅ |
-| 95 | `dominantEigenvalue_error_of_rowSumNorm_control` | ✅ |
+| 91 | Exact and midpoint discretisation rows | Proved |
+| 92 | `discretizationRow_entry_error` | Proved |
+| 93 | `discretizationRow_l1_error` | Proved |
+| 94 | `rowSumNormDist_midpoint_le` | Proved |
+| 95 | `dominantEigenvalue_error_of_rowSumNorm_control` | Proved |
 -/
+
+set_option autoImplicit false
 
 open Finset
 

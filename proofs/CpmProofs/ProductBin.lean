@@ -1,4 +1,5 @@
 import CpmProofs.NonUniformPartition
+import Mathlib.MeasureTheory.Integral.Prod
 
 /-!
 
@@ -45,17 +46,19 @@ avoiding any new analytical heavy lifting.
 
 | # | Result | Status |
 |---|--------|--------|
-| 41 | RectBin and RectPartition structures | ✅ |
-| 42 | Rectangle midpoint, area, and area positivity | ✅ |
-| 43 | Rectangle average via iterated bin averages | ✅ |
-| 44 | Fubini decomposition (definitional) | ✅ |
-| 45 | Per-cell 2D midpoint error bound | ✅ |
-| 46 | Composite 2D error over tensor product grid | ✅ |
-| 47 | Rectangle kernel construction | ✅ |
-| 48 | Rectangle kernel relates to product of 1D kernels | ✅ |
-| 49 | 2D Kan extension connection | ✅ |
-| 50 | ℝ × ℝ as a measurable object | ✅ |
+| 41 | RectBin and RectPartition structures | Proved |
+| 42 | Rectangle midpoint, area, and area positivity | Proved |
+| 43 | Rectangle average via iterated bin averages | Proved |
+| 44 | Fubini decomposition (definitional) | Proved |
+| 45 | Per-cell 2D midpoint error bound | Proved |
+| 46 | Composite 2D error over tensor product grid | Proved |
+| 47 | Rectangle kernel construction | Proved |
+| 48 | Rectangle kernel relates to product of 1D kernels | Proved |
+| 49 | 2D Kan extension connection | Proved |
+| 50 | ℝ × ℝ as a measurable object | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open CategoryTheory
@@ -141,17 +144,27 @@ theorem rectAverage_eq_iterated (f : ℝ × ℝ → ℝ) (R : RectBin) :
       binAverage (fun x => binAverage (fun y => f (x, y)) R.I₂) R.I₁ :=
   rfl
 
-/-- **Integration order**: the rectangle average can also be computed
-by averaging over the first coordinate first, then the second.
-
-This is stated with a hypothesis that the two orderings agree,
-which follows from Fubini's theorem for continuous functions on
-compact rectangles. -/
+/-- **Fubini commutativity for rectangle averages.**
+For any function integrable on the product measure `λ|_{I₁} ⊗ λ|_{I₂}`, averaging
+over the second coordinate then the first equals averaging over the first then the
+second. Proved genuinely via Mathlib's `MeasureTheory.integral_integral_swap`. -/
 theorem rectAverage_comm (f : ℝ × ℝ → ℝ) (R : RectBin)
-    (h : binAverage (fun x => binAverage (fun y => f (x, y)) R.I₂) R.I₁ =
-         binAverage (fun y => binAverage (fun x => f (x, y)) R.I₁) R.I₂) :
+    (hf : Integrable f
+      ((volume.restrict (Icc R.I₁.a R.I₁.b)).prod (volume.restrict (Icc R.I₂.a R.I₂.b)))) :
     rectAverage f R =
-      binAverage (fun y => binAverage (fun x => f (x, y)) R.I₁) R.I₂ := h
+      binAverage (fun y => binAverage (fun x => f (x, y)) R.I₁) R.I₂ := by
+  have havg : ∀ (g : ℝ → ℝ) (I : IntervalBin),
+      binAverage g I = (1 / (I.b - I.a)) * ∫ x in Icc I.a I.b, g x := by
+    intro g I
+    simp only [binAverage]
+    rw [intervalIntegral.integral_of_le I.hab.le, integral_Icc_eq_integral_Ioc]
+  unfold rectAverage
+  simp_rw [havg]
+  rw [MeasureTheory.integral_const_mul, MeasureTheory.integral_const_mul]
+  have hswap := MeasureTheory.integral_integral_swap (f := Function.curry f) hf
+  simp only [Function.curry_apply] at hswap
+  rw [hswap]
+  ring
 
 /-!
 

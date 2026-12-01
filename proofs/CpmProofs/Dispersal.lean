@@ -20,6 +20,8 @@ CategoricalProjectionModels.jl formal verification.
 ---
 -/
 
+set_option autoImplicit false
+
 /-!
 
 ## Part 9: Symmetric Dispersal Preserves the Dominant Eigenvalue

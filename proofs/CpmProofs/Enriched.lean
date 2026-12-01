@@ -92,15 +92,17 @@ would-be enriched version:
 
 | # | Result | Status |
 |---|--------|--------|
-| 34 | Enriched category instance for Meas (ordinary) | ✅ |
-| 35 | Weighted colimit interface | ✅ (local) |
-| 36 | Pointwise enriched left Kan extension interface | ✅ (local) |
-| 37 | Candidate stochastic kernel-hom object | ✅ (local, partial) |
-| 38 | Statement of remaining stochastic gap | ✅ (documented) |
-| 39 | Canonical weighted-cocone point of a kernel | ✅ (local) |
-| 40 | Abstract-to-concrete specialization theorem | ✅ (local, canonical in `κ`) |
-| 41 | Specialized stochastic universal property | ✅ (local, canonical in `κ`) |
+| 34 | Enriched category instance for Meas (ordinary) | Proved |
+| 35 | Weighted colimit interface | Proved (local) |
+| 36 | Pointwise enriched left Kan extension interface | Proved (local) |
+| 37 | Candidate stochastic kernel-hom object | Proved (local, partial) |
+| 38 | Statement of remaining stochastic gap | Proved (documented) |
+| 39 | Canonical weighted-cocone point of a kernel | Proved (local) |
+| 40 | Abstract-to-concrete specialization theorem | Proved (local, canonical in `κ`) |
+| 41 | Specialized stochastic universal property | Proved (local, canonical in `κ`) |
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory MeasureTheory ProbabilityTheory
 

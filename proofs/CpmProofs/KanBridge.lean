@@ -53,6 +53,8 @@ See the inline documentation for why Mathlib's
 `IsPointwiseLeftKanExtension` (ordinary colimits) does not apply here.
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory
 open ProbabilityTheory
 open MeasureTheory

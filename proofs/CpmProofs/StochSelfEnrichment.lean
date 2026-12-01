@@ -28,6 +28,8 @@ tensor on morphisms together with a jointly measurable evaluation/curry-uncurry
 adjunction for these kernel-hom objects.
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory
 open MeasureTheory
 open ProbabilityTheory

@@ -46,6 +46,8 @@ This last result formally justifies the midpoint rule used in IPM
 discretisation: the error is controlled by the mesh width squared.
 -/
 
+set_option autoImplicit false
+
 open CategoryTheory
 open ProbabilityTheory
 open MeasureTheory
@@ -355,7 +357,7 @@ theorem midpoint_quadrature_error (I : IntervalBin) {f : ℝ → ℝ} {M₂ : �
             rw [show (fun t : ℝ => M₂ * t) = fun t => M₂ * t ^ (1 : ℕ) from by ext; simp]
             rw [intervalIntegral.integral_const_mul, integral_pow]; ring
     · -- Left half: x < m. FTC gives -R(x) = ∫_x^m R'(t) dt.
-      push_neg at hmx
+      push Not at hmx
       have hxm := hmx.le
       have hs : Icc x m ⊆ Icc a b := Icc_subset_Icc hx.1 hm_mem.2
       have hs' : Ioo x m ⊆ Ioo a b := Ioo_subset_Ioo hx.1 hm_mem.2

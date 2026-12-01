@@ -39,11 +39,13 @@ equal subintervals — and prove that each subinterval is a valid
 
 | # | Result | Status |
 |---|--------|--------|
-| 17 | Composite error bound (algebraic) | ✅ |
-| 18 | Composite error bound (O(h²) form) | ✅ |
-| 19 | Uniform partition gives valid bins | ✅ |
-| 20 | Composite midpoint error for uniform partition | ✅ |
+| 17 | Composite error bound (algebraic) | Proved |
+| 18 | Composite error bound (O(h²) form) | Proved |
+| 19 | Uniform partition gives valid bins | Proved |
+| 20 | Composite midpoint error for uniform partition | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open Finset

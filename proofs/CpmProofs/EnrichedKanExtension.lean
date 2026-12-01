@@ -15,6 +15,8 @@ For `F : A ⥤ B` and `G : A ⥤ C`, the pointwise enriched left Kan extension o
 representable weight `B(F-, b)`.
 -/
 
+set_option autoImplicit false
+
 noncomputable section
 
 universe v u₁ u₂ u₃ u₄

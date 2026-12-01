@@ -38,22 +38,22 @@ on Mathlib's measure theory and category theory libraries.
 
 | # | Result | Status |
 |---|--------|--------|
-| 1 | **Stoch** is a category (identity, composition, associativity) | ✅ |
-| 2 | Deterministic kernels define a functor **Meas** → **Stoch** | ✅ |
-| 3 | Integration along a deterministic kernel = function composition | ✅ |
-| 4 | Integration along a composite kernel = iterated integration | ✅ |
-| 5 | Conditional kernels satisfy set-integral disintegration | ✅ |
-| 6 | `IsCondKernelMap` instance from Mathlib's `condKernel` | ✅ |
-| 7 | The Kan extension value = integration against the conditional kernel | ✅ |
-| 8 | The bridge factorization: ∫ f dμ = ∫ (Lan f)(y) d(D_*μ)(y) | ✅ |
-| 9 | Stochastic Kan extension: existence (`lanValue_isStochKanExtension`) | ✅ |
-| 10 | Stochastic Kan extension: a.e. uniqueness (`ae_unique`) | ✅ |
-| 11 | Bin kernel = normalized restricted Lebesgue measure | ✅ |
-| 12 | Bin kernel is a conditional kernel (`binKernel_isCondKernelMap`) | ✅ |
-| 13 | Integration against bin kernel = bin average | ✅ |
-| 14 | Midpoint quadrature error bound (`midpoint_quadrature_error`) | ✅ |
-| 15 | Midpoint quadrature approximates Kan value to O(h²) | ✅ |
-| 16 | Bin kernel gives a stochastic Kan extension | ✅ |
+| 1 | **Stoch** is a category (identity, composition, associativity) | Proved |
+| 2 | Deterministic kernels define a functor **Meas** → **Stoch** | Proved |
+| 3 | Integration along a deterministic kernel = function composition | Proved |
+| 4 | Integration along a composite kernel = iterated integration | Proved |
+| 5 | Conditional kernels satisfy set-integral disintegration | Proved |
+| 6 | `IsCondKernelMap` instance from Mathlib's `condKernel` | Proved |
+| 7 | The Kan extension value = integration against the conditional kernel | Proved |
+| 8 | The bridge factorization: ∫ f dμ = ∫ (Lan f)(y) d(D_*μ)(y) | Proved |
+| 9 | Stochastic Kan extension: existence (`lanValue_isStochKanExtension`) | Proved |
+| 10 | Stochastic Kan extension: a.e. uniqueness (`ae_unique`) | Proved |
+| 11 | Bin kernel = normalized restricted Lebesgue measure | Proved |
+| 12 | Bin kernel is a conditional kernel (`binKernel_isCondKernelMap`) | Proved |
+| 13 | Integration against bin kernel = bin average | Proved |
+| 14 | Midpoint quadrature error bound (`midpoint_quadrature_error`) | Proved |
+| 15 | Midpoint quadrature approximates Kan value to O(h²) | Proved |
+| 16 | Bin kernel gives a stochastic Kan extension | Proved |
 
 All 16 results are fully machine-checked with no `sorry` statements.
 The midpoint quadrature error bound (#14) uses the iterated FTC technique:
@@ -109,6 +109,8 @@ library. This reversal arises because Mathlib defines kernel composition
 as integration: `(η ∘ₖ κ)(x, B) = ∫ η(y, B) dκ(x, dy)`, which reads
 "first sample from κ at x, then from η at y".
 -/
+
+set_option autoImplicit false
 
 open CategoryTheory
 open ProbabilityTheory

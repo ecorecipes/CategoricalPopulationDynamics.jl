@@ -1,0 +1,73 @@
+{
+  "schema": "shadowbench-sa-pass/1",
+  "reference": "https://arxiv.org/html/2608.29270v1",
+  "library": "CpmProofs",
+  "claims": [
+    {
+      "id": "cpm.stoch-integration",
+      "module": "StochCategoryAndIntegration",
+      "shadows": 3,
+      "informal_claim": "Markov kernels form an associative category receiving a functorial deterministic embedding from Meas; integrating observables along deterministic kernels yields composition and along composite kernels yields Fubini iterated integration."
+    },
+    {
+      "id": "cpm.kan-bridge",
+      "module": "ConditionalKernelKanBridge",
+      "shadows": 4,
+      "informal_claim": "Mathlib's regular conditional kernel induces a one-variable conditional kernel satisfying set-integral and global disintegration; its pointwise integral defines a stochastic left Kan extension that is unique almost everywhere."
+    },
+    {
+      "id": "cpm.adjunction-flatness",
+      "module": "AdjunctionAndFlatness",
+      "shadows": 4,
+      "informal_claim": "Adjunctions satisfy unit factorisation, triangle round-trip identities, naturality of unit and counit, full-faithfulness isomorphism characterisations, colimit/limit preservation, and representable flatness of right adjoints preserving finite limits."
+    },
+    {
+      "id": "cpm.dispersal-algebra",
+      "module": "DispersalAndKernelAlgebra",
+      "shadows": 4,
+      "informal_claim": "Kronecker dispersal satisfies the mixed-product and eigenvector-product laws; kernel addition is a commutative monoid over which stratification distributes linearly; stratification commutes with both re-indexing and fibre-aggregation coarsening; and additive sub-decompositions are non-recoverable."
+    },
+    {
+      "id": "cpm.midpoint-trapezoidal",
+      "module": "MidpointAndTrapezoidalQuadrature",
+      "shadows": 4,
+      "informal_claim": "Normalised restricted Lebesgue measure is a conditional kernel giving bin-average stochastic Kan extensions; single-bin, composite uniform, and multi-bin midpoint rules achieve O(h^2) error with constant M_2/24, half the trapezoidal constant M_2/12."
+    },
+    {
+      "id": "cpm.multidim-bins",
+      "module": "NonUniformAndMultidimBins",
+      "shadows": 4,
+      "informal_claim": "Non-uniform partition widths telescope to L and give O(hMax^2) composite midpoint error; 2D rectangular averages satisfy Fubini commutativity and O(h^2) error; and d-dimensional box bins satisfy inductive per-cell and volume-weighted composite O(hMax^2) midpoint error bounds."
+    },
+    {
+      "id": "cpm.simpson-quadrature",
+      "module": "SimpsonQuadrature",
+      "shadows": 4,
+      "informal_claim": "Simpson's rule equals 2/3 midpoint plus 1/3 trapezoidal, is exact for affine functions and functions with vanishing fourth derivative, achieves O(h^4) per-cell and non-uniform composite error M_4 h^4 / 720, dominates midpoint and trapezoidal for small h at rate O(1/N^4), and is realised by a Dirac-mixture Simpson kernel."
+    },
+    {
+      "id": "cpm.det-slln-spectral",
+      "module": "DeterministicLimitAndSLLN",
+      "shadows": 4,
+      "informal_claim": "Deterministic Kan extensions are strictly unique, preserved by det, and satisfy the stochastic predicate under a.e. sections; their gap from stochastic Kan values equals midpoint or Simpson quadrature error; empirical means converge a.s. via the SLLN; and row-sum Lipschitz dominant-eigenvalue functionals inherit the O(h^2) midpoint error bound."
+    },
+    {
+      "id": "cpm.env-rand",
+      "module": "EnvironmentalStochasticityAndRand",
+      "shadows": 4,
+      "informal_claim": "Weighted and finite-horizon stochastic growth rates satisfy Jensen / Tuljapurkar contraction with equality on Dirac point masses; environmental and demographic variances obey the exact Law of Total Variance and three-axis triangle error bound; Dirac embedding into Rand(Mat) is faithful with retraction randExpect; and randExpect preserves independent composition and commutes with linear operators."
+    },
+    {
+      "id": "cpm.markov-monoidal",
+      "module": "MarkovAndMonoidalStoch",
+      "shadows": 4,
+      "informal_claim": "Markov kernels satisfy involutive braiding, copy counit and cocommutativity laws, discard naturality, parallel identity, structural isomorphisms with pointwise eval-curry roundtrip, associator and unitor naturality, and pentagon/triangle coherence yielding MonoidalCategory StochMarkov."
+    },
+    {
+      "id": "cpm.enriched-bridge",
+      "module": "EnrichedWeightedColimitBridge",
+      "shadows": 3,
+      "informal_claim": "Kernel-hom objects carry pointwise measurable evaluation maps, weighted colimits satisfy naturality with canonical kernel/weighted-point roundtrip, and the canonical enriched Kan value collapses to concrete lanValue satisfying global disintegration and IsStochKanExtension."
+    }
+  ]
+}

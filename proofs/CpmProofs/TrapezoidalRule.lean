@@ -41,10 +41,12 @@ endpoints. Both converge at `O(h²)` but:
 
 | # | Result | Status |
 |---|--------|--------|
-| 31 | Trapezoidal rule approximates bin average | ✅ |
-| 32 | Trapezoidal Kan extension error bound | ✅ |
-| 33 | Midpoint vs trapezoidal comparison | ✅ |
+| 31 | Trapezoidal rule approximates bin average | Proved |
+| 32 | Trapezoidal Kan extension error bound | Proved |
+| 33 | Midpoint vs trapezoidal comparison | Proved |
 -/
+
+set_option autoImplicit false
 
 open MeasureTheory
 open ProbabilityTheory
