@@ -25,31 +25,33 @@ A projection net with named stages and sparse numeric values per transition.
 - `stage_names::Vector{Symbol}`: Ordered stage/bin labels
 - `transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}`: Sparse entries per transition
 """
-struct ValuedProjectionNet{T<:Real}
+struct ValuedProjectionNet{T <: Real}
     net::LabelledProjectionNet
     stage_names::Vector{Symbol}
-    transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}
+    transition_values::Dict{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T}}}
 end
 
 # Promote Integer/Rational values to Float64 while preserving floating-point types
 # (Float32, Float64, BigFloat) and non-AbstractFloat Real types such as ForwardDiff.Dual.
-_valued_eltype(::Type{T}) where {T<:Real} =
+_valued_eltype(::Type{T}) where {T <: Real} =
     (T <: Integer || T <: Rational) ? Float64 : T
 _net_eltype(::ValuedProjectionNet{T}) where {T} = T
 
-function _build_valued_net(stage_names::AbstractVector{Symbol},
-        transition_values::AbstractDict{Symbol, <:AbstractVector})
+function _build_valued_net(
+        stage_names::AbstractVector{Symbol},
+        transition_values::AbstractDict{Symbol, <:AbstractVector}
+    )
     net = LabelledProjectionNet()
     stage_idx = Dict{Symbol, Int}()
     for s in stage_names
-        sid = add_part!(net, :S; sname=s)
+        sid = add_part!(net, :S; sname = s)
         stage_idx[s] = sid
     end
     for tname_val in sort!(collect(keys(transition_values)))
         for ((from, to), _) in transition_values[tname_val]
-            tid = add_part!(net, :T; tname=tname_val)
-            add_part!(net, :Src; src_t=tid, src_s=stage_idx[from])
-            add_part!(net, :Tgt; tgt_t=tid, tgt_s=stage_idx[to])
+            tid = add_part!(net, :T; tname = tname_val)
+            add_part!(net, :Src; src_t = tid, src_s = stage_idx[from])
+            add_part!(net, :Tgt; tgt_t = tid, tgt_s = stage_idx[to])
         end
     end
     return net
@@ -69,8 +71,10 @@ vnet = ValuedProjectionNet([:seed, :small, :large],
     :fecundity => [(:large => :seed) => 5.0])
 ```
 """
-function ValuedProjectionNet(stage_names::AbstractVector{Symbol},
-        transitions::Pair{Symbol, <:AbstractVector{<:Pair{Pair{Symbol,Symbol}, <:Real}}}...)
+function ValuedProjectionNet(
+        stage_names::AbstractVector{Symbol},
+        transitions::Pair{Symbol, <:AbstractVector{<:Pair{Pair{Symbol, Symbol}, <:Real}}}...
+    )
     stage_set = Set(stage_names)
 
     # Validate all stage references and determine element type
@@ -86,7 +90,7 @@ function ValuedProjectionNet(stage_names::AbstractVector{Symbol},
     T = isempty(all_vals) ? Float64 : _valued_eltype(promote_type(map(typeof, all_vals)...))
 
     # Store transition values with promoted type
-    tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}()
+    tv = Dict{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T}}}()
     for (tname_val, entries) in transitions
         tv[tname_val] = [((from => to) => convert(T, val)) for ((from, to), val) in entries]
     end
@@ -114,11 +118,13 @@ fixed; use `sort(transition_names(vnet))` for a reproducible order.
 transition_names(vnet::ValuedProjectionNet) = collect(keys(vnet.transition_values))
 
 function _stage_index(vnet::ValuedProjectionNet)
-    Dict(s => i for (i, s) in enumerate(vnet.stage_names))
+    return Dict(s => i for (i, s) in enumerate(vnet.stage_names))
 end
 
-function _transition_matrix(vnet::ValuedProjectionNet{T}, tname_val::Symbol,
-        stage_idx::AbstractDict{Symbol, Int}) where {T}
+function _transition_matrix(
+        vnet::ValuedProjectionNet{T}, tname_val::Symbol,
+        stage_idx::AbstractDict{Symbol, Int}
+    ) where {T}
     haskey(vnet.transition_values, tname_val) ||
         throw(ArgumentError("Unknown transition :$tname_val"))
     n = length(vnet.stage_names)
@@ -136,7 +142,7 @@ Materialize a single transition's sparse entries to a dense matrix.
 Convention: `(from => to) => value` sets `M[to_idx, from_idx] = value`.
 """
 function transition_matrix(vnet::ValuedProjectionNet{T}, tname_val::Symbol) where {T}
-    _transition_matrix(vnet, tname_val, _stage_index(vnet))
+    return _transition_matrix(vnet, tname_val, _stage_index(vnet))
 end
 
 """
@@ -159,18 +165,24 @@ end
 # ---------------------------------------------------------------------------
 
 function _merge_two(a::ValuedProjectionNet{Ta}, b::ValuedProjectionNet{Tb}) where {Ta, Tb}
-    a.stage_names == b.stage_names || throw(ArgumentError(
-        "Cannot merge ValuedProjectionNets with different stage names: " *
-        "$(a.stage_names) vs $(b.stage_names)"))
+    a.stage_names == b.stage_names || throw(
+        ArgumentError(
+            "Cannot merge ValuedProjectionNets with different stage names: " *
+                "$(a.stage_names) vs $(b.stage_names)"
+        )
+    )
 
     overlap = intersect(keys(a.transition_values), keys(b.transition_values))
-    isempty(overlap) || throw(ArgumentError(
-        "Transition names overlap: $(collect(overlap)). " *
-        "Use distinct names or map_values to modify existing transitions."))
+    isempty(overlap) || throw(
+        ArgumentError(
+            "Transition names overlap: $(collect(overlap)). " *
+                "Use distinct names or map_values to modify existing transitions."
+        )
+    )
 
     T = promote_type(Ta, Tb)
 
-    merged_tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}()
+    merged_tv = Dict{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T}}}()
     for (k, v) in a.transition_values
         merged_tv[k] = [((e.first.first => e.first.second) => convert(T, e.second)) for e in v]
     end
@@ -205,12 +217,14 @@ Errors if the stage names differ or if any transition name appears in both nets.
 Supports variadic calls: `merge(a, b, c, ...)`.
 """
 function Base.merge(a::ValuedProjectionNet{Ta}, b::ValuedProjectionNet{Tb}) where {Ta, Tb}
-    _merge_two(a, b)
+    return _merge_two(a, b)
 end
 
-function Base.merge(a::ValuedProjectionNet, b::ValuedProjectionNet,
-        rest::ValuedProjectionNet...)
-    return foldl(_merge_two, rest; init=_merge_two(a, b))
+function Base.merge(
+        a::ValuedProjectionNet, b::ValuedProjectionNet,
+        rest::ValuedProjectionNet...
+    )
+    return foldl(_merge_two, rest; init = _merge_two(a, b))
 end
 
 # ---------------------------------------------------------------------------
@@ -245,7 +259,7 @@ function map_values(f, vnet::ValuedProjectionNet{T}, tname::Symbol) where {T}
     new_vals = [e.second for e in new_entries]
     S = isempty(new_vals) ? T : _valued_eltype(promote_type(T, map(typeof, new_vals)...))
 
-    new_tv = Dict{Symbol, Vector{Pair{Pair{Symbol,Symbol}, S}}}()
+    new_tv = Dict{Symbol, Vector{Pair{Pair{Symbol, Symbol}, S}}}()
     for (k, v) in vnet.transition_values
         if k == tname
             new_tv[k] = [((e.first.first => e.first.second) => convert(S, e.second)) for e in new_entries]

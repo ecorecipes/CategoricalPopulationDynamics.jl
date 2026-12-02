@@ -53,22 +53,28 @@ function extract_summary(A::AbstractMatrix, steps::Int, method::Symbol)
         λ = lambda(A)
         return λ^steps
     elseif method === :survival
-        colsums = vec(sum(A, dims=1))
-        tol = 1e-8
-        all(c -> -tol <= c <= 1 + tol, colsums) || throw(ArgumentError(
-            ":survival requires a substochastic, non-reproductive matrix with column sums in [0, 1]. " *
-            "Use a custom extractor for general projection matrices."))
+        colsums = vec(sum(A, dims = 1))
+        tol = 1.0e-8
+        all(c -> -tol <= c <= 1 + tol, colsums) || throw(
+            ArgumentError(
+                ":survival requires a substochastic, non-reproductive matrix with column sums in [0, 1]. " *
+                    "Use a custom extractor for general projection matrices."
+            )
+        )
 
         # Mean column sum of A^steps = mean survival probability
         Ak = A^steps
-        return _mean(vec(sum(Ak, dims=1)))
+        return _mean(vec(sum(Ak, dims = 1)))
     elseif method === :throughput
         λ = lambda(A)
         return λ^steps
     else
-        throw(ArgumentError(
-            "Unknown extract method :$method. " *
-            "Use :lambda, :survival, :throughput, or pass a function."))
+        throw(
+            ArgumentError(
+                "Unknown extract method :$method. " *
+                    "Use :lambda, :survival, :throughput, or pass a function."
+            )
+        )
     end
 end
 
@@ -88,9 +94,12 @@ function _mean(x)
 end
 
 function _finite_or_throw(val::Real, context::AbstractString)
-    isfinite(val) || throw(OverflowError(
-        "$context produced the non-finite value $val. " *
-        "Reduce `steps`, lower `scale`, or use a custom bounded extractor."))
+    isfinite(val) || throw(
+        OverflowError(
+            "$context produced the non-finite value $val. " *
+                "Reduce `steps`, lower `scale`, or use a custom bounded extractor."
+        )
+    )
     return val
 end
 
@@ -130,10 +139,10 @@ struct TimescaleEmbedding
     extract::Any       # Symbol or Function
     scale::Real
 
-    function TimescaleEmbedding(model, steps::Int, extract=:lambda; scale::Real=1.0)
+    function TimescaleEmbedding(model, steps::Int, extract = :lambda; scale::Real = 1.0)
         steps > 0 || throw(ArgumentError("steps must be positive, got $steps"))
         isfinite(scale) || throw(ArgumentError("scale must be finite, got $scale"))
-        new(model, steps, extract, scale)
+        return new(model, steps, extract, scale)
     end
 end
 
@@ -145,13 +154,19 @@ Recursively materialize the inner model, run it, and extract the summary.
 function evaluate(emb::TimescaleEmbedding)
     A = _materialize(emb.model)
     val = extract_summary(A, emb.steps, emb.extract)
-    val isa Real || throw(ArgumentError(
-        "Embedding extractor must return a Real, got $(typeof(val))"))
+    val isa Real || throw(
+        ArgumentError(
+            "Embedding extractor must return a Real, got $(typeof(val))"
+        )
+    )
     _finite_or_throw(val, "Embedding extractor $(repr(emb.extract))")
 
     scaled = emb.scale * val
-    scaled isa Real || throw(ArgumentError(
-        "Scaled embedding value must be a Real, got $(typeof(scaled))"))
+    scaled isa Real || throw(
+        ArgumentError(
+            "Scaled embedding value must be a Real, got $(typeof(scaled))"
+        )
+    )
     return _finite_or_throw(scaled, "Embedding scaling")
 end
 
@@ -187,7 +202,7 @@ nested = nest(base_vpn,
     :fecundity => TimescaleEmbedding(inner, 480, :lambda))
 ```
 """
-struct NestableVPN{T<:Real}
+struct NestableVPN{T <: Real}
     base::ValuedProjectionNet{T}
     embeddings::Dict{Symbol, TimescaleEmbedding}
 end
@@ -220,7 +235,7 @@ in that transition. Non-embedded transitions use their base values unchanged.
 function to_matrix(nvpn::NestableVPN{T}) where {T}
     n = length(stage_names(nvpn))
     scale_cache = Dict{Symbol, Real}()
-    out_type = T
+    out_type::Type = T
 
     for (tname, emb) in nvpn.embeddings
         scale = evaluate(emb)
@@ -285,13 +300,18 @@ population = nest(pop_base,
         365, :lambda))
 ```
 """
-function nest(vpn::ValuedProjectionNet{T},
-        pairs::Pair{Symbol, TimescaleEmbedding}...) where {T}
+function nest(
+        vpn::ValuedProjectionNet{T},
+        pairs::Pair{Symbol, TimescaleEmbedding}...
+    ) where {T}
     embeddings = Dict{Symbol, TimescaleEmbedding}()
     for (tname, emb) in pairs
-        haskey(vpn.transition_values, tname) || throw(ArgumentError(
-            "Cannot nest into unknown transition :$tname. " *
-            "Available: $(collect(keys(vpn.transition_values)))"))
+        haskey(vpn.transition_values, tname) || throw(
+            ArgumentError(
+                "Cannot nest into unknown transition :$tname. " *
+                    "Available: $(collect(keys(vpn.transition_values)))"
+            )
+        )
         embeddings[tname] = emb
     end
     return NestableVPN{T}(vpn, embeddings)
@@ -302,13 +322,18 @@ end
 
 Add additional embeddings to an existing `NestableVPN`.
 """
-function nest(nvpn::NestableVPN{T},
-        pairs::Pair{Symbol, TimescaleEmbedding}...) where {T}
+function nest(
+        nvpn::NestableVPN{T},
+        pairs::Pair{Symbol, TimescaleEmbedding}...
+    ) where {T}
     new_emb = copy(nvpn.embeddings)
     for (tname, emb) in pairs
-        haskey(nvpn.base.transition_values, tname) || throw(ArgumentError(
-            "Cannot nest into unknown transition :$tname. " *
-            "Available: $(collect(keys(nvpn.base.transition_values)))"))
+        haskey(nvpn.base.transition_values, tname) || throw(
+            ArgumentError(
+                "Cannot nest into unknown transition :$tname. " *
+                    "Available: $(collect(keys(nvpn.base.transition_values)))"
+            )
+        )
         new_emb[tname] = emb
     end
     return NestableVPN{T}(nvpn.base, new_emb)
@@ -395,7 +420,7 @@ model = base ⋉ (:fecundity => emb1) ⋉ (:recruitment => emb2)
 function Base.show(io::IO, emb::TimescaleEmbedding)
     print(io, "TimescaleEmbedding(steps=$(emb.steps), extract=$(emb.extract)")
     emb.scale != 1.0 && print(io, ", scale=$(emb.scale)")
-    print(io, ")")
+    return print(io, ")")
 end
 
 function Base.show(io::IO, nvpn::NestableVPN{T}) where {T}
@@ -403,7 +428,7 @@ function Base.show(io::IO, nvpn::NestableVPN{T}) where {T}
     nt = length(transition_names(nvpn))
     ne = length(nvpn.embeddings)
     print(io, "NestableVPN{$T}($n stages, $nt transitions, $ne embeddings)")
-    if ne > 0
+    return if ne > 0
         for (k, v) in nvpn.embeddings
             print(io, "\n  :$k ⋉ $(v)")
         end

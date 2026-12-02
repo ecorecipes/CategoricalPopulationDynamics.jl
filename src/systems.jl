@@ -43,5 +43,5 @@ Base.pairs(sys::ProjectionSystemNet) = ((name, sys.components[name]) for name in
 component_names(sys::ProjectionSystemNet) = sys.order
 
 function Base.show(io::IO, sys::ProjectionSystemNet)
-    print(io, "ProjectionSystemNet($(length(sys)) components: $(join(sys.order, ", ")))")
+    return print(io, "ProjectionSystemNet($(length(sys)) components: $(join(sys.order, ", ")))")
 end

@@ -5,14 +5,20 @@ using StructuredPopulationCore
 # Headless plotting for runnable @example tutorials (GR).
 ENV["GKSwstype"] = "100"
 
-has_commit = success(pipeline(`git -C $(@__DIR__) rev-parse HEAD`; stderr = devnull,
-                              stdout = devnull))
+has_commit = success(
+    pipeline(
+        `git -C $(@__DIR__) rev-parse HEAD`; stderr = devnull,
+        stdout = devnull
+    )
+)
 spc_dir = pkgdir(StructuredPopulationCore)
 remote_kw = if has_commit
     extra_remotes = spc_dir === nothing ? Dict{String, Any}() :
         Dict{String, Any}(spc_dir => (Remotes.GitHub("ecorecipes", "ProjectionModels.jl"), "main"))
-    (; repo = Remotes.GitHub("ecorecipes", "CategoricalPopulationDynamics.jl"),
-       remotes = extra_remotes)
+    (;
+        repo = Remotes.GitHub("ecorecipes", "CategoricalPopulationDynamics.jl"),
+        remotes = extra_remotes,
+    )
 else
     (; remotes = nothing)
 end

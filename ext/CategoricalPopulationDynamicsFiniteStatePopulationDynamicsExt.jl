@@ -4,11 +4,11 @@ using CategoricalPopulationDynamics
 using FiniteStatePopulationDynamics
 
 function _coerce_stage_labels(labels)
-    [Symbol(label) for label in labels]
+    return [Symbol(label) for label in labels]
 end
 
 function _default_stage_labels(n::Int)
-    [Symbol("state_$i") for i in 1:n]
+    return [Symbol("state_$i") for i in 1:n]
 end
 
 function _resolve_finite_state_domain(target::FiniteStateDynamicsTarget, n::Int; labels = nothing)
@@ -17,21 +17,33 @@ function _resolve_finite_state_domain(target::FiniteStateDynamicsTarget, n::Int;
     if isnothing(target.domain)
         return FiniteStatePopulationDynamics.DiscreteDomain(preferred_labels)
     elseif target.domain isa CategoricalPopulationDynamics.DiscreteProjectionDomain
-        target.domain.n == n || throw(DimensionMismatch(
-            "finite-state domain size $(target.domain.n) does not match generator size $n"))
+        target.domain.n == n || throw(
+            DimensionMismatch(
+                "finite-state domain size $(target.domain.n) does not match generator size $n"
+            )
+        )
         used_labels = isempty(target.domain.labels) ? preferred_labels : copy(target.domain.labels)
         return FiniteStatePopulationDynamics.DiscreteDomain(used_labels)
     elseif target.domain isa Integer
-        Int(target.domain) == n || throw(DimensionMismatch(
-            "finite-state domain size $(target.domain) does not match generator size $n"))
+        Int(target.domain) == n || throw(
+            DimensionMismatch(
+                "finite-state domain size $(target.domain) does not match generator size $n"
+            )
+        )
         return FiniteStatePopulationDynamics.DiscreteDomain(preferred_labels)
     elseif applicable(FiniteStatePopulationDynamics.n_states, target.domain)
-        FiniteStatePopulationDynamics.n_states(target.domain) == n || throw(DimensionMismatch(
-            "finite-state domain size $(FiniteStatePopulationDynamics.n_states(target.domain)) does not match generator size $n"))
+        FiniteStatePopulationDynamics.n_states(target.domain) == n || throw(
+            DimensionMismatch(
+                "finite-state domain size $(FiniteStatePopulationDynamics.n_states(target.domain)) does not match generator size $n"
+            )
+        )
         return target.domain
     else
-        throw(ArgumentError(
-            "domain $(typeof(target.domain)) is not a supported finite-state domain descriptor"))
+        throw(
+            ArgumentError(
+                "domain $(typeof(target.domain)) is not a supported finite-state domain descriptor"
+            )
+        )
     end
 end
 
@@ -44,8 +56,11 @@ function _apply_generator_transform(target::FiniteStateDynamicsTarget, generator
     elseif applicable(f, generator)
         return f(generator)
     else
-        throw(ArgumentError(
-            "generator_transform $(typeof(f)) must accept (generator), (generator, domain), or (generator, domain, spec)"))
+        throw(
+            ArgumentError(
+                "generator_transform $(typeof(f)) must accept (generator), (generator, domain), or (generator, domain, spec)"
+            )
+        )
     end
 end
 
@@ -60,12 +75,18 @@ function _normalize_delay_terms(raw, n::Int)
         elseif term isa Tuple && length(term) == 2
             FiniteStatePopulationDynamics.DelayGeneratorTerm(term[1], term[2])
         else
-            throw(ArgumentError(
-                "delay term $(typeof(term)) must be a DelayGeneratorTerm, `lag => operator`, or (lag, operator)"))
+            throw(
+                ArgumentError(
+                    "delay term $(typeof(term)) must be a DelayGeneratorTerm, `lag => operator`, or (lag, operator)"
+                )
+            )
         end
         if nt.operator isa AbstractMatrix
-            size(nt.operator) == (n, n) || throw(DimensionMismatch(
-                "delay operator has size $(size(nt.operator)); expected ($n, $n)"))
+            size(nt.operator) == (n, n) || throw(
+                DimensionMismatch(
+                    "delay operator has size $(size(nt.operator)); expected ($n, $n)"
+                )
+            )
         end
         push!(terms, nt)
     end
@@ -73,16 +94,22 @@ function _normalize_delay_terms(raw, n::Int)
 end
 
 function _generator_problem(generator::AbstractMatrix, target::FiniteStateDynamicsTarget, spec; labels = nothing)
-    size(generator, 1) == size(generator, 2) || throw(DimensionMismatch(
-        "generator matrix has size $(size(generator)); expected a square matrix"))
+    size(generator, 1) == size(generator, 2) || throw(
+        DimensionMismatch(
+            "generator matrix has size $(size(generator)); expected a square matrix"
+        )
+    )
     n = size(generator, 1)
     domain = _resolve_finite_state_domain(target, n; labels = labels)
     transformed = _apply_generator_transform(target, generator, domain, spec)
     u0 = isnothing(target.u0) ? ones(n) ./ n : collect(float.(target.u0))
     delay_terms = _normalize_delay_terms(target.delay_terms, n)
     if delay_terms !== nothing && !isempty(delay_terms)
-        target.history === nothing && throw(ArgumentError(
-            "FiniteStateDynamicsTarget requires `history` when `delay_terms` is non-empty"))
+        target.history === nothing && throw(
+            ArgumentError(
+                "FiniteStateDynamicsTarget requires `history` when `delay_terms` is non-empty"
+            )
+        )
         return FiniteStatePopulationDynamics.DelayFiniteStateProblem(
             transformed,
             delay_terms,
@@ -93,7 +120,8 @@ function _generator_problem(generator::AbstractMatrix, target::FiniteStateDynami
             p = target.p,
             source = target.source,
             normalize = target.normalize,
-            callbacks = target.callbacks)
+            callbacks = target.callbacks
+        )
     end
     return FiniteStatePopulationDynamics.FiniteStateGeneratorProblem(
         transformed,
@@ -103,23 +131,32 @@ function _generator_problem(generator::AbstractMatrix, target::FiniteStateDynami
         p = target.p,
         source = target.source,
         normalize = target.normalize,
-        callbacks = target.callbacks)
+        callbacks = target.callbacks
+    )
 end
 
-function _sum_transition_matrices(net::CategoricalPopulationDynamics.LabelledProjectionNet,
-        transition_data::Dict{Symbol, <:AbstractMatrix})
+function _sum_transition_matrices(
+        net::CategoricalPopulationDynamics.LabelledProjectionNet,
+        transition_data::Dict{Symbol, <:AbstractMatrix}
+    )
     tnames = CategoricalPopulationDynamics.tname(net)
     generator = nothing
     for tn in tnames
         haskey(transition_data, tn) || error("No matrix for transition :$tn")
         M = transition_data[tn]
-        size(M, 1) == size(M, 2) || throw(DimensionMismatch(
-            "transition :$tn has size $(size(M)); expected a square matrix"))
+        size(M, 1) == size(M, 2) || throw(
+            DimensionMismatch(
+                "transition :$tn has size $(size(M)); expected a square matrix"
+            )
+        )
         if generator === nothing
             generator = copy(M)
         else
-            size(M) == size(generator) || throw(DimensionMismatch(
-                "transition :$tn has size $(size(M)); expected $(size(generator))"))
+            size(M) == size(generator) || throw(
+                DimensionMismatch(
+                    "transition :$tn has size $(size(M)); expected $(size(generator))"
+                )
+            )
             generator .+= M
         end
     end
@@ -135,10 +172,13 @@ problem.
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::FiniteStateDynamicsTarget)
+        target::FiniteStateDynamicsTarget
+    )
     generator = CategoricalPopulationDynamics.to_matrix(vnet)
-    return _generator_problem(generator, target, vnet;
-        labels = CategoricalPopulationDynamics.stage_names(vnet))
+    return _generator_problem(
+        generator, target, vnet;
+        labels = CategoricalPopulationDynamics.stage_names(vnet)
+    )
 end
 
 """
@@ -150,7 +190,8 @@ finite-state continuous-time generator problem.
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::FiniteStateDynamicsTarget,
-        transition_data::Dict{Symbol, <:AbstractMatrix})
+        transition_data::Dict{Symbol, <:AbstractMatrix}
+    )
     generator = _sum_transition_matrices(net, transition_data)
     labels = length(CategoricalPopulationDynamics.sname(net)) == size(generator, 1) ?
         CategoricalPopulationDynamics.sname(net) :
@@ -168,9 +209,12 @@ function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::FiniteStateDynamicsTarget,
         transition_data::Dict{Symbol, <:AbstractVector{<:Pair}},
-        stage_names::Vector{Symbol})
-    vnet = CategoricalPopulationDynamics.ValuedProjectionNet(stage_names,
-        (tn => transition_data[tn] for tn in keys(transition_data))...)
+        stage_names::Vector{Symbol}
+    )
+    vnet = CategoricalPopulationDynamics.ValuedProjectionNet(
+        stage_names,
+        (tn => transition_data[tn] for tn in keys(transition_data))...
+    )
     return CategoricalPopulationDynamics.lower(vnet, target)
 end
 
@@ -185,11 +229,16 @@ non-fecundity entries are migrations, and negative diagonal entries (plus option
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::CategoricalPopulationDynamics.DemographicFiniteStateTarget)
-    reactions = CategoricalPopulationDynamics.demographic_reactions(vnet;
-        fecundity = target.fecundity, death = target.death)
-    return FiniteStatePopulationDynamics.FiniteStateReactionProblem(reactions,
-        target.n0, target.tspan; p = target.p)
+        target::CategoricalPopulationDynamics.DemographicFiniteStateTarget
+    )
+    reactions = CategoricalPopulationDynamics.demographic_reactions(
+        vnet;
+        fecundity = target.fecundity, death = target.death
+    )
+    return FiniteStatePopulationDynamics.FiniteStateReactionProblem(
+        reactions,
+        target.n0, target.tspan; p = target.p
+    )
 end
 
 end # module

@@ -13,7 +13,7 @@ supporting `ForwardDiff.Dual` and arbitrary `Real` number types.
 # AD-compatible dominant eigenvalue & lambda methods on categorical nets
 # ---------------------------------------------------------------------------
 
-function _pure_scale_shift(A::AbstractMatrix{T}) where {T<:Real}
+function _pure_scale_shift(A::AbstractMatrix{T}) where {T <: Real}
     # Estimate spectral scale from A^2 using only comparisons (which inspect primal values
     # on Dual numbers), yielding a pure Float64 shift α > 0 carrying zero AD partials.
     M = A * A
@@ -26,28 +26,28 @@ function _pure_scale_shift(A::AbstractMatrix{T}) where {T<:Real}
     end
     m <= zero(T) && return 1.0
     α = 1.0
-    while α * α < m && α < 1e75
+    while α * α < m && α < 1.0e75
         α *= 2.0
     end
-    while α * α > 4.0 * m && α > 1e-75
+    while α * α > 4.0 * m && α > 1.0e-75
         α *= 0.5
     end
     return α
 end
 
-function _shifted_power_eigenvector(B::AbstractMatrix{Te}, maxiter::Int, tol::Real) where {Te<:Real}
+function _shifted_power_eigenvector(B::AbstractMatrix{Te}, maxiter::Int, tol::Real) where {Te <: Real}
     n = size(B, 1)
     w = fill(inv(Te(n)), n)
     w_new = similar(w)
     for _ in 1:maxiter
         mul!(w_new, B, w)
         s = sum(w_new)
-        if abs(s) > 1e-15
+        if abs(s) > 1.0e-15
             w_new ./= s
         else
             idx = argmax(abs.(w_new))
             denom = w_new[idx]
-            abs(denom) <= 1e-30 && break
+            abs(denom) <= 1.0e-30 && break
             w_new ./= denom
         end
         diff = zero(Te)
@@ -78,11 +78,16 @@ Compute the dominant real eigenvalue of a square projection matrix `A`.
   (Caswell's eigenvalue sensitivity identity), both value and forward-mode derivatives
   agree with exact analytical elasticities.
 """
-function dominant_eigenvalue(A::AbstractMatrix{T};
-                             maxiter::Int = 5000,
-                             tol::Real = 1e-13) where {T}
-    size(A, 1) == size(A, 2) || throw(DimensionMismatch(
-        "dominant_eigenvalue requires a square matrix, got size $(size(A))"))
+function dominant_eigenvalue(
+        A::AbstractMatrix{T};
+        maxiter::Int = 5000,
+        tol::Real = 1.0e-13
+    ) where {T}
+    size(A, 1) == size(A, 2) || throw(
+        DimensionMismatch(
+            "dominant_eigenvalue requires a square matrix, got size $(size(A))"
+        )
+    )
     n = size(A, 1)
     n > 0 || throw(ArgumentError("dominant_eigenvalue requires a non-empty matrix"))
     if T <: LinearAlgebra.BlasFloat
@@ -100,7 +105,7 @@ function dominant_eigenvalue(A::AbstractMatrix{T};
         w = _shifted_power_eigenvector(B, maxiter, tol)
         v = _shifted_power_eigenvector(Matrix{Te}(transpose(B)), maxiter, tol)
         vw = dot(v, w)
-        if abs(vw) > 1e-15
+        if abs(vw) > 1.0e-15
             return dot(v, B * w) / vw - α
         else
             ww = dot(w, w)
@@ -136,13 +141,19 @@ function _finfunction_to_groups(f::FinFunction)
     groups = [Int[] for _ in 1:n_coarse]
     for i in 1:n_fine
         c = Int(f(i))
-        (1 <= c <= n_coarse) || throw(ArgumentError(
-            "FinFunction maps $i to $c outside codomain 1:$n_coarse"))
+        (1 <= c <= n_coarse) || throw(
+            ArgumentError(
+                "FinFunction maps $i to $c outside codomain 1:$n_coarse"
+            )
+        )
         push!(groups[c], i)
     end
     for (c, grp) in enumerate(groups)
-        isempty(grp) && throw(ArgumentError(
-            "FinFunction is not surjective: coarse fibre $c is empty"))
+        isempty(grp) && throw(
+            ArgumentError(
+                "FinFunction is not surjective: coarse fibre $c is empty"
+            )
+        )
     end
     return groups
 end
@@ -154,12 +165,17 @@ function _partition_to_finfunction(partition::AbstractVector{<:Integer})
     return FinFunction(Int.(partition), n_coarse)
 end
 
-function _domains_to_finfunction(from::ContinuousProjectionDomain,
-                                 to::ContinuousProjectionDomain)
+function _domains_to_finfunction(
+        from::ContinuousProjectionDomain,
+        to::ContinuousProjectionDomain
+    )
     n_fine = from.n_meshpoints
     n_coarse = to.n_meshpoints
-    n_fine % n_coarse == 0 || throw(ArgumentError(
-        "n_fine ($n_fine) must be a multiple of n_coarse ($n_coarse)"))
+    n_fine % n_coarse == 0 || throw(
+        ArgumentError(
+            "n_fine ($n_fine) must be a multiple of n_coarse ($n_coarse)"
+        )
+    )
     bins_per_coarse = n_fine ÷ n_coarse
     return FinFunction([((i - 1) ÷ bins_per_coarse) + 1 for i in 1:n_fine], n_coarse)
 end
@@ -177,28 +193,37 @@ and reports exact spectral error (`lambda_error`), strong lumpability defect
 (`kemeny_snell_defect`), Bauer–Fike perturbation bound (`bauer_fike_bound`), and
 Perron–Frobenius invariance status (`exact_pf_invariant`).
 """
-function lumping_bound(A::AbstractMatrix, f::FinFunction,
-                       π::AbstractVector{<:Real} = ones(size(A, 1));
-                       p::Real = 2, pf_tol::Real = 1e-10)
+function lumping_bound(
+        A::AbstractMatrix, f::FinFunction,
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        p::Real = 2, pf_tol::Real = 1.0e-10
+    )
     _check_square_matrix(A)
     n_fine = length(dom(f))
-    n_fine == size(A, 1) || throw(DimensionMismatch(
-        "Matrix size $(size(A, 1)) does not match FinFunction domain $n_fine"))
+    n_fine == size(A, 1) || throw(
+        DimensionMismatch(
+            "Matrix size $(size(A, 1)) does not match FinFunction domain $n_fine"
+        )
+    )
     groups = _finfunction_to_groups(f)
     return ResilienceCore.lumping_error(A, groups, π; p = p, pf_tol = pf_tol)
 end
 
-function lumping_bound(A::AbstractMatrix, partition::AbstractVector{<:Integer},
-                       π::AbstractVector{<:Real} = ones(size(A, 1));
-                       p::Real = 2, pf_tol::Real = 1e-10)
+function lumping_bound(
+        A::AbstractMatrix, partition::AbstractVector{<:Integer},
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        p::Real = 2, pf_tol::Real = 1.0e-10
+    )
     return lumping_bound(A, _partition_to_finfunction(partition), π; p = p, pf_tol = pf_tol)
 end
 
-function lumping_bound(A::AbstractMatrix,
-                       from::ContinuousProjectionDomain,
-                       to::ContinuousProjectionDomain,
-                       π::AbstractVector{<:Real} = ones(size(A, 1));
-                       p::Real = 2, pf_tol::Real = 1e-10)
+function lumping_bound(
+        A::AbstractMatrix,
+        from::ContinuousProjectionDomain,
+        to::ContinuousProjectionDomain,
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        p::Real = 2, pf_tol::Real = 1.0e-10
+    )
     return lumping_bound(A, _domains_to_finfunction(from, to), π; p = p, pf_tol = pf_tol)
 end
 
@@ -217,33 +242,41 @@ Coarsen `A` along `f` with reference weights `π` and emit a Bridge 2/3 fidelity
   for downstream Bridge 3 consumption (e.g. `CategoricalDecisionAnalysis.with_error` and
   `ResilienceCore.derivation_ledger`).
 """
-function coarsen_with_bound(A::AbstractMatrix, f::FinFunction,
-                            π::AbstractVector{<:Real} = ones(size(A, 1));
-                            fine_model::Symbol = :fine,
-                            coarse_model::Symbol = :coarse,
-                            metric::Symbol = :tv,
-                            p::Real = 1,
-                            pf_tol::Real = 1e-10)
+function coarsen_with_bound(
+        A::AbstractMatrix, f::FinFunction,
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        fine_model::Symbol = :fine,
+        coarse_model::Symbol = :coarse,
+        metric::Symbol = :tv,
+        p::Real = 1,
+        pf_tol::Real = 1.0e-10
+    )
     A_coarse = coarsen(A, f, π)
     lb = lumping_bound(A, f, π; p = p, pf_tol = pf_tol)
-    cb = ResilienceCore.coarsening_bound(lb;
-                                         fine_model = fine_model,
-                                         coarse_model = coarse_model,
-                                         metric = metric)
+    cb = ResilienceCore.coarsening_bound(
+        lb;
+        fine_model = fine_model,
+        coarse_model = coarse_model,
+        metric = metric
+    )
     return (matrix = A_coarse, lumping = lb, bound = cb)
 end
 
-function coarsen_with_bound(A::AbstractMatrix, partition::AbstractVector{<:Integer},
-                            π::AbstractVector{<:Real} = ones(size(A, 1));
-                            kwargs...)
+function coarsen_with_bound(
+        A::AbstractMatrix, partition::AbstractVector{<:Integer},
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        kwargs...
+    )
     return coarsen_with_bound(A, _partition_to_finfunction(partition), π; kwargs...)
 end
 
-function coarsen_with_bound(A::AbstractMatrix,
-                            from::ContinuousProjectionDomain,
-                            to::ContinuousProjectionDomain,
-                            π::AbstractVector{<:Real} = ones(size(A, 1));
-                            kwargs...)
+function coarsen_with_bound(
+        A::AbstractMatrix,
+        from::ContinuousProjectionDomain,
+        to::ContinuousProjectionDomain,
+        π::AbstractVector{<:Real} = ones(size(A, 1));
+        kwargs...
+    )
     return coarsen_with_bound(A, _domains_to_finfunction(from, to), π; kwargs...)
 end
 
@@ -253,14 +286,20 @@ function _pf_right_eigenvector(A::AbstractMatrix)
     n > 0 || throw(ArgumentError("pf_coarsen requires a non-empty matrix"))
     A_mat = Matrix{Float64}(A)
     all(isfinite, A_mat) || throw(ArgumentError("A must contain only finite entries"))
-    all(>=(0.0), A_mat) || throw(ArgumentError(
-        "pf_coarsen requires a nonnegative matrix (Perron–Frobenius theorem)"))
+    all(>=(0.0), A_mat) || throw(
+        ArgumentError(
+            "pf_coarsen requires a nonnegative matrix (Perron–Frobenius theorem)"
+        )
+    )
 
     F = eigen(A_mat)
     idx = argmax(real.(F.values))
     λ = real(F.values[idx])
-    (λ >= 0.0 && abs(imag(F.values[idx])) <= 1e-8 * max(1.0, λ)) || throw(ArgumentError(
-        "A does not have a nonnegative real dominant eigenvalue, got $(F.values[idx])"))
+    (λ >= 0.0 && abs(imag(F.values[idx])) <= 1.0e-8 * max(1.0, λ)) || throw(
+        ArgumentError(
+            "A does not have a nonnegative real dominant eigenvalue, got $(F.values[idx])"
+        )
+    )
 
     w = real.(F.vectors[:, idx])
     max_idx = argmax(abs.(w))
@@ -269,8 +308,11 @@ function _pf_right_eigenvector(A::AbstractMatrix)
     end
     scale = maximum(abs, w)
     scale > 0.0 || throw(ArgumentError("degenerate Perron–Frobenius eigenvector"))
-    all(x -> x >= -1e-10 * scale, w) || throw(ArgumentError(
-        "dominant right eigenvector of A is not nonnegative"))
+    all(x -> x >= -1.0e-10 * scale, w) || throw(
+        ArgumentError(
+            "dominant right eigenvector of A is not nonnegative"
+        )
+    )
     w = max.(w, 0.0)
     s = sum(w)
     s > 0.0 || throw(ArgumentError("Perron–Frobenius eigenvector has zero sum"))
@@ -293,19 +335,23 @@ Because `A π = λ π`, the coarsened operator `A_coarse = S A W_π` satisfies
 
 Returns `(matrix, lumping, bound, weights)`.
 """
-function pf_coarsen(A::AbstractMatrix, f::FinFunction;
-                    fine_model::Symbol = :fine,
-                    coarse_model::Symbol = :coarse,
-                    metric::Symbol = :tv,
-                    p::Real = 1,
-                    pf_tol::Real = 1e-10)
+function pf_coarsen(
+        A::AbstractMatrix, f::FinFunction;
+        fine_model::Symbol = :fine,
+        coarse_model::Symbol = :coarse,
+        metric::Symbol = :tv,
+        p::Real = 1,
+        pf_tol::Real = 1.0e-10
+    )
     π = _pf_right_eigenvector(A)
-    res = coarsen_with_bound(A, f, π;
-                             fine_model = fine_model,
-                             coarse_model = coarse_model,
-                             metric = metric,
-                             p = p,
-                             pf_tol = pf_tol)
+    res = coarsen_with_bound(
+        A, f, π;
+        fine_model = fine_model,
+        coarse_model = coarse_model,
+        metric = metric,
+        p = p,
+        pf_tol = pf_tol
+    )
     return (matrix = res.matrix, lumping = res.lumping, bound = res.bound, weights = π)
 end
 
@@ -313,9 +359,11 @@ function pf_coarsen(A::AbstractMatrix, partition::AbstractVector{<:Integer}; kwa
     return pf_coarsen(A, _partition_to_finfunction(partition); kwargs...)
 end
 
-function pf_coarsen(A::AbstractMatrix,
-                    from::ContinuousProjectionDomain,
-                    to::ContinuousProjectionDomain; kwargs...)
+function pf_coarsen(
+        A::AbstractMatrix,
+        from::ContinuousProjectionDomain,
+        to::ContinuousProjectionDomain; kwargs...
+    )
     return pf_coarsen(A, _domains_to_finfunction(from, to); kwargs...)
 end
 
@@ -326,11 +374,16 @@ end
 _sort_spectrum(vals::AbstractVector{ComplexF64}) =
     sort(vals; by = z -> (-real(z), -imag(z)))
 
-function _spectrum_matching_distance(λ1::AbstractVector{ComplexF64},
-                                     λ2::AbstractVector{ComplexF64})
+function _spectrum_matching_distance(
+        λ1::AbstractVector{ComplexF64},
+        λ2::AbstractVector{ComplexF64}
+    )
     n = length(λ1)
-    n == length(λ2) || throw(DimensionMismatch(
-        "Spectra have different lengths: $n vs $(length(λ2))"))
+    n == length(λ2) || throw(
+        DimensionMismatch(
+            "Spectra have different lengths: $n vs $(length(λ2))"
+        )
+    )
     n == 0 && return 0.0
     if n <= 400
         # Sort all pairwise distances and greedily assign closest unmatched pairs.
@@ -395,13 +448,15 @@ function stratified_spectrum(res::StratificationResult; continuous::Bool = false
     A = Matrix{Float64}(to_matrix(res))
     n = size(A, 1)
     if n == 0
-        return (eigenvalues = ComplexF64[],
-                growth_rate = NaN,
-                resilience = NaN,
-                projection_resilience = NaN,
-                continuous = continuous,
-                factors = res.factors,
-                n_states = 0)
+        return (
+            eigenvalues = ComplexF64[],
+            growth_rate = NaN,
+            resilience = NaN,
+            projection_resilience = NaN,
+            continuous = continuous,
+            factors = res.factors,
+            n_states = 0,
+        )
     end
     evals = _sort_spectrum(ComplexF64.(eigvals(A)))
     if continuous
@@ -413,27 +468,33 @@ function stratified_spectrum(res::StratificationResult; continuous::Bool = false
         res_eq = ResilienceCore.resilience(ResilienceCore.DiscreteJacobian(A))
         res_proj = ResilienceCore.resilience(ResilienceCore.ProjectionMatrix(A))
     end
-    return (eigenvalues = evals,
-            growth_rate = gr,
-            resilience = res_eq,
-            projection_resilience = res_proj,
-            continuous = continuous,
-            factors = res.factors,
-            n_states = n)
+    return (
+        eigenvalues = evals,
+        growth_rate = gr,
+        resilience = res_eq,
+        projection_resilience = res_proj,
+        continuous = continuous,
+        factors = res.factors,
+        n_states = n,
+    )
 end
 
-function stratified_spectrum(vnet::ValuedProjectionNet, D::AbstractMatrix;
-                             continuous::Bool = false)
+function stratified_spectrum(
+        vnet::ValuedProjectionNet, D::AbstractMatrix;
+        continuous::Bool = false
+    )
     A_local = Matrix{Float64}(to_matrix(vnet))
     D_mat = Matrix{Float64}(D)
     evals = _sort_spectrum(ResilienceCore.kronecker_spectrum(A_local, D_mat; continuous = continuous))
     gr = ResilienceCore.stratified_growth_rate(A_local, D_mat; continuous = continuous)
     res_eq = ResilienceCore.stratified_resilience(A_local, D_mat; continuous = continuous)
-    return (eigenvalues = evals,
-            growth_rate = gr,
-            resilience = res_eq,
-            continuous = continuous,
-            n_states = size(A_local, 1) * size(D_mat, 1))
+    return (
+        eigenvalues = evals,
+        growth_rate = gr,
+        resilience = res_eq,
+        continuous = continuous,
+        n_states = size(A_local, 1) * size(D_mat, 1),
+    )
 end
 
 """
@@ -453,16 +514,24 @@ Verify compositional spectral equivalence between Catlab pullback stratification
 Returns a `NamedTuple` with `(passed, max_error, matrix_error, growth_rate_error,
 pullback_eigenvalues, kronecker_eigenvalues, stratification, tol)`.
 """
-function kronecker_check(vnet::ValuedProjectionNet, D::AbstractMatrix;
-                         strata::Union{Nothing, AbstractVector{Symbol}} = nothing,
-                         tol::Real = 1e-11)
-    size(D, 1) == size(D, 2) || throw(DimensionMismatch(
-        "D must be a square matrix, got size $(size(D))"))
+function kronecker_check(
+        vnet::ValuedProjectionNet, D::AbstractMatrix;
+        strata::Union{Nothing, AbstractVector{Symbol}} = nothing,
+        tol::Real = 1.0e-11
+    )
+    size(D, 1) == size(D, 2) || throw(
+        DimensionMismatch(
+            "D must be a square matrix, got size $(size(D))"
+        )
+    )
     k = size(D, 1)
     k > 0 || throw(ArgumentError("D must be non-empty"))
     strata_names = strata === nothing ? [Symbol(:patch_, i) for i in 1:k] : collect(Symbol, strata)
-    length(strata_names) == k || throw(DimensionMismatch(
-        "length(strata) = $(length(strata_names)) must match size(D, 1) = $k"))
+    length(strata_names) == k || throw(
+        DimensionMismatch(
+            "length(strata) = $(length(strata_names)) must match size(D, 1) = $k"
+        )
+    )
 
     B = LabelledProjectionNet([:stage], :transition => (:stage => :stage))
     t_types = Dict{Symbol, Symbol}(tn => :transition for tn in transition_names(vnet))
@@ -483,12 +552,14 @@ function kronecker_check(vnet::ValuedProjectionNet, D::AbstractMatrix;
     gr_kr = isempty(A_local) ? 0.0 : ResilienceCore.stratified_growth_rate(A_local, D_mat; continuous = false)
     gr_err = abs(gr_pb - gr_kr)
 
-    return (passed = max_err <= tol,
-            max_error = max_err,
-            matrix_error = mat_err,
-            growth_rate_error = gr_err,
-            pullback_eigenvalues = pb_evals,
-            kronecker_eigenvalues = kr_evals,
-            stratification = res,
-            tol = Float64(tol))
+    return (
+        passed = max_err <= tol,
+        max_error = max_err,
+        matrix_error = mat_err,
+        growth_rate_error = gr_err,
+        pullback_eigenvalues = pb_evals,
+        kronecker_eigenvalues = kr_evals,
+        stratification = res,
+        tol = Float64(tol),
+    )
 end

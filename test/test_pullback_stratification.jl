@@ -1,5 +1,5 @@
 using ResilienceCore: DerivationEvent, ModelLedger, NaturalityCase, NaturalityReport,
-                      check_naturality, ledger_dict, ledger_markdown, DERIVATION_LEDGER_SCHEMA
+    check_naturality, ledger_dict, ledger_markdown, DERIVATION_LEDGER_SCHEMA
 using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
 
 @testset "Pullback Stratification (Phase C.1)" begin
@@ -12,11 +12,17 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
     # -----------------------------------------------------------------------
     @testset "ValuedProjectionNet real multi-stage, multi-transition topology" begin
         stages = [:seed, :small, :large]
-        surv = ValuedProjectionNet(stages,
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                          (:small => :small) => 0.3, (:large => :large) => 0.7])
-        fec = ValuedProjectionNet(stages,
-            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+        surv = ValuedProjectionNet(
+            stages,
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:small => :small) => 0.3, (:large => :large) => 0.7,
+            ]
+        )
+        fec = ValuedProjectionNet(
+            stages,
+            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0]
+        )
 
         @test n_states(surv.net) == 3
         @test sname(surv.net) == stages
@@ -30,8 +36,10 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test sname(full.net) == stages
         @test n_transitions(full.net) == 6
         @test tname(full.net) == [:fecundity, :fecundity, :survival, :survival, :survival, :survival]
-        @test [(sname(full.net, only(sources(full.net, t))) => sname(full.net, only(targets(full.net, t))))
-               for t in 1:6] == [
+        @test [
+            (sname(full.net, only(sources(full.net, t))) => sname(full.net, only(targets(full.net, t))))
+                for t in 1:6
+        ] == [
             :large => :seed, :small => :seed,
             :seed => :small, :small => :large, :small => :small, :large => :large,
         ]
@@ -44,9 +52,11 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test n_transitions(scaled.net) == 6
 
         # expand_stage builds real expanded ACSet
-        life = ValuedProjectionNet([:egg, :adult],
+        life = ValuedProjectionNet(
+            [:egg, :adult],
             :hatching => [(:egg => :adult) => 0.5],
-            :laying => [(:adult => :egg) => 10.0])
+            :laying => [(:adult => :egg) => 10.0]
+        )
         daily = expand_stage(life, :egg, 3; ageing = 0.9)
         @test n_states(daily.net) == 4
         @test sname(daily.net) == [:egg1, :egg2, :egg3, :adult]
@@ -54,17 +64,21 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test n_transitions(daily.net) == 4
 
         # stratify(vnet, strata) builds real stratified ACSet
-        strat_v = stratify(life, [:north, :south];
-            coupling = Dict(:laying => [0.9 0.1; 0.1 0.9]))
+        strat_v = stratify(
+            life, [:north, :south];
+            coupling = Dict(:laying => [0.9 0.1; 0.1 0.9])
+        )
         @test n_states(strat_v.net) == 4
         @test sname(strat_v.net) == [:egg_north, :adult_north, :egg_south, :adult_south]
         # 2 local hatching + 4 dispersing laying = 6 elementary transitions
         @test n_transitions(strat_v.net) == 6
 
         # Empty transition vectors add 0 :T parts while preserving key in transition_values
-        empty_t = ValuedProjectionNet([:a, :b],
+        empty_t = ValuedProjectionNet(
+            [:a, :b],
             :active => [(:a => :b) => 0.5],
-            :inactive => Pair{Pair{Symbol,Symbol}, Float64}[])
+            :inactive => Pair{Pair{Symbol, Symbol}, Float64}[]
+        )
         @test n_states(empty_t.net) == 2
         @test n_transitions(empty_t.net) == 1
         @test haskey(empty_t.transition_values, :inactive)
@@ -84,13 +98,17 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
     # 2. TypedProjectionNet validation, pullback commutativity & universal property
     # -----------------------------------------------------------------------
     @testset "TypedProjectionNet validation & Catlab pullback universal property" begin
-        type_net = LabelledProjectionNet([:pop],
+        type_net = LabelledProjectionNet(
+            [:pop],
             :survival => (:pop => :pop),
-            :fecundity => (:pop => :pop))
+            :fecundity => (:pop => :pop)
+        )
 
-        vnet = ValuedProjectionNet([:juv, :adult],
+        vnet = ValuedProjectionNet(
+            [:juv, :adult],
             :survival => [(:juv => :adult) => 0.4, (:adult => :adult) => 0.7],
-            :fecundity => [(:adult => :juv) => 3.0])
+            :fecundity => [(:adult => :juv) => 3.0]
+        )
 
         stage_typed = typed_projection_net(vnet, type_net)
         @test stage_typed isa TypedProjectionNet{Float64}
@@ -101,12 +119,18 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test to_matrix(stage_typed) ≈ to_matrix(vnet)
 
         # Validation errors: wrong source/target state types in a multi-type schema
-        two_type = LabelledProjectionNet([:host, :env],
-            :shedding => (:host => :env))
-        bad_dir = LabelledProjectionNet([:h, :e],
-            :shedding => (:e => :h))
-        @test_throws ArgumentError typed_projection_net(bad_dir, two_type;
-            state_types = Dict(:h => :host, :e => :env))
+        two_type = LabelledProjectionNet(
+            [:host, :env],
+            :shedding => (:host => :env)
+        )
+        bad_dir = LabelledProjectionNet(
+            [:h, :e],
+            :shedding => (:e => :h)
+        )
+        @test_throws ArgumentError typed_projection_net(
+            bad_dir, two_type;
+            state_types = Dict(:h => :host, :e => :env)
+        )
 
         # Validation error: non-natural ACSetTransformation rejected by inner constructor
         u_bad = unlabel(bad_dir)
@@ -122,8 +146,10 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
 
         # Pullback square commutativity & universal property
         D = [0.8 0.2; 0.1 0.9]
-        patch_typed = patch_network([:north, :south], type_net;
-            coupling = Dict(:fecundity => D))
+        patch_typed = patch_network(
+            [:north, :south], type_net;
+            coupling = Dict(:fecundity => D)
+        )
         res = pullback_stratify(stage_typed, patch_typed; name_a = :stage, name_b = :patch)
 
         @test res isa StratificationResult{Float64}
@@ -145,18 +171,24 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         u_stage = unlabel(stage_typed.net)
         u_patch = unlabel(patch_typed.net)
         # Find the :fecundity transition in patch_typed moving :north (1) -> :south (2)
-        t_patch_fec = only([t for t in 1:n_transitions(patch_typed.net)
-                            if tname(patch_typed.net, t) === :fecundity &&
-                               only(sources(patch_typed.net, t)) == 1 &&
-                               only(targets(patch_typed.net, t)) == 2])
+        t_patch_fec = only(
+            [
+                t for t in 1:n_transitions(patch_typed.net)
+                    if tname(patch_typed.net, t) === :fecundity &&
+                    only(sources(patch_typed.net, t)) == 1 &&
+                    only(targets(patch_typed.net, t)) == 2
+            ]
+        )
         src_patch_fec = only(incident(u_patch, t_patch_fec, :src_t))
         tgt_patch_fec = only(incident(u_patch, t_patch_fec, :tgt_t))
 
         # In stage_typed, sorted process names put :fecundity first (transition 1: :adult (2) -> :juv (1))
         @test tname(stage_typed.net, 1) === :fecundity
         g1 = ACSetTransformation(X, u_stage; S = [2, 1], T = [1], Src = [1], Tgt = [1])
-        g2 = ACSetTransformation(X, u_patch; S = [1, 2], T = [t_patch_fec],
-                                 Src = [src_patch_fec], Tgt = [tgt_patch_fec])
+        g2 = ACSetTransformation(
+            X, u_patch; S = [1, 2], T = [t_patch_fec],
+            Src = [src_patch_fec], Tgt = [tgt_patch_fec]
+        )
         @test is_natural(g1)
         @test is_natural(g2)
         @test force(_comp(g1, stage_typed.type_map)) == force(_comp(g2, patch_typed.type_map))
@@ -172,21 +204,29 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         # Uniqueness on the canonical pullback net: there is a unique S-map and T-map
         # making h ⋅ res.proj1 == g1 and h ⋅ res.proj2 == g2
         u_P = unlabel(res.typed.net)
-        s_matches_1 = [s for s in 1:nparts(u_P, :S)
-                       if res.proj1[:S](s) == g1[:S](1) && res.proj2[:S](s) == g2[:S](1)]
-        s_matches_2 = [s for s in 1:nparts(u_P, :S)
-                       if res.proj1[:S](s) == g1[:S](2) && res.proj2[:S](s) == g2[:S](2)]
-        t_matches = [t for t in 1:nparts(u_P, :T)
-                     if res.proj1[:T](t) == g1[:T](1) && res.proj2[:T](t) == g2[:T](1)]
+        s_matches_1 = [
+            s for s in 1:nparts(u_P, :S)
+                if res.proj1[:S](s) == g1[:S](1) && res.proj2[:S](s) == g2[:S](1)
+        ]
+        s_matches_2 = [
+            s for s in 1:nparts(u_P, :S)
+                if res.proj1[:S](s) == g1[:S](2) && res.proj2[:S](s) == g2[:S](2)
+        ]
+        t_matches = [
+            t for t in 1:nparts(u_P, :T)
+                if res.proj1[:T](t) == g1[:T](1) && res.proj2[:T](t) == g2[:T](1)
+        ]
         @test length(s_matches_1) == 1
         @test length(s_matches_2) == 1
         @test length(t_matches) == 1
         t_u = only(t_matches)
-        h = ACSetTransformation(X, u_P;
+        h = ACSetTransformation(
+            X, u_P;
             S = [only(s_matches_1), only(s_matches_2)],
             T = [t_u],
             Src = [only(incident(u_P, t_u, :src_t))],
-            Tgt = [only(incident(u_P, t_u, :tgt_t))])
+            Tgt = [only(incident(u_P, t_u, :tgt_t))]
+        )
         @test is_natural(h)
         @test force(_comp(h, res.proj1)) == force(g1)
         @test force(_comp(h, res.proj2)) == force(g2)
@@ -196,46 +236,56 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
     # 3. Exact agreement with stratify(A, D) (homogeneous & process-specific)
     # -----------------------------------------------------------------------
     @testset "Exact agreement with stratify(A, D) and ValuedProjectionNet stratify" begin
-        vnet = ValuedProjectionNet([:seed, :small, :large],
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                          (:small => :small) => 0.3, (:large => :large) => 0.7],
-            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+        vnet = ValuedProjectionNet(
+            [:seed, :small, :large],
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:small => :small) => 0.3, (:large => :large) => 0.7,
+            ],
+            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0]
+        )
         U = transition_matrix(vnet, :survival)
         F = transition_matrix(vnet, :fecundity)
         A = to_matrix(vnet)
 
-        D = [0.75 0.15 0.05;
-             0.15 0.70 0.20;
-             0.05 0.10 0.70]
+        D = [
+            0.75 0.15 0.05;
+            0.15 0.7 0.2;
+            0.05 0.1 0.7
+        ]
         patches = [:north, :central, :south]
 
         # (a) Homogeneous dispersal (both processes share dispersal D)
         type_1 = LabelledProjectionNet([:pop], :demographic => (:pop => :pop))
-        stage_hom = typed_projection_net(vnet, type_1;
-            transition_types = Dict(:survival => :demographic, :fecundity => :demographic))
+        stage_hom = typed_projection_net(
+            vnet, type_1;
+            transition_types = Dict(:survival => :demographic, :fecundity => :demographic)
+        )
         patch_hom = patch_network(patches, type_1; coupling = Dict(:demographic => D))
         res_hom = stratify(stage_hom, patch_hom)
 
-        @test to_matrix(res_hom) ≈ stratify(A, D) atol = 1e-14
-        @test to_matrix(res_hom.typed) ≈ to_matrix(res_hom.valued) atol = 1e-14
+        @test to_matrix(res_hom) ≈ stratify(A, D) atol = 1.0e-14
+        @test to_matrix(res_hom.typed) ≈ to_matrix(res_hom.valued) atol = 1.0e-14
         @test stage_names(res_hom) == [stratum_stage(s, p) for p in patches for s in stage_names(vnet)]
 
         # (b) Process-specific coupling: survival local (I_3), fecundity dispersing (D)
-        type_2 = LabelledProjectionNet([:pop],
+        type_2 = LabelledProjectionNet(
+            [:pop],
             :survival => (:pop => :pop),
-            :fecundity => (:pop => :pop))
+            :fecundity => (:pop => :pop)
+        )
         stage_proc = typed_projection_net(vnet, type_2)
         patch_proc = patch_network(patches, type_2; coupling = Dict(:fecundity => D))
         res_proc = pullback_stratify(stage_proc, patch_proc)
 
         M_expected = stratify(U, Matrix{Float64}(I, 3, 3)) + stratify(F, D)
-        @test to_matrix(res_proc) ≈ M_expected atol = 1e-14
+        @test to_matrix(res_proc) ≈ M_expected atol = 1.0e-14
 
         # Exact agreement with stage_structure's stratify(vnet, patches; coupling=...)
         vnet_strat = stratify(vnet, patches; coupling = Dict(:fecundity => D))
         @test stage_names(res_proc) == stage_names(vnet_strat)
         @test sort(transition_names(res_proc)) == sort(transition_names(vnet_strat))
-        @test to_matrix(res_proc) ≈ to_matrix(vnet_strat) atol = 1e-14
+        @test to_matrix(res_proc) ≈ to_matrix(vnet_strat) atol = 1.0e-14
 
         # Seamless integration with ResponsiveProjectionNet and lowering
         rnet = respond(res_proc.valued, :fecundity_north => ctx -> 0.5)
@@ -244,40 +294,48 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test size(A_resp) == (9, 9)
         @test A_resp[1, 3] ≈ 0.5 * M_expected[1, 3]
         mpm = lower(res_proc.valued, MPMTarget())
-        @test mpm.A ≈ M_expected atol = 1e-14
+        @test mpm.A ≈ M_expected atol = 1.0e-14
 
         # Custom state_namer and transition_namer
-        res_custom = pullback_stratify(stage_proc, patch_proc;
+        res_custom = pullback_stratify(
+            stage_proc, patch_proc;
             state_namer = (s, p) -> Symbol(p, :__, s),
-            transition_namer = (t1, t2) -> Symbol(t1, :_via_, t2))
+            transition_namer = (t1, t2) -> Symbol(t1, :_via_, t2)
+        )
         @test stage_names(res_custom)[1] === :north__seed
-        @test to_matrix(res_custom) ≈ M_expected atol = 1e-14
+        @test to_matrix(res_custom) ≈ M_expected atol = 1.0e-14
     end
 
     # -----------------------------------------------------------------------
     # 4. Three-way Stage ×_B Patch ×_B Season iterated pullback & associativity
     # -----------------------------------------------------------------------
     @testset "Three-way Stage ×_B Patch ×_B Season iterated pullback & associativity" begin
-        type_net = LabelledProjectionNet([:pop],
+        type_net = LabelledProjectionNet(
+            [:pop],
             :survival => (:pop => :pop),
-            :fecundity => (:pop => :pop))
+            :fecundity => (:pop => :pop)
+        )
 
-        vnet = ValuedProjectionNet([:juv, :adult],
+        vnet = ValuedProjectionNet(
+            [:juv, :adult],
             :survival => [(:juv => :adult) => 0.4, (:adult => :adult) => 0.8],
-            :fecundity => [(:adult => :juv) => 6.0])
+            :fecundity => [(:adult => :juv) => 6.0]
+        )
         U = transition_matrix(vnet, :survival)
         F = transition_matrix(vnet, :fecundity)
 
-        D = [0.85 0.15; 0.10 0.90]
+        D = [0.85 0.15; 0.1 0.9]
         patches = [:north, :south]
         seasons = [:spring, :summer, :autumn, :winter]
-        surv_season_w = [0.95, 0.90, 0.80, 0.60]
+        surv_season_w = [0.95, 0.9, 0.8, 0.6]
 
         stage_t = typed_projection_net(vnet, type_net)
         patch_t = patch_network(patches, type_net; coupling = Dict(:fecundity => D))
-        season_t = season_cycle(seasons, type_net;
+        season_t = season_cycle(
+            seasons, type_net;
             active = Dict(:fecundity => [:spring]),
-            weights = Dict(:survival => surv_season_w, :fecundity => Dict(:spring => 1.25)))
+            weights = Dict(:survival => surv_season_w, :fecundity => Dict(:spring => 1.25))
+        )
 
         # Left-associated: (Stage ×_B Patch) ×_B Season
         sp = pullback_stratify(stage_t, patch_t; name_a = :stage, name_b = :patch)
@@ -296,12 +354,14 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         M_right = to_matrix(sps_right)
 
         # Associativity: exact match in stratum-major order and identical full spectrum
-        _sort_eigs(M) = sort(eigvals(M);
-            by = z -> (round(real(z); digits = 9) + 0.0, round(imag(z); digits = 9) + 0.0))
-        @test M_left ≈ M_right atol = 1e-14
+        _sort_eigs(M) = sort(
+            eigvals(M);
+            by = z -> (round(real(z); digits = 9) + 0.0, round(imag(z); digits = 9) + 0.0)
+        )
+        @test M_left ≈ M_right atol = 1.0e-14
         ev_left = _sort_eigs(M_left)
         ev_right = _sort_eigs(M_right)
-        @test ev_left ≈ ev_right atol = 1e-11
+        @test ev_left ≈ ev_right atol = 1.0e-11
 
         # Verify seasonal restriction: fecundity ONLY active on :spring -> :summer!
         # State order is (season, patch, stage), 4 states per season block:
@@ -309,14 +369,14 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         #   block 3 (9:12)  = autumn, block 4 (13:16) = winter
         # Spring -> Summer block (rows 5:8, cols 1:4) has survival (w=0.95) + fecundity (w=1.25)
         expected_spring_to_summer = surv_season_w[1] * stratify(U, Matrix{Float64}(I, 2, 2)) +
-                                    1.25 * stratify(F, D)
-        @test M_left[5:8, 1:4] ≈ expected_spring_to_summer atol = 1e-14
+            1.25 * stratify(F, D)
+        @test M_left[5:8, 1:4] ≈ expected_spring_to_summer atol = 1.0e-14
         # Summer -> Autumn (rows 9:12, cols 5:8): survival ONLY, NO fecundity
-        @test M_left[9:12, 5:8] ≈ surv_season_w[2] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1e-14
+        @test M_left[9:12, 5:8] ≈ surv_season_w[2] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1.0e-14
         # Autumn -> Winter (rows 13:16, cols 9:12): survival ONLY
-        @test M_left[13:16, 9:12] ≈ surv_season_w[3] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1e-14
+        @test M_left[13:16, 9:12] ≈ surv_season_w[3] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1.0e-14
         # Winter -> Spring (rows 1:4, cols 13:16): survival ONLY
-        @test M_left[1:4, 13:16] ≈ surv_season_w[4] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1e-14
+        @test M_left[1:4, 13:16] ≈ surv_season_w[4] * stratify(U, Matrix{Float64}(I, 2, 2)) atol = 1.0e-14
         # All non-cyclic blocks are identically zero
         @test all(iszero, M_left[1:4, 1:4])
         @test all(iszero, M_left[9:12, 1:4])
@@ -334,18 +394,20 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
             new_idx = (p * 4 + t_s) * 2 + i
             P_swap[new_idx, old_idx] = 1.0
         end
-        @test P_swap * M_left * P_swap' ≈ M_swapped atol = 1e-14
+        @test P_swap * M_left * P_swap' ≈ M_swapped atol = 1.0e-14
         ev_swap = _sort_eigs(M_swapped)
-        @test ev_left ≈ ev_swap atol = 1e-11
+        @test ev_left ≈ ev_swap atol = 1.0e-11
 
         # Empty active set disables a process cleanly across all seasons
-        season_no_fec = season_cycle(seasons, type_net;
+        season_no_fec = season_cycle(
+            seasons, type_net;
             active = Dict(:fecundity => Symbol[]),
-            weights = Dict(:survival => 0.9))
+            weights = Dict(:survival => 0.9)
+        )
         res_no_fec = pullback_stratify(stage_t, season_no_fec)
         M_nf = to_matrix(res_no_fec)
-        @test M_nf[3:4, 1:2] ≈ 0.9 * U atol = 1e-14
-        @test M_nf[1:2, 7:8] ≈ 0.9 * U atol = 1e-14
+        @test M_nf[3:4, 1:2] ≈ 0.9 * U atol = 1.0e-14
+        @test M_nf[1:2, 7:8] ≈ 0.9 * U atol = 1.0e-14
     end
 
     # -----------------------------------------------------------------------
@@ -353,33 +415,43 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
     # -----------------------------------------------------------------------
     @testset "Non-Cartesian multi-type pullback (:host + :env shared pool)" begin
         # Host stages replicate across patches, while the single environmental pool is shared
-        eco_type = LabelledProjectionNet([:host, :env],
+        eco_type = LabelledProjectionNet(
+            [:host, :env],
             :survival => (:host => :host),
             :fecundity => (:host => :host),
             :shedding => (:host => :env),
             :uptake => (:env => :host),
-            :decay => (:env => :env))
+            :decay => (:env => :env)
+        )
 
-        host_env_vnet = ValuedProjectionNet([:juv, :adult, :spores],
+        host_env_vnet = ValuedProjectionNet(
+            [:juv, :adult, :spores],
             :survival => [(:juv => :adult) => 0.4, (:adult => :adult) => 0.7],
             :fecundity => [(:adult => :juv) => 2.0],
             :shedding => [(:adult => :spores) => 0.6],
             :uptake => [(:spores => :juv) => 0.15],
-            :decay => [(:spores => :spores) => 0.5])
+            :decay => [(:spores => :spores) => 0.5]
+        )
 
-        model_typed = typed_projection_net(host_env_vnet, eco_type;
-            state_types = Dict(:juv => :host, :adult => :host, :spores => :env))
+        model_typed = typed_projection_net(
+            host_env_vnet, eco_type;
+            state_types = Dict(:juv => :host, :adult => :host, :spores => :env)
+        )
         @test is_natural(model_typed.type_map)
 
         D_host = [0.9 0.1; 0.2 0.8]
-        spatial_typed = patch_network([:north, :south], eco_type;
+        spatial_typed = patch_network(
+            [:north, :south], eco_type;
             coupling = Dict(:fecundity => D_host),
             state_type = :host,
-            extra_states = [:pool => :env])
+            extra_states = [:pool => :env]
+        )
         @test is_natural(spatial_typed.type_map)
 
-        res = pullback_stratify(model_typed, spatial_typed;
-            name_a = :host_env, name_b = :patches)
+        res = pullback_stratify(
+            model_typed, spatial_typed;
+            name_a = :host_env, name_b = :patches
+        )
 
         # Non-Cartesian state count: 2 host stages × 2 patches + 1 shared env pool = 5 (NOT 3 × 2 = 6!)
         @test n_states(res) == 5
@@ -401,18 +473,22 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         @test M[5, 5] ≈ 0.5
 
         # Test collapse_identical=true when shared pool carries the same name :spores
-        spatial_same = stratum_network([:north, :south, :spores], eco_type;
+        spatial_same = stratum_network(
+            [:north, :south, :spores], eco_type;
             coupling = Dict(:fecundity => D_host),
-            state_types = Dict(:north => :host, :south => :host, :spores => :env))
+            state_types = Dict(:north => :host, :south => :host, :spores => :env)
+        )
         res_collapsed = pullback_stratify(model_typed, spatial_same; collapse_identical = true)
         @test stage_names(res_collapsed) == [:juv_north, :adult_north, :juv_south, :adult_south, :spores]
-        @test to_matrix(res_collapsed) ≈ M atol = 1e-14
+        @test to_matrix(res_collapsed) ≈ M atol = 1.0e-14
 
         # Iterated non-Cartesian pullback with season_cycle keeping shared pool non-seasonal
-        season_eco = season_cycle([:wet, :dry], eco_type;
+        season_eco = season_cycle(
+            [:wet, :dry], eco_type;
             active = Dict(:fecundity => [:wet]),
             state_type = :host,
-            extra_states = [:pool => :env])
+            extra_states = [:pool => :env]
+        )
         res_3way = pullback_stratify(res, season_eco; name_b = :season)
         # 2 stages × 2 patches × 2 seasons + 1 shared pool = 9 states!
         @test n_states(res_3way) == 9
@@ -436,9 +512,11 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
             return P
         end
 
-        vnet = ValuedProjectionNet([:juv, :adult],
+        vnet = ValuedProjectionNet(
+            [:juv, :adult],
             :survival => [(:juv => :adult) => 0.5, (:adult => :adult) => 0.3],
-            :fecundity => [(:adult => :juv) => 2.0])
+            :fecundity => [(:adult => :juv) => 2.0]
+        )
         U = transition_matrix(vnet, :survival)
         F = transition_matrix(vnet, :fecundity)
 
@@ -450,88 +528,118 @@ using StructuredPopulationCore: TimeLagStructure, expand_lag_matrix
         # Path 1: lag_expand_typed, then pullback_stratify with patch_network
         lag_typed = lag_expand_typed(vnet, Dict(:fecundity => 1))
         @test Set(tname(lag_typed.type_net)) == Set([:demographic, :memory_shift])
-        patch_lag = patch_network(patches, lag_typed.type_net;
-            coupling = Dict(:demographic => D_lossy))
-        res_lag_then_strat = pullback_stratify(lag_typed, patch_lag;
-            name_a = :lagged_stage, name_b = :patches)
+        patch_lag = patch_network(
+            patches, lag_typed.type_net;
+            coupling = Dict(:demographic => D_lossy)
+        )
+        res_lag_then_strat = pullback_stratify(
+            lag_typed, patch_lag;
+            name_a = :lagged_stage, name_b = :patches
+        )
         A_pb = to_matrix(res_lag_then_strat)
 
         # Exact match with lag_stratify (no double-dispersal on memory shifts!)
         A_ref = lag_stratify([U, F], D_lossy, TimeLagStructure(1))
-        @test A_pb ≈ A_ref atol = 1e-13
+        @test A_pb ≈ A_ref atol = 1.0e-13
 
         # Path 2: pullback_stratify first, then lag_expand
         demo_type = LabelledProjectionNet([:stage], :demographic => (:stage => :stage))
-        vnet_typed = typed_projection_net(vnet, demo_type;
-            transition_types = Dict(:survival => :demographic, :fecundity => :demographic))
-        patch_demo = patch_network(patches, demo_type;
-            coupling = Dict(:demographic => D_lossy))
+        vnet_typed = typed_projection_net(
+            vnet, demo_type;
+            transition_types = Dict(:survival => :demographic, :fecundity => :demographic)
+        )
+        patch_demo = patch_network(
+            patches, demo_type;
+            coupling = Dict(:demographic => D_lossy)
+        )
         res_strat = pullback_stratify(vnet_typed, patch_demo)
-        strat_lags = Dict(tn => (startswith(String(tn), "fecundity") ? 1 : 0)
-                          for tn in transition_names(res_strat.valued))
+        strat_lags = Dict(
+            tn => (startswith(String(tn), "fecundity") ? 1 : 0)
+                for tn in transition_names(res_strat.valued)
+        )
         vnet_strat_then_lag = lag_expand(res_strat.valued, strat_lags)
         A_sl = to_matrix(vnet_strat_then_lag)
-        @test A_sl ≈ expand_lag_matrix([stratify(U, D_lossy), stratify(F, D_lossy)], TimeLagStructure(1)) atol = 1e-13
+        @test A_sl ≈ expand_lag_matrix([stratify(U, D_lossy), stratify(F, D_lossy)], TimeLagStructure(1)) atol = 1.0e-13
 
         # Canonical swap permutation Π: (patch, lag, stage) -> (lag, patch, stage)
         Π = perm_patch_lag(2, 2, 2)
-        @test Π * A_pb * Π' ≈ A_sl atol = 1e-13
+        @test Π * A_pb * Π' ≈ A_sl atol = 1.0e-13
 
         # Verify multi-step naturality via ResilienceCore.check_naturality
         x0 = [12.0, 5.0, 8.0, 3.0, 4.0, 9.0, 2.0, 6.0]
         steps = [Symbol("step_", k) => (x -> A_pb * x, y -> A_sl * y) for k in 1:4]
-        ncase = NaturalityCase("pullback_lag_stratify_lossy_D", steps, x -> Π * x; tolerance = 1e-12)
+        ncase = NaturalityCase("pullback_lag_stratify_lossy_D", steps, x -> Π * x; tolerance = 1.0e-12)
         rep = check_naturality(ncase, x0; cumulative = true)
         @test rep isa NaturalityReport
         @test rep.passed
-        @test rep.max_defect <= 1e-12
+        @test rep.max_defect <= 1.0e-12
 
         # Multi-lag L = 2 with 3-patch lossy dispersal
-        vnet_L2 = ValuedProjectionNet([:juv, :adult],
+        vnet_L2 = ValuedProjectionNet(
+            [:juv, :adult],
             :survival => [(:juv => :adult) => 0.5, (:adult => :adult) => 0.3],
             :fec1 => [(:adult => :juv) => 2.0],
-            :fec2 => [(:adult => :juv) => 1.2])
+            :fec2 => [(:adult => :juv) => 1.2]
+        )
         D3 = [0.5 0.1 0.0; 0.2 0.4 0.1; 0.0 0.1 0.6]
         @test maximum(abs.(eigvals(D3))) < 1.0
         lag2_typed = lag_expand_typed(vnet_L2, Dict(:fec1 => 1, :fec2 => 2))
-        patch3 = patch_network([:p1, :p2, :p3], lag2_typed.type_net;
-            coupling = Dict(:demographic => D3))
+        patch3 = patch_network(
+            [:p1, :p2, :p3], lag2_typed.type_net;
+            coupling = Dict(:demographic => D3)
+        )
         res_L2 = pullback_stratify(lag2_typed, patch3)
         A_pb_L2 = to_matrix(res_L2)
         A_ref_L2 = lag_stratify(
-            [transition_matrix(vnet_L2, :survival),
-             transition_matrix(vnet_L2, :fec1),
-             transition_matrix(vnet_L2, :fec2)],
-            D3, TimeLagStructure(2))
-        @test A_pb_L2 ≈ A_ref_L2 atol = 1e-13
+            [
+                transition_matrix(vnet_L2, :survival),
+                transition_matrix(vnet_L2, :fec1),
+                transition_matrix(vnet_L2, :fec2),
+            ],
+            D3, TimeLagStructure(2)
+        )
+        @test A_pb_L2 ≈ A_ref_L2 atol = 1.0e-13
 
         Π3 = perm_patch_lag(3, 3, 2)
         A_sl_L2 = expand_lag_matrix(
-            [stratify(transition_matrix(vnet_L2, :survival), D3),
-             stratify(transition_matrix(vnet_L2, :fec1), D3),
-             stratify(transition_matrix(vnet_L2, :fec2), D3)],
-            TimeLagStructure(2))
-        rep3 = check_naturality("pullback_lag_L2_3patch", x -> A_pb_L2 * x, y -> A_sl_L2 * y,
-            x -> Π3 * x, collect(1.0:18.0); tolerance = 1e-12)
+            [
+                stratify(transition_matrix(vnet_L2, :survival), D3),
+                stratify(transition_matrix(vnet_L2, :fec1), D3),
+                stratify(transition_matrix(vnet_L2, :fec2), D3),
+            ],
+            TimeLagStructure(2)
+        )
+        rep3 = check_naturality(
+            "pullback_lag_L2_3patch", x -> A_pb_L2 * x, y -> A_sl_L2 * y,
+            x -> Π3 * x, collect(1.0:18.0); tolerance = 1.0e-12
+        )
         @test rep3.passed
-        @test rep3.max_defect <= 1e-12
+        @test rep3.max_defect <= 1.0e-12
     end
 
     # -----------------------------------------------------------------------
     # 7. Provenance integration (ResilienceCore.derivation_ledger & ledger_markdown)
     # -----------------------------------------------------------------------
     @testset "Provenance ledger for TypedProjectionNet and StratificationResult" begin
-        type_net = LabelledProjectionNet([:pop],
+        type_net = LabelledProjectionNet(
+            [:pop],
             :survival => (:pop => :pop),
-            :fecundity => (:pop => :pop))
-        vnet = ValuedProjectionNet([:seed, :small, :large],
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                          (:large => :large) => 0.7],
-            :fecundity => [(:large => :seed) => 5.0])
+            :fecundity => (:pop => :pop)
+        )
+        vnet = ValuedProjectionNet(
+            [:seed, :small, :large],
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:large => :large) => 0.7,
+            ],
+            :fecundity => [(:large => :seed) => 5.0]
+        )
 
         stage_t = typed_projection_net(vnet, type_net)
-        patch_t = patch_network([:north, :south], type_net;
-            coupling = Dict(:fecundity => [0.8 0.2; 0.2 0.8]))
+        patch_t = patch_network(
+            [:north, :south], type_net;
+            coupling = Dict(:fecundity => [0.8 0.2; 0.2 0.8])
+        )
 
         # TypedProjectionNet ledger
         led_t = derivation_ledger(stage_t; name = :herb_typed)

@@ -19,21 +19,36 @@ advance it with `ibm_run_stage!` / `ibm_step_stage!`.
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::CategoricalPopulationDynamics.IBMStageTarget)
-    U, F = CategoricalPopulationDynamics.survival_fecundity_matrices(vnet;
-        fecundity = target.fecundity)
+        target::CategoricalPopulationDynamics.IBMStageTarget
+    )
+    U, F = CategoricalPopulationDynamics.survival_fecundity_matrices(
+        vnet;
+        fecundity = target.fecundity
+    )
     n = size(U, 1)
-    length(target.stages0) == n || throw(DimensionMismatch(
-        "stages0 has length $(length(target.stages0)); expected $n stages"))
+    length(target.stages0) == n || throw(
+        DimensionMismatch(
+            "stages0 has length $(length(target.stages0)); expected $n stages"
+        )
+    )
     dU = diag(U)
     Qtrans = U - Diagonal(dU)              # off-diagonal inter-stage movement rates
-    all(>=(0), Qtrans) || throw(ArgumentError(
-        "off-diagonal non-fecundity movement rates must be non-negative"))
-    all(>=(0), F) || throw(ArgumentError(
-        "fecundity birth rates must be non-negative"))
+    all(>=(0), Qtrans) || throw(
+        ArgumentError(
+            "off-diagonal non-fecundity movement rates must be non-negative"
+        )
+    )
+    all(>=(0), F) || throw(
+        ArgumentError(
+            "fecundity birth rates must be non-negative"
+        )
+    )
     base_death = target.death === nothing ? zeros(n) : collect(float.(target.death))
-    length(base_death) == n || throw(DimensionMismatch(
-        "death has length $(length(base_death)); expected $n stages"))
+    length(base_death) == n || throw(
+        DimensionMismatch(
+            "death has length $(length(base_death)); expected $n stages"
+        )
+    )
     all(>=(0), base_death) || throw(ArgumentError("death rates must be non-negative"))
     # Preserve diagonal loss/mortality (-U[i,i] for U[i,i] < 0) and diagonal self-birth
     # (+U[i,i] for U[i,i] > 0) so diagonal transitions are never silently dropped.
@@ -49,8 +64,10 @@ function CategoricalPopulationDynamics.lower(
         c > 0 && append!(stages0, fill(s, Int(c)))
     end
     rng = target.rng === nothing ? Random.default_rng() : target.rng
-    return IndividualBasedPopulationDynamics.ibm_world_stage(Qtrans, death, birth;
-        rng = rng, stages0 = stages0)
+    return IndividualBasedPopulationDynamics.ibm_world_stage(
+        Qtrans, death, birth;
+        rng = rng, stages0 = stages0
+    )
 end
 
 end # module

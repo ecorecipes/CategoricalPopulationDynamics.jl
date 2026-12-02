@@ -6,14 +6,20 @@ coarsening (`coarsen(A, f, weights)` or `coarsen(A, f; weights=π)`).
 """
 
 function _check_square_matrix(A::AbstractMatrix)
-    size(A, 1) == size(A, 2) || throw(DimensionMismatch(
-        "coarsen expects a square matrix, got size $(size(A))"))
+    return size(A, 1) == size(A, 2) || throw(
+        DimensionMismatch(
+            "coarsen expects a square matrix, got size $(size(A))"
+        )
+    )
 end
 
 function _validate_weights(weights::AbstractVector, n_fine::Int)
-    length(weights) == n_fine || throw(DimensionMismatch(
-        "weights length $(length(weights)) does not match fine state count $n_fine"))
-    all(>=(0), weights) || throw(ArgumentError("coarsening weights must be non-negative"))
+    length(weights) == n_fine || throw(
+        DimensionMismatch(
+            "weights length $(length(weights)) does not match fine state count $n_fine"
+        )
+    )
+    return all(>=(0), weights) || throw(ArgumentError("coarsening weights must be non-negative"))
 end
 
 """
@@ -39,13 +45,18 @@ index `1:n_fine` to a coarse index `1:n_coarse`).
   (`A π = λ π`), `coarsen(A, f, π)` preserves the dominant eigenvalue `λ` **exactly**
   with right eigenvector `f_* π`.
 """
-function coarsen(A::AbstractMatrix, f::FinFunction;
-                 weights::Union{Nothing, AbstractVector}=nothing)
+function coarsen(
+        A::AbstractMatrix, f::FinFunction;
+        weights::Union{Nothing, AbstractVector} = nothing
+    )
     _check_square_matrix(A)
     n_fine = length(dom(f))
     n_coarse = length(codom(f))
-    n_fine == size(A, 1) || throw(DimensionMismatch(
-        "Matrix size $(size(A, 1)) does not match FinFunction domain $n_fine"))
+    n_fine == size(A, 1) || throw(
+        DimensionMismatch(
+            "Matrix size $(size(A, 1)) does not match FinFunction domain $n_fine"
+        )
+    )
 
     if weights === nothing
         fibre_sizes = zeros(Int, n_coarse)
@@ -88,23 +99,28 @@ function coarsen(A::AbstractMatrix, f::FinFunction;
 end
 
 coarsen(A::AbstractMatrix, f::FinFunction, weights::AbstractVector) =
-    coarsen(A, f; weights=weights)
+    coarsen(A, f; weights = weights)
 
-function coarsen(A::AbstractMatrix, partition::AbstractVector{<:Integer};
-                 weights::Union{Nothing, AbstractVector}=nothing)
+function coarsen(
+        A::AbstractMatrix, partition::AbstractVector{<:Integer};
+        weights::Union{Nothing, AbstractVector} = nothing
+    )
     _check_square_matrix(A)
     isempty(partition) && throw(ArgumentError("partition must be non-empty"))
     n_fine = length(partition)
-    n_fine == size(A, 1) || throw(DimensionMismatch(
-        "Matrix size $(size(A, 1)) does not match partition length $n_fine"))
+    n_fine == size(A, 1) || throw(
+        DimensionMismatch(
+            "Matrix size $(size(A, 1)) does not match partition length $n_fine"
+        )
+    )
     all(>=(1), partition) || throw(ArgumentError("partition entries must be positive integers"))
     n_coarse = Int(maximum(partition))
     f = FinFunction(Int.(partition), n_coarse)
-    return coarsen(A, f; weights=weights)
+    return coarsen(A, f; weights = weights)
 end
 
 coarsen(A::AbstractMatrix, partition::AbstractVector{<:Integer}, weights::AbstractVector) =
-    coarsen(A, partition; weights=weights)
+    coarsen(A, partition; weights = weights)
 
 """
     coarsen(A::AbstractMatrix, from::ContinuousProjectionDomain, to::ContinuousProjectionDomain; weights=nothing)
@@ -114,29 +130,40 @@ Coarsen a transition matrix from a fine domain to a coarser domain.
 Constructs the `FinFunction` internally from the domain pair (all fibres have equal size
 `n_fine ÷ n_coarse`). Optional `weights` specifies the fine-grid reference measure.
 """
-function coarsen(A::AbstractMatrix,
+function coarsen(
+        A::AbstractMatrix,
         from::ContinuousProjectionDomain,
         to::ContinuousProjectionDomain;
-        weights::Union{Nothing, AbstractVector}=nothing)
+        weights::Union{Nothing, AbstractVector} = nothing
+    )
     _check_square_matrix(A)
     n_fine = from.n_meshpoints
     n_coarse = to.n_meshpoints
-    n_fine == size(A, 1) || throw(DimensionMismatch(
-        "Matrix size $(size(A, 1)) does not match from_domain meshpoints $n_fine"))
-    n_fine % n_coarse == 0 || throw(ArgumentError(
-        "n_fine ($n_fine) must be a multiple of n_coarse ($n_coarse)"))
+    n_fine == size(A, 1) || throw(
+        DimensionMismatch(
+            "Matrix size $(size(A, 1)) does not match from_domain meshpoints $n_fine"
+        )
+    )
+    n_fine % n_coarse == 0 || throw(
+        ArgumentError(
+            "n_fine ($n_fine) must be a multiple of n_coarse ($n_coarse)"
+        )
+    )
     bins_per_coarse = n_fine ÷ n_coarse
 
     f = FinFunction(
         [((i - 1) ÷ bins_per_coarse) + 1 for i in 1:n_fine],
-        n_coarse)
-    return coarsen(A, f; weights=weights)
+        n_coarse
+    )
+    return coarsen(A, f; weights = weights)
 end
 
-coarsen(A::AbstractMatrix,
-        from::ContinuousProjectionDomain,
-        to::ContinuousProjectionDomain,
-        weights::AbstractVector) =
-    coarsen(A, from, to; weights=weights)
+coarsen(
+    A::AbstractMatrix,
+    from::ContinuousProjectionDomain,
+    to::ContinuousProjectionDomain,
+    weights::AbstractVector
+) =
+    coarsen(A, from, to; weights = weights)
 # (for a pair of the core package's `ContinuousDomain`s the method is StructuredPopulationCore's,
 # with the same result)

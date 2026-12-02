@@ -34,26 +34,32 @@ CategoricalPopulationDynamicsIndividualBasedExt = "IndividualBasedPopulationDyna
 CategoricalPopulationDynamicsMPMExt = "MatrixProjectionModels"
 
 [compat]
+Aqua = "0.8"
 Catlab = "0.17"
 ContinuousStatePopulationDynamics = "0.1.0, 0.2"
 FiniteStatePopulationDynamics = "0.1.0, 0.2"
 ForwardDiff = "0.10, 1"
+IndividualBasedPopulationDynamics = "0.1.0, 0.2"
 IntegralProjectionModels = "0.1.2, 0.2"
+JET = "0.11, 0.12, 0.13"
 LinearAlgebra = "1"
 MatrixProjectionModels = "0.1.4, 0.2"
 Random = "1.11.0"
 ResilienceCore = "0.1"
 StructuredPopulationCore = "0.1.4"
+Test = "1"
 julia = "1.13"
 
 [extras]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ContinuousStatePopulationDynamics = "5a68bfab-dffa-4d3c-8723-3d784ca1a3c3"
 FiniteStatePopulationDynamics = "c910fb8b-fb88-47fe-a579-bc7a7e1444df"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 IndividualBasedPopulationDynamics = "44fa53de-a3b8-4fb2-957a-7c8ba15902ba"
 IntegralProjectionModels = "00376763-44f4-49c9-a075-cdcba60854bb"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 MatrixProjectionModels = "521f12cc-5854-454d-93a2-8be28ae7cee2"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Test", "ForwardDiff", "IntegralProjectionModels", "ContinuousStatePopulationDynamics", "FiniteStatePopulationDynamics", "MatrixProjectionModels", "IndividualBasedPopulationDynamics"]
+test = ["Test", "Aqua", "JET", "ForwardDiff", "IntegralProjectionModels", "ContinuousStatePopulationDynamics", "FiniteStatePopulationDynamics", "MatrixProjectionModels", "IndividualBasedPopulationDynamics"]

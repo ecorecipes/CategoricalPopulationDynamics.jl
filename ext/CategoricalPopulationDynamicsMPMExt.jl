@@ -14,7 +14,8 @@ sub-matrices. The full projection matrix is their additive sum.
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::MPMTarget,
-        transition_data::Dict{Symbol, <:AbstractMatrix})
+        transition_data::Dict{Symbol, <:AbstractMatrix}
+    )
     tnames = CategoricalPopulationDynamics.tname(net)
     A = nothing
     for tn in tnames
@@ -36,19 +37,21 @@ the lifted net stores the full projection matrix under a single `:projection`
 transition while preserving the model's stage names.
 """
 function CategoricalPopulationDynamics.lift(
-       mpm::MatrixProjectionModels.MatrixProjectionModel,
-       target::ProjectionNetTarget)
-   entries = Pair{Pair{Symbol, Symbol}, eltype(mpm.A)}[]
-   for from_idx in axes(mpm.A, 2)
-       for to_idx in axes(mpm.A, 1)
-           value = mpm.A[to_idx, from_idx]
-           iszero(value) && continue
-           push!(entries, (mpm.stage_names[from_idx] => mpm.stage_names[to_idx]) => value)
-       end
-   end
-   return CategoricalPopulationDynamics.ValuedProjectionNet(
-       copy(mpm.stage_names),
-       :projection => entries)
+        mpm::MatrixProjectionModels.MatrixProjectionModel,
+        target::ProjectionNetTarget
+    )
+    entries = Pair{Pair{Symbol, Symbol}, eltype(mpm.A)}[]
+    for from_idx in axes(mpm.A, 2)
+        for to_idx in axes(mpm.A, 1)
+            value = mpm.A[to_idx, from_idx]
+            iszero(value) && continue
+            push!(entries, (mpm.stage_names[from_idx] => mpm.stage_names[to_idx]) => value)
+        end
+    end
+    return CategoricalPopulationDynamics.ValuedProjectionNet(
+        copy(mpm.stage_names),
+        :projection => entries
+    )
 end
 
 """
@@ -59,10 +62,11 @@ The full projection matrix is the additive sum of all transition matrices.
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::MPMTarget)
+        target::MPMTarget
+    )
     A = CategoricalPopulationDynamics.to_matrix(vnet)
     snames = CategoricalPopulationDynamics.stage_names(vnet)
-    return MatrixProjectionModels.MatrixProjectionModel(A; stage_names=snames)
+    return MatrixProjectionModels.MatrixProjectionModel(A; stage_names = snames)
 end
 
 const _metadata_get = CategoricalPopulationDynamics._metadata_get
@@ -71,8 +75,11 @@ function _single_component_name(target::CategoricalPopulationDynamics.StateDepen
     names = collect(keys(target.initial_populations))
     length(names) == 1 && return only(names)
     :population in names && return :population
-    throw(ArgumentError(
-        "Lowering a single projection net to StateDependentMPMTarget requires exactly one initial population or a :population key"))
+    throw(
+        ArgumentError(
+            "Lowering a single projection net to StateDependentMPMTarget requires exactly one initial population or a :population key"
+        )
+    )
 end
 
 function _lowered_component(spec, target::CategoricalPopulationDynamics.StateDependentMPMTarget, name::Symbol)
@@ -83,7 +90,7 @@ function _lowered_component(spec, target::CategoricalPopulationDynamics.StateDep
 
     A = CategoricalPopulationDynamics.to_matrix(spec)
     snames = CategoricalPopulationDynamics.stage_names(spec)
-    mpm = MatrixProjectionModels.MatrixProjectionModel(A; stage_names=snames)
+    mpm = MatrixProjectionModels.MatrixProjectionModel(A; stage_names = snames)
     model = if haskey(target.component_transforms, name)
         transform = target.component_transforms[name]
         (sys, day, p) -> transform(mpm, sys, day, p)
@@ -91,35 +98,43 @@ function _lowered_component(spec, target::CategoricalPopulationDynamics.StateDep
         mpm
     end
 
-    return MatrixProjectionModels.PopulationComponent(model, target.initial_populations[name];
+    return MatrixProjectionModels.PopulationComponent(
+        model, target.initial_populations[name];
         stage_names = snames,
         species = species,
         type = component_type,
-        patch = patch)
+        patch = patch
+    )
 end
 
 function CategoricalPopulationDynamics.lower(
         sys::CategoricalPopulationDynamics.ProjectionSystemNet,
-        target::CategoricalPopulationDynamics.StateDependentMPMTarget)
+        target::CategoricalPopulationDynamics.StateDependentMPMTarget
+    )
     system_names = Set(CategoricalPopulationDynamics.component_names(sys))
     target_names = Set(keys(target.initial_populations))
-    system_names == target_names || throw(ArgumentError(
-        "ProjectionSystemNet components $(collect(CategoricalPopulationDynamics.component_names(sys))) " *
-        "do not match initial_populations keys $(collect(keys(target.initial_populations)))"))
+    system_names == target_names || throw(
+        ArgumentError(
+            "ProjectionSystemNet components $(collect(CategoricalPopulationDynamics.component_names(sys))) " *
+                "do not match initial_populations keys $(collect(keys(target.initial_populations)))"
+        )
+    )
 
     component_pairs = Any[]
     for name in CategoricalPopulationDynamics.component_names(sys)
         push!(component_pairs, name => _lowered_component(sys[name], target, name))
     end
 
-    pop_system = MatrixProjectionModels.PopulationSystem(component_pairs...; state=target.state)
-    return MatrixProjectionModels.CoupledMPMProblem(pop_system, target.tspan;
+    pop_system = MatrixProjectionModels.PopulationSystem(component_pairs...; state = target.state)
+    return MatrixProjectionModels.CoupledMPMProblem(
+        pop_system, target.tspan;
         p = target.p,
         substeps = target.substeps,
         rules = target.rules,
         events = target.events,
         observables = target.observables,
-        normalize = target.normalize)
+        normalize = target.normalize
+    )
 end
 
 """
@@ -137,7 +152,8 @@ substeps, rules, events and observables of the target are kept, after these.
 """
 function CategoricalPopulationDynamics.lower(
         sys::CategoricalPopulationDynamics.PooledProjectionSystem,
-        target::CategoricalPopulationDynamics.StateDependentMPMTarget)
+        target::CategoricalPopulationDynamics.StateDependentMPMTarget
+    )
     CPD = CategoricalPopulationDynamics
     MPM = MatrixProjectionModels
     pieces = CPD._coupled_pieces(sys, target.initial_populations, target.tspan[1])
@@ -152,40 +168,50 @@ function CategoricalPopulationDynamics.lower(
             MPM.MatrixProjectionModel(U, F; stage_names = snames)
         end
         metadata = get(target.metadata, name, NamedTuple())
-        push!(components, name => MPM.PopulationComponent(model, target.initial_populations[name];
-            stage_names = snames,
-            species = CPD._metadata_get(metadata, :species, name),
-            type = CPD._metadata_get(metadata, :type, :default),
-            patch = CPD._metadata_get(metadata, :patch, :default)))
+        push!(
+            components, name => MPM.PopulationComponent(
+                model, target.initial_populations[name];
+                stage_names = snames,
+                species = CPD._metadata_get(metadata, :species, name),
+                type = CPD._metadata_get(metadata, :type, :default),
+                patch = CPD._metadata_get(metadata, :patch, :default)
+            )
+        )
     end
 
     state = merge(pieces.state, Dict{Symbol, Any}(pairs(target.state)))
     pop_system = MPM.PopulationSystem(components...; state = state)
-    return MPM.CoupledMPMProblem(pop_system, target.tspan;
+    return MPM.CoupledMPMProblem(
+        pop_system, target.tspan;
         p = target.p,
         substeps = Any[pieces.substep, target.substeps...],
         rules = Any[pieces.rules..., target.rules...],
         events = collect(target.events),
         observables = collect(target.observables),
-        normalize = target.normalize)
+        normalize = target.normalize
+    )
 end
 
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::CategoricalPopulationDynamics.StateDependentMPMTarget)
+        target::CategoricalPopulationDynamics.StateDependentMPMTarget
+    )
     name = _single_component_name(target)
     return CategoricalPopulationDynamics.lower(
         CategoricalPopulationDynamics.ProjectionSystemNet(name => vnet),
-        target)
+        target
+    )
 end
 
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.NestableVPN,
-        target::CategoricalPopulationDynamics.StateDependentMPMTarget)
+        target::CategoricalPopulationDynamics.StateDependentMPMTarget
+    )
     name = _single_component_name(target)
     return CategoricalPopulationDynamics.lower(
         CategoricalPopulationDynamics.ProjectionSystemNet(name => vnet),
-        target)
+        target
+    )
 end
 
 """
@@ -200,9 +226,12 @@ function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::MPMTarget,
         transition_data::Dict{Symbol, <:AbstractVector{<:Pair}},
-        stage_names::Vector{Symbol})
-    vnet = CategoricalPopulationDynamics.ValuedProjectionNet(stage_names,
-        (tn => transition_data[tn] for tn in keys(transition_data))...)
+        stage_names::Vector{Symbol}
+    )
+    vnet = CategoricalPopulationDynamics.ValuedProjectionNet(
+        stage_names,
+        (tn => transition_data[tn] for tn in keys(transition_data))...
+    )
     return CategoricalPopulationDynamics.lower(vnet, target)
 end
 
@@ -216,13 +245,18 @@ survival/transition matrix `U` (`A = U + F`). Solve with
 """
 function CategoricalPopulationDynamics.lower(
         vnet::CategoricalPopulationDynamics.ValuedProjectionNet,
-        target::CategoricalPopulationDynamics.DemographicMPMTarget)
-    U, F = CategoricalPopulationDynamics.survival_fecundity_matrices(vnet;
-        fecundity = target.fecundity)
+        target::CategoricalPopulationDynamics.DemographicMPMTarget
+    )
+    U, F = CategoricalPopulationDynamics.survival_fecundity_matrices(
+        vnet;
+        fecundity = target.fecundity
+    )
     snames = CategoricalPopulationDynamics.stage_names(vnet)
     mpm = MatrixProjectionModels.MatrixProjectionModel(U, F; stage_names = snames)
-    return MatrixProjectionModels.MPMProblem(MatrixProjectionModels.Demographic(),
-        mpm, target.n0, target.tspan; p = target.p)
+    return MatrixProjectionModels.MPMProblem(
+        MatrixProjectionModels.Demographic(),
+        mpm, target.n0, target.tspan; p = target.p
+    )
 end
 
 """
@@ -240,7 +274,8 @@ single-source/single-target transition kernel is Kan-extended into the
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::CategoricalPopulationDynamics.DemographicIPMTarget,
-        transition_data::Dict{Symbol})
+        transition_data::Dict{Symbol}
+    )
     state_names = CategoricalPopulationDynamics.sname(net)
     isempty(state_names) && error("net has no states")
     for sn in state_names
@@ -251,7 +286,7 @@ function CategoricalPopulationDynamics.lower(
     if length(state_names) == 1
         cpd = target.domains[state_names[1]]
         tnames = CategoricalPopulationDynamics.tname(net)
-        survival_kernel = function(z_new, z)
+        survival_kernel = function (z_new, z)
             v = 0.0
             for tn in tnames
                 tn in fec && continue
@@ -260,7 +295,7 @@ function CategoricalPopulationDynamics.lower(
             end
             return v
         end
-        fecundity_kernel = function(z_new, z)
+        fecundity_kernel = function (z_new, z)
             v = 0.0
             for tn in tnames
                 tn in fec || continue
@@ -272,8 +307,10 @@ function CategoricalPopulationDynamics.lower(
         P = CategoricalPopulationDynamics.left_kan_extension(survival_kernel, cpd; rule = target.rule)
         F = CategoricalPopulationDynamics.left_kan_extension(fecundity_kernel, cpd; rule = target.rule)
         mpm = MatrixProjectionModels.MatrixProjectionModel(P, F)
-        return MatrixProjectionModels.MPMProblem(MatrixProjectionModels.Demographic(),
-            mpm, target.n0, target.tspan; p = target.p)
+        return MatrixProjectionModels.MPMProblem(
+            MatrixProjectionModels.Demographic(),
+            mpm, target.n0, target.tspan; p = target.p
+        )
     end
 
     # Multi-state: assemble block P / F over concatenated per-state meshes.
@@ -295,22 +332,27 @@ function CategoricalPopulationDynamics.lower(
         tgts = CategoricalPopulationDynamics.targets(net, t)
         (length(srcs) == 1 && length(tgts) == 1) || error(
             "multi-state DemographicIPMTarget lowering supports single-source, single-target " *
-            "transitions; transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)")
+                "transitions; transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"
+        )
         i, j = srcs[1], tgts[1]
-        block = CategoricalPopulationDynamics.left_kan_extension(transition_data[tn],
-            cpds[j], cpds[i]; rule = target.rule)
+        block = CategoricalPopulationDynamics.left_kan_extension(
+            transition_data[tn],
+            cpds[j], cpds[i]; rule = target.rule
+        )
         # DemographicIPMTarget evolves bin counts N_j = h_j * u_j rather than densities u_j,
         # so off-diagonal count transition probabilities integrate over target bin width
         # step_size(tgt) instead of step_size(src): A_counts[j,i] = (h_tgt / h_src) * A_density[j,i].
         block .*= CategoricalPopulationDynamics.step_size(cpds[j]) /
-                  CategoricalPopulationDynamics.step_size(cpds[i])
+            CategoricalPopulationDynamics.step_size(cpds[i])
         dest = tn in fec ? F : P
         ro, co = offsets[j], offsets[i]
         @view(dest[(ro + 1):(ro + sizes[j]), (co + 1):(co + sizes[i])]) .+= block
     end
     mpm = MatrixProjectionModels.MatrixProjectionModel(P, F)
-    return MatrixProjectionModels.MPMProblem(MatrixProjectionModels.Demographic(),
-        mpm, target.n0, target.tspan; p = target.p)
+    return MatrixProjectionModels.MPMProblem(
+        MatrixProjectionModels.Demographic(),
+        mpm, target.n0, target.tspan; p = target.p
+    )
 end
 
 end # module

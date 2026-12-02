@@ -33,11 +33,15 @@ end
 
 @abstract_acset_type AbstractProjectionNet
 
-@acset_type ProjectionNet(SchProjectionNet,
-    index=[:src_t, :src_s, :tgt_t, :tgt_s]) <: AbstractProjectionNet
+@acset_type ProjectionNet(
+    SchProjectionNet,
+    index = [:src_t, :src_s, :tgt_t, :tgt_s]
+) <: AbstractProjectionNet
 
-@acset_type LabelledProjectionNetUntyped(SchLabelledProjectionNet,
-    index=[:src_t, :src_s, :tgt_t, :tgt_s]) <: AbstractProjectionNet
+@acset_type LabelledProjectionNetUntyped(
+    SchLabelledProjectionNet,
+    index = [:src_t, :src_s, :tgt_t, :tgt_s]
+) <: AbstractProjectionNet
 
 const LabelledProjectionNet = LabelledProjectionNetUntyped{Symbol}
 
@@ -140,12 +144,14 @@ states; open labelled nets compose by pushout. Build one with [`Open`](@ref).
 Wrap a `ProjectionNet` as an open structured cospan exposing the given state legs.
 """
 function Open(pn::ProjectionNet, legs...)
-    OpenProjectionNet(pn, map(l -> FinFunction(l, nparts(pn, :S)), legs)...)
+    return OpenProjectionNet(pn, map(l -> FinFunction(l, nparts(pn, :S)), legs)...)
 end
 
 function Open(pn::LabelledProjectionNet, legs...)
-    OpenLabelledProjectionNet(pn,
-        map(l -> FinFunction(l, nparts(pn, :S)), legs)...)
+    return OpenLabelledProjectionNet(
+        pn,
+        map(l -> FinFunction(l, nparts(pn, :S)), legs)...
+    )
 end
 
 """
@@ -160,20 +166,22 @@ LabelledProjectionNet([:size],
     :fecundity => (:size => :size))
 ```
 """
-function LabelledProjectionNet(states::Vector{Symbol},
-        transitions::Pair{Symbol, Pair{Symbol, Symbol}}...)
+function LabelledProjectionNet(
+        states::Vector{Symbol},
+        transitions::Pair{Symbol, Pair{Symbol, Symbol}}...
+    )
     pn = LabelledProjectionNet()
     state_ids = Dict{Symbol, Int}()
     for s in states
-        sid = add_part!(pn, :S; sname=s)
+        sid = add_part!(pn, :S; sname = s)
         state_ids[s] = sid
     end
     for (tname_val, (src_name, tgt_name)) in transitions
         haskey(state_ids, src_name) || error("Unknown state :$src_name")
         haskey(state_ids, tgt_name) || error("Unknown state :$tgt_name")
-        tid = add_part!(pn, :T; tname=tname_val)
-        add_part!(pn, :Src; src_t=tid, src_s=state_ids[src_name])
-        add_part!(pn, :Tgt; tgt_t=tid, tgt_s=state_ids[tgt_name])
+        tid = add_part!(pn, :T; tname = tname_val)
+        add_part!(pn, :Src; src_t = tid, src_s = state_ids[src_name])
+        add_part!(pn, :Tgt; tgt_t = tid, tgt_s = state_ids[tgt_name])
     end
     return pn
 end

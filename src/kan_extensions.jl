@@ -100,11 +100,13 @@ Discretise a continuous kernel density `kernel_fn(z_new, z)` into a matrix.
   independently of `ensure_nonneg`). The deprecated alias `normalize_rows` is still accepted
   for backwards compatibility and performs the same column normalisation.
 """
-function left_kan_extension(kernel_fn, domain::ContinuousProjectionDomain;
-                            rule::Symbol=:midpoint,
-                            ensure_nonneg::Bool=false,
-                            normalize_columns::Bool=false,
-                            normalize_rows::Union{Nothing, Bool}=nothing)
+function left_kan_extension(
+        kernel_fn, domain::ContinuousProjectionDomain;
+        rule::Symbol = :midpoint,
+        ensure_nonneg::Bool = false,
+        normalize_columns::Bool = false,
+        normalize_rows::Union{Nothing, Bool} = nothing
+    )
     A = if rule == :midpoint
         _midpoint_discretise(kernel_fn, domain)
     elseif rule == :trapezoidal
@@ -137,12 +139,14 @@ taken over the source domain (the integration variable for density-to-density op
 When `tgt_domain == src_domain` this reduces to the square single-domain method, and
 it is used to assemble the off-diagonal blocks of a multi-state generator.
 """
-function left_kan_extension(kernel_fn, tgt_domain::ContinuousProjectionDomain,
-                            src_domain::ContinuousProjectionDomain;
-                            rule::Symbol=:midpoint,
-                            ensure_nonneg::Bool=false,
-                            normalize_columns::Bool=false,
-                            normalize_rows::Union{Nothing, Bool}=nothing)
+function left_kan_extension(
+        kernel_fn, tgt_domain::ContinuousProjectionDomain,
+        src_domain::ContinuousProjectionDomain;
+        rule::Symbol = :midpoint,
+        ensure_nonneg::Bool = false,
+        normalize_columns::Bool = false,
+        normalize_rows::Union{Nothing, Bool} = nothing
+    )
     A = if rule == :midpoint
         _midpoint_discretise(kernel_fn, tgt_domain, src_domain)
     elseif rule == :trapezoidal
@@ -156,10 +160,34 @@ function left_kan_extension(kernel_fn, tgt_domain::ContinuousProjectionDomain,
     return A
 end
 
-function left_kan_extension(kernel_fn, tgt_domain, src_domain; kwargs...)
-    to_cpd(d::ContinuousProjectionDomain) = d
-    to_cpd(d::ContinuousDomain) = ContinuousProjectionDomain(d.lower, d.upper, d.n_meshpoints)
-    return left_kan_extension(kernel_fn, to_cpd(tgt_domain), to_cpd(src_domain); kwargs...)
+_to_cpd(d::ContinuousProjectionDomain) = d
+_to_cpd(d::ContinuousDomain) = ContinuousProjectionDomain(d.lower, d.upper, d.n_meshpoints)
+
+function left_kan_extension(
+        kernel_fn,
+        tgt_domain::ContinuousProjectionDomain,
+        src_domain::ContinuousDomain;
+        kwargs...,
+    )
+    return left_kan_extension(kernel_fn, tgt_domain, _to_cpd(src_domain); kwargs...)
+end
+
+function left_kan_extension(
+        kernel_fn,
+        tgt_domain::ContinuousDomain,
+        src_domain::ContinuousProjectionDomain;
+        kwargs...,
+    )
+    return left_kan_extension(kernel_fn, _to_cpd(tgt_domain), src_domain; kwargs...)
+end
+
+function left_kan_extension(
+        kernel_fn,
+        tgt_domain::ContinuousDomain,
+        src_domain::ContinuousDomain;
+        kwargs...,
+    )
+    return left_kan_extension(kernel_fn, _to_cpd(tgt_domain), _to_cpd(src_domain); kwargs...)
 end
 
 # ---------------------------------------------------------------------------
@@ -243,8 +271,10 @@ end
 # generator acts by integrating against the source variable.
 # ---------------------------------------------------------------------------
 
-function _midpoint_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
-                              src::ContinuousProjectionDomain)
+function _midpoint_discretise(
+        kernel_fn, tgt::ContinuousProjectionDomain,
+        src::ContinuousProjectionDomain
+    )
     zt = meshpoints(tgt)
     zs = meshpoints(src)
     h = step_size(src)
@@ -257,8 +287,10 @@ function _midpoint_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
     return A
 end
 
-function _trapezoidal_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
-                                 src::ContinuousProjectionDomain)
+function _trapezoidal_discretise(
+        kernel_fn, tgt::ContinuousProjectionDomain,
+        src::ContinuousProjectionDomain
+    )
     zt = meshpoints(tgt)
     edges = bounds(src)
     h = step_size(src)
@@ -272,8 +304,10 @@ function _trapezoidal_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
     return A
 end
 
-function _simpson_discretise(kernel_fn, tgt::ContinuousProjectionDomain,
-                             src::ContinuousProjectionDomain)
+function _simpson_discretise(
+        kernel_fn, tgt::ContinuousProjectionDomain,
+        src::ContinuousProjectionDomain
+    )
     zt = meshpoints(tgt)
     zs = meshpoints(src)
     edges = bounds(src)
@@ -293,15 +327,18 @@ end
 # Post-processing for positivity / column-stochastic normalisation
 # ---------------------------------------------------------------------------
 
-function _postprocess!(A::AbstractMatrix;
-                       ensure_nonneg::Bool=false,
-                       normalize_columns::Bool=false,
-                       normalize_rows::Union{Nothing, Bool}=nothing)
+function _postprocess!(
+        A::AbstractMatrix;
+        ensure_nonneg::Bool = false,
+        normalize_columns::Bool = false,
+        normalize_rows::Union{Nothing, Bool} = nothing
+    )
     if normalize_rows !== nothing
         Base.depwarn(
             "`normalize_rows` is deprecated (under `M[to, from]` it normalises columns); " *
-            "use `normalize_columns` instead.",
-            :left_kan_extension)
+                "use `normalize_columns` instead.",
+            :left_kan_extension
+        )
         normalize_columns = normalize_columns || normalize_rows
     end
     if ensure_nonneg

@@ -14,16 +14,19 @@ kernel functions `(z_new, z) -> Real`.
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::IPMTarget,
-        transition_data::Dict{Symbol})
+        transition_data::Dict{Symbol}
+    )
     state_names = CategoricalPopulationDynamics.sname(net)
     length(state_names) == 1 || error(
-        "IPMTarget lowering currently supports single-state models only")
+        "IPMTarget lowering currently supports single-state models only"
+    )
 
     sn = state_names[1]
     haskey(target.domains, sn) || error("No domain for state :$sn in IPMTarget")
     cpd = target.domains[sn]
     ipm_domain = IntegralProjectionModels.ContinuousDomain(
-        cpd.lower, cpd.upper, cpd.n_meshpoints)
+        cpd.lower, cpd.upper, cpd.n_meshpoints
+    )
 
     tnames = CategoricalPopulationDynamics.tname(net)
     function composed_kernel(z_new, z)
@@ -39,7 +42,8 @@ function CategoricalPopulationDynamics.lower(
     n0 = ones(n) ./ n
     kernel = IntegralProjectionModels.CustomKernel(composed_kernel, ipm_domain)
     return IntegralProjectionModels.IPMProblem(
-        kernel, ipm_domain, n0, (0, 100))
+        kernel, ipm_domain, n0, (0, 100)
+    )
 end
 
 """
@@ -59,7 +63,8 @@ the target are kept, after these.
 """
 function CategoricalPopulationDynamics.lower(
         sys::CategoricalPopulationDynamics.PooledProjectionSystem,
-        target::CategoricalPopulationDynamics.CoupledIPMTarget)
+        target::CategoricalPopulationDynamics.CoupledIPMTarget
+    )
     CPD = CategoricalPopulationDynamics
     IPM = IntegralProjectionModels
     demographic = target.stochasticity isa IPM.Demographic
@@ -76,16 +81,21 @@ function CategoricalPopulationDynamics.lower(
             IPM.DiscretizedKernel(U, F, layout)
         end
         metadata = get(target.metadata, name, NamedTuple())
-        push!(components, name => IPM.PopulationComponent(model, target.initial_populations[name];
-            stage_names = snames,
-            species = CPD._metadata_get(metadata, :species, name),
-            type = CPD._metadata_get(metadata, :type, :default),
-            patch = CPD._metadata_get(metadata, :patch, :default)))
+        push!(
+            components, name => IPM.PopulationComponent(
+                model, target.initial_populations[name];
+                stage_names = snames,
+                species = CPD._metadata_get(metadata, :species, name),
+                type = CPD._metadata_get(metadata, :type, :default),
+                patch = CPD._metadata_get(metadata, :patch, :default)
+            )
+        )
     end
 
     state = merge(pieces.state, Dict{Symbol, Any}(pairs(target.state)))
     pop_system = IPM.PopulationSystem(components...; state = state)
-    return IPM.CoupledIPMProblem(pop_system, target.tspan;
+    return IPM.CoupledIPMProblem(
+        pop_system, target.tspan;
         p = target.p,
         substeps = Any[pieces.substep, target.substeps...],
         rules = Any[pieces.rules..., target.rules...],
@@ -93,7 +103,8 @@ function CategoricalPopulationDynamics.lower(
         observables = collect(target.observables),
         normalize = target.normalize,
         inflows = pieces.inflows,
-        stochasticity = target.stochasticity)
+        stochasticity = target.stochasticity
+    )
 end
 
 end # module

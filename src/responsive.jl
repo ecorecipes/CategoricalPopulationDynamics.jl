@@ -128,8 +128,11 @@ function _mesh(m, stages::AbstractVector{Symbol})
     name, domain, cells = m isa NamedTuple ? (m.name, m.domain, m.cells) : (m[1], m[2], m[3])
     d = ContinuousDomain(Float64(domain.lower), Float64(domain.upper), domain.n_meshpoints)
     cells = collect(Symbol, cells)
-    length(cells) == d.n_meshpoints || throw(ArgumentError(
-        "mesh :$name has $(d.n_meshpoints) mesh points but $(length(cells)) cells"))
+    length(cells) == d.n_meshpoints || throw(
+        ArgumentError(
+            "mesh :$name has $(d.n_meshpoints) mesh points but $(length(cells)) cells"
+        )
+    )
     for c in cells
         c in stages || throw(ArgumentError("cell :$c of mesh :$name is not a stage of the net"))
     end
@@ -138,14 +141,20 @@ end
 
 function _float_net(vnet::ValuedProjectionNet)
     vnet isa ValuedProjectionNet{Float64} && return vnet
-    return ValuedProjectionNet(vnet.stage_names,
-        (t => [(e.first => Float64(e.second)) for e in vnet.transition_values[t]]
-         for t in _ordered_transition_names(vnet))...)
+    return ValuedProjectionNet(
+        vnet.stage_names,
+        (
+            t => [(e.first => Float64(e.second)) for e in vnet.transition_values[t]]
+                for t in _ordered_transition_names(vnet)
+        )...
+    )
 end
 
-function ResponsiveProjectionNet(vnet::ValuedProjectionNet;
+function ResponsiveProjectionNet(
+        vnet::ValuedProjectionNet;
         responses = Pair{Symbol, Any}[], inflows = Pair{Symbol, Any}[], after = Any[],
-        fecundity = Symbol[], groups = nothing, meshes = _Mesh[])
+        fecundity = Symbol[], groups = nothing, meshes = _Mesh[]
+    )
     base = _float_net(vnet)
     idx = Dict(s => i for (i, s) in enumerate(base.stage_names))
     g = groups === nothing ? Dict{Symbol, Vector{Int}}(s => [i] for (s, i) in idx) : groups
@@ -153,8 +162,11 @@ function ResponsiveProjectionNet(vnet::ValuedProjectionNet;
         haskey(g, s) || (g[s] = [idx[s]])
     end
     for (t, _) in responses
-        haskey(base.transition_values, t) || throw(ArgumentError(
-            "response given for unknown transition :$t; transitions are $(_ordered_transition_names(base))"))
+        haskey(base.transition_values, t) || throw(
+            ArgumentError(
+                "response given for unknown transition :$t; transitions are $(_ordered_transition_names(base))"
+            )
+        )
     end
     for (s, _) in inflows
         haskey(idx, s) || throw(ArgumentError("inflow into unknown stage :$s"))
@@ -164,8 +176,10 @@ function ResponsiveProjectionNet(vnet::ValuedProjectionNet;
     end
     compiled = map(_ordered_transition_names(base)) do t
         entries = base.transition_values[t]
-        (t, [idx[e.first.second] for e in entries], [idx[e.first.first] for e in entries],
-         [e.second for e in entries], [e.first.first for e in entries], [e.first.second for e in entries])
+        (
+            t, [idx[e.first.second] for e in entries], [idx[e.first.first] for e in entries],
+            [e.second for e in entries], [e.first.first for e in entries], [e.first.second for e in entries],
+        )
     end
     by_transition = Dict{Symbol, Vector{Any}}()
     for (t, f) in responses
@@ -173,15 +187,19 @@ function ResponsiveProjectionNet(vnet::ValuedProjectionNet;
     end
     mesh_list = _Mesh[_mesh(m, base.stage_names) for m in meshes]
     allunique(m.name for m in mesh_list) || throw(ArgumentError("mesh names must be unique"))
-    return ResponsiveProjectionNet(base, Pair{Symbol, Any}[p.first => p.second for p in responses],
+    return ResponsiveProjectionNet(
+        base, Pair{Symbol, Any}[p.first => p.second for p in responses],
         Pair{Symbol, Any}[p.first => p.second for p in inflows], collect(Any, after),
-        collect(Symbol, fecundity), g, compiled, by_transition, mesh_list)
+        collect(Symbol, fecundity), g, compiled, by_transition, mesh_list
+    )
 end
 
 ResponsiveProjectionNet(net::ResponsiveProjectionNet) = net
 
-_rebuild(net::ResponsiveProjectionNet; base = net.base, responses = net.responses, inflows = net.inflows,
-         after = net.after, fecundity = net.fecundity, groups = net.groups, meshes = net.meshes) =
+_rebuild(
+    net::ResponsiveProjectionNet; base = net.base, responses = net.responses, inflows = net.inflows,
+    after = net.after, fecundity = net.fecundity, groups = net.groups, meshes = net.meshes
+) =
     ResponsiveProjectionNet(base; responses, inflows, after, fecundity, groups, meshes)
 
 """
@@ -291,9 +309,11 @@ to_matrix(net::ResponsiveProjectionNet) = to_matrix(net.base)
 _count(k, one, many) = string(k, " ", k == 1 ? one : many)
 
 function Base.show(io::IO, net::ResponsiveProjectionNet)
-    print(io, "ResponsiveProjectionNet(", _count(length(stage_names(net)), "stage", "stages"), ", ",
-          _count(length(net.compiled), "transition", "transitions"), ", ",
-          _count(length(net.responses), "response", "responses"), ")")
+    return print(
+        io, "ResponsiveProjectionNet(", _count(length(stage_names(net)), "stage", "stages"), ", ",
+        _count(length(net.compiled), "transition", "transitions"), ", ",
+        _count(length(net.responses), "response", "responses"), ")"
+    )
 end
 
 """
@@ -315,18 +335,24 @@ function _scale!(v::Vector{Float64}, m::Number, t, k, rows, cols, froms, tos)
 end
 
 function _scale!(v::Vector{Float64}, m::AbstractMatrix, t, k, rows, cols, froms, tos)
-    size(m) == (k, k) || throw(DimensionMismatch(
-        "the response on :$t returned a $(size(m, 1))×$(size(m, 2)) matrix; it needs one row and one " *
-        "column for each of the net's $k stages, like `to_matrix(net)`"))
+    size(m) == (k, k) || throw(
+        DimensionMismatch(
+            "the response on :$t returned a $(size(m, 1))×$(size(m, 2)) matrix; it needs one row and one " *
+                "column for each of the net's $k stages, like `to_matrix(net)`"
+        )
+    )
     for e in eachindex(v)
         v[e] *= m[rows[e], cols[e]]
     end
     return v
 end
 
-_scale!(v::Vector{Float64}, m::AbstractArray, t, k, rows, cols, froms, tos) = throw(ArgumentError(
-    "the response on :$t returned a $(typeof(m)); a response returns a number, a matrix with one row " *
-    "and one column per stage, or a function (from, to) -> number"))
+_scale!(v::Vector{Float64}, m::AbstractArray, t, k, rows, cols, froms, tos) = throw(
+    ArgumentError(
+        "the response on :$t returned a $(typeof(m)); a response returns a number, a matrix with one row " *
+            "and one column per stage, or a function (from, to) -> number"
+    )
+)
 
 function _scale!(v::Vector{Float64}, m, t, k, rows, cols, froms, tos)
     for e in eachindex(v)
@@ -455,9 +481,12 @@ _pull_back(m::Number, r::_RefinedResponse) = m
 _pull_back(m::AbstractArray, r::_RefinedResponse) = m       # not a matrix: `_scale!` reports it
 function _pull_back(m::AbstractMatrix, r::_RefinedResponse)
     k = length(r.names)
-    size(m) == (k, k) || throw(DimensionMismatch(
-        "a response returned a $(size(m, 1))×$(size(m, 2)) matrix, but the net had $k stages when " *
-        "the response was attached (its stages have since been refined by `expand_stage` or `stratify`)"))
+    size(m) == (k, k) || throw(
+        DimensionMismatch(
+            "a response returned a $(size(m, 1))×$(size(m, 2)) matrix, but the net had $k stages when " *
+                "the response was attached (its stages have since been refined by `expand_stage` or `stratify`)"
+        )
+    )
     return _PulledBack(m, r.parent)
 end
 # refined again after being wrapped by something else: compose the two maps
@@ -474,8 +503,10 @@ struct _StratumScoped{F}
     group_map::Dict{Symbol, Symbol}
 end
 
-function _stratum_context(ctx::ResponseContext, stratum_stages::Vector{Symbol},
-                          group_map::Dict{Symbol, Symbol})
+function _stratum_context(
+        ctx::ResponseContext, stratum_stages::Vector{Symbol},
+        group_map::Dict{Symbol, Symbol}
+    )
     n = ctx.n
     n isa StageVector || return ctx
     idx = Int[]
@@ -501,11 +532,15 @@ _refine(f, parent::Vector{Int}, names::Vector{Symbol}) = _RefinedResponse(f, par
 _refine(r::_RefinedResponse, parent::Vector{Int}, names::Vector{Symbol}) =
     _RefinedResponse(r.f, r.parent[parent], r.names)
 
-_refine_stratum(f, parent::Vector{Int}, names::Vector{Symbol},
-                stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}) =
+_refine_stratum(
+    f, parent::Vector{Int}, names::Vector{Symbol},
+    stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}
+) =
     _RefinedResponse(_StratumScoped(f, stratum_stages, group_map), parent, names)
-_refine_stratum(r::_RefinedResponse, parent::Vector{Int}, names::Vector{Symbol},
-                stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}) =
+_refine_stratum(
+    r::_RefinedResponse, parent::Vector{Int}, names::Vector{Symbol},
+    stratum_stages::Vector{Symbol}, group_map::Dict{Symbol, Symbol}
+) =
     _RefinedResponse(_StratumScoped(r.f, stratum_stages, group_map), r.parent[parent], r.names)
 
 function _merge_meshes(ma::Vector{_Mesh}, mb::Vector{_Mesh})
@@ -517,8 +552,11 @@ function _merge_meshes(ma::Vector{_Mesh}, mb::Vector{_Mesh})
             push!(out, m)
             by_name[m.name] = m
         elseif existing != m
-            throw(ArgumentError(
-                "conflicting definitions for mesh :$(m.name) when merging nets"))
+            throw(
+                ArgumentError(
+                    "conflicting definitions for mesh :$(m.name) when merging nets"
+                )
+            )
         end
     end
     return out
@@ -527,10 +565,12 @@ end
 function _merge_two(a::ResponsiveProjectionNet, b::ResponsiveProjectionNet)
     base = _merge_two(a.base, b.base)
     groups = merge(a.groups, b.groups)
-    return ResponsiveProjectionNet(base; responses = vcat(a.responses, b.responses),
+    return ResponsiveProjectionNet(
+        base; responses = vcat(a.responses, b.responses),
         inflows = vcat(a.inflows, b.inflows), after = vcat(a.after, b.after),
         fecundity = union(a.fecundity, b.fecundity), groups = groups,
-        meshes = _merge_meshes(a.meshes, b.meshes))
+        meshes = _merge_meshes(a.meshes, b.meshes)
+    )
 end
 _merge_two(a::ResponsiveProjectionNet, b::ValuedProjectionNet) = _merge_two(a, ResponsiveProjectionNet(b))
 _merge_two(a::ValuedProjectionNet, b::ResponsiveProjectionNet) = _merge_two(ResponsiveProjectionNet(a), b)
@@ -570,15 +610,19 @@ attached to `net` is carried along:
   valid before still stands for the same stages, with `stage` counted as all its age
   classes. The age classes can also be read one by one.
 """
-function expand_stage(net::ResponsiveProjectionNet, stage::Symbol, n::Integer;
-        ageing = 1.0, name::Symbol = Symbol(stage, :_ageing))
+function expand_stage(
+        net::ResponsiveProjectionNet, stage::Symbol, n::Integer;
+        ageing = 1.0, name::Symbol = Symbol(stage, :_ageing)
+    )
     old = stage_names(net)
     base = expand_stage(net.base, stage, n; ageing, name)
     position = Dict(s => i for (i, s) in enumerate(stage_names(base)))
     classes = [position[Symbol(stage, i)] for i in 1:n]
     remap(i) = old[i] === stage ? classes : [position[old[i]]]
-    groups = Dict{Symbol, Vector{Int}}(g => reduce(vcat, [remap(i) for i in idx]; init = Int[])
-                                       for (g, idx) in net.groups)
+    groups = Dict{Symbol, Vector{Int}}(
+        g => reduce(vcat, [remap(i) for i in idx]; init = Int[])
+            for (g, idx) in net.groups
+    )
     inflows = Pair{Symbol, Any}[(s === stage ? Symbol(stage, 1) : s) => f for (s, f) in net.inflows]
     # every age class descends from `stage`; what the responses return is read accordingly
     parent = Int[]
@@ -587,8 +631,10 @@ function expand_stage(net::ResponsiveProjectionNet, stage::Symbol, n::Integer;
     end
     responses = Pair{Symbol, Any}[t => _refine(f, parent, old) for (t, f) in net.responses]
     kept = _Mesh[m for m in net.meshes if !(stage in m.cells)]
-    return ResponsiveProjectionNet(base; responses, inflows, after = net.after,
-        fecundity = net.fecundity, groups, meshes = kept)
+    return ResponsiveProjectionNet(
+        base; responses, inflows, after = net.after,
+        fecundity = net.fecundity, groups, meshes = kept
+    )
 end
 
 """
@@ -599,8 +645,10 @@ default transition name for each. `ageing` maps a stage to its ageing value (def
 Responses, inflows, births, after-step maps, meshes and group totals are carried along as
 by `expand_stage`.
 """
-function expand_stages(net::ResponsiveProjectionNet, durations::Pair{Symbol, <:Integer}...;
-        ageing::AbstractDict = Dict{Symbol, Any}())
+function expand_stages(
+        net::ResponsiveProjectionNet, durations::Pair{Symbol, <:Integer}...;
+        ageing::AbstractDict = Dict{Symbol, Any}()
+    )
     result = net
     for (stage, n) in durations
         result = expand_stage(result, stage, n; ageing = get(ageing, stage, 1.0))
@@ -640,15 +688,23 @@ What is attached to `net` is carried along:
   stratum `k`, and the name of a stratum, `k`, gives everything in that stratum unless the
   name was already in use.
 """
-function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
+function stratify(
+        net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
         coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_",
         inflow_strata::AbstractVector{Symbol} = Symbol[first(strata)],
-        scope::Symbol = :global)
-    scope in (:global, :stratum) || throw(ArgumentError(
-        "scope must be :global or :stratum, got :$scope"))
+        scope::Symbol = :global
+    )
+    scope in (:global, :stratum) || throw(
+        ArgumentError(
+            "scope must be :global or :stratum, got :$scope"
+        )
+    )
     base = stratify(net.base, strata; coupling, sep)
-    all(k -> k in strata, inflow_strata) || throw(ArgumentError(
-        "inflow_strata $(inflow_strata) must be a subset of strata $(strata)"))
+    all(k -> k in strata, inflow_strata) || throw(
+        ArgumentError(
+            "inflow_strata $(inflow_strata) must be a subset of strata $(strata)"
+        )
+    )
     m = length(stage_names(net))
     derived = Set(_ordered_transition_names(base))
     # stage (j - 1) * m + i is stage i in stratum j; what the responses return is read accordingly
@@ -656,10 +712,12 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
     old = stage_names(net)
     # Per-stratum stage names and group-name remapping for stratum-scoped responses/inflows
     stratum_stages_map = Dict{Symbol, Vector{Symbol}}(
-        k => [stratum_stage(s, k; sep) for s in old] for k in strata)
+        k => [stratum_stage(s, k; sep) for s in old] for k in strata
+    )
     group_map_by_stratum = Dict{Symbol, Dict{Symbol, Symbol}}(
         k => Dict{Symbol, Symbol}(g => stratum_stage(g, k; sep) for g in keys(net.groups))
-        for k in strata)
+            for k in strata
+    )
 
     # A response on transition `t` applies to every transition derived from `t`.
     # With `scope = :global` (default, e.g. disease/trait classes within one population),
@@ -678,8 +736,10 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
         end
     end
 
-    names_from(t) = [stratum_transition(t, kf, kt; sep) for kf in strata for kt in strata
-                     if stratum_transition(t, kf, kt; sep) in derived]
+    names_from(t) = [
+        stratum_transition(t, kf, kt; sep) for kf in strata for kt in strata
+            if stratum_transition(t, kf, kt; sep) in derived
+    ]
     fecundity = Symbol[d for t in net.fecundity for d in names_from(t)]
     groups = Dict{Symbol, Vector{Int}}()
     for (g, idx) in net.groups
@@ -693,11 +753,16 @@ function stratify(net::ResponsiveProjectionNet, strata::AbstractVector{Symbol};
     end
     # Inflows route to each stratum in `inflow_strata` (default: first stratum)
     inflows = Pair{Symbol, Any}[
-        stratum_stage(s, k; sep) => (scope === :stratum ?
-            _StratumScoped(f, stratum_stages_map[k], group_map_by_stratum[k]) : f)
-        for k in inflow_strata for (s, f) in net.inflows]
-    meshes = _Mesh[_Mesh((stratum_stage(m.name, k; sep), m.domain, [stratum_stage(c, k; sep) for c in m.cells]))
-                   for k in strata for m in net.meshes]
+        stratum_stage(s, k; sep) => (
+            scope === :stratum ?
+                _StratumScoped(f, stratum_stages_map[k], group_map_by_stratum[k]) : f
+        )
+            for k in inflow_strata for (s, f) in net.inflows
+    ]
+    meshes = _Mesh[
+        _Mesh((stratum_stage(m.name, k; sep), m.domain, [stratum_stage(c, k; sep) for c in m.cells]))
+            for k in strata for m in net.meshes
+    ]
     return ResponsiveProjectionNet(base; responses, inflows, after = net.after, fecundity, groups, meshes)
 end
 
@@ -755,17 +820,26 @@ _contribution(f, n::StageVector, env) = f(n, env)
 # the sum never writes into a contribution), and each other is added to it.
 _pool_start(pool::Pool, x::Number) = 0.0 + x
 _pool_start(pool::Pool, x::AbstractVector{<:Number}) = collect(float(eltype(x)), x)
-_pool_start(pool::Pool, x) = throw(ArgumentError(
-    "a contribution to pool :$(pool.name) is a $(typeof(x)); a contribution is a number or a vector of numbers"))
+_pool_start(pool::Pool, x) = throw(
+    ArgumentError(
+        "a contribution to pool :$(pool.name) is a $(typeof(x)); a contribution is a number or a vector of numbers"
+    )
+)
 _pool_add(pool::Pool, total::Number, x::Number) = total + x
 function _pool_add(pool::Pool, total::AbstractVector, x::AbstractVector{<:Number})
-    length(x) == length(total) || throw(DimensionMismatch(
-        "the contributions to pool :$(pool.name) are vectors of lengths $(length(total)) and $(length(x))"))
+    length(x) == length(total) || throw(
+        DimensionMismatch(
+            "the contributions to pool :$(pool.name) are vectors of lengths $(length(total)) and $(length(x))"
+        )
+    )
     return total .+ x
 end
-_pool_add(pool::Pool, total, x) = throw(ArgumentError(
-    "pool :$(pool.name) adds a $(typeof(x)) to a $(typeof(total)); its contributions must be all numbers " *
-    "or all vectors of one length"))
+_pool_add(pool::Pool, total, x) = throw(
+    ArgumentError(
+        "pool :$(pool.name) adds a $(typeof(x)) to a $(typeof(total)); its contributions must be all numbers " *
+            "or all vectors of one length"
+    )
+)
 
 """
     PooledProjectionSystem(name => net, ...; pools = [])
@@ -826,7 +900,7 @@ Names of the pools of a [`PooledProjectionSystem`](@ref).
 pool_names(sys::PooledProjectionSystem) = Symbol[p.name for p in sys.pools]
 
 function Base.show(io::IO, sys::PooledProjectionSystem)
-    print(io, "PooledProjectionSystem(", join(sys.order, ", "), "; pools = ", join(pool_names(sys), ", "), ")")
+    return print(io, "PooledProjectionSystem(", join(sys.order, ", "), "; pools = ", join(pool_names(sys), ", "), ")")
 end
 
 """
@@ -935,37 +1009,51 @@ _metadata_get(meta, key::Symbol, default) = default
 function _coupled_pieces(sys::PooledProjectionSystem, initial_populations, t0::Int; separate_inflows::Bool = false)
     SPC = StructuredPopulationCore
     names = component_names(sys)
-    Set(names) == Set(keys(initial_populations)) || throw(ArgumentError(
-        "components $(names) do not match initial_populations keys $(collect(keys(initial_populations)))"))
+    Set(names) == Set(keys(initial_populations)) || throw(
+        ArgumentError(
+            "components $(names) do not match initial_populations keys $(collect(keys(initial_populations)))"
+        )
+    )
     env(p, day) = _environment(p, day, t0)
     state_of(s) = Dict{Symbol, Vector{Float64}}(name => s[name].population for name in names)
 
-    pools_substep = SPC.CustomSubstep(:pools, (s, day, p) -> begin
-        state = state_of(s)
-        pool = pool_totals(sys, state, env(p, day))
-        SPC.set_state!(s, :pools, pool)
-        SPC.set_state!(s, :inflows, Dict{Symbol, Vector{Float64}}(
-            name => _inflows(sys[name], context(sys[name], state[name], pool, env(p, day)))
-            for name in names if !isempty(sys[name].inflows)))
-        pool
-    end)
+    pools_substep = SPC.CustomSubstep(
+        :pools, (s, day, p) -> begin
+            state = state_of(s)
+            pool = pool_totals(sys, state, env(p, day))
+            SPC.set_state!(s, :pools, pool)
+            SPC.set_state!(
+                s, :inflows, Dict{Symbol, Vector{Float64}}(
+                    name => _inflows(sys[name], context(sys[name], state[name], pool, env(p, day)))
+                        for name in names if !isempty(sys[name].inflows)
+                )
+            )
+            pool
+        end
+    )
 
     matrices = Dict{Symbol, Any}()
     rules = Any[]
     inflows = Dict{Symbol, Any}()
     for name in names
         net = sys[name]
-        matrices[name] = (s, day, p) -> survival_fecundity_matrices(net,
-            context(net, s[name].population, SPC.get_state(s, :pools), env(p, day)))
+        matrices[name] = (s, day, p) -> survival_fecundity_matrices(
+            net,
+            context(net, s[name].population, SPC.get_state(s, :pools), env(p, day))
+        )
         separate = separate_inflows && !isempty(net.inflows)
         separate && (inflows[name] = (s, day, p) -> SPC.get_state(s, :inflows)[name])
         if (!isempty(net.inflows) && !separate) || !isempty(net.after)
-            push!(rules, SPC.CustomRule(Symbol(name, :_inflow_and_after), (s, day, p) -> begin
-                stepped = s[name].population
-                wanted = (separate || isempty(net.inflows)) ? stepped : stepped .+ SPC.get_state(s, :inflows)[name]
-                wanted = _after(net, wanted)
-                [SPC.StageFlux(name, i, wanted[i] - stepped[i]) for i in eachindex(stepped) if wanted[i] != stepped[i]]
-            end))
+            push!(
+                rules, SPC.CustomRule(
+                    Symbol(name, :_inflow_and_after), (s, day, p) -> begin
+                        stepped = s[name].population
+                        wanted = (separate || isempty(net.inflows)) ? stepped : stepped .+ SPC.get_state(s, :inflows)[name]
+                        wanted = _after(net, wanted)
+                        [SPC.StageFlux(name, i, wanted[i] - stepped[i]) for i in eachindex(stepped) if wanted[i] != stepped[i]]
+                    end
+                )
+            )
         end
     end
     state = Dict{Symbol, Any}(:pools => NamedTuple(), :inflows => Dict{Symbol, Vector{Float64}}())

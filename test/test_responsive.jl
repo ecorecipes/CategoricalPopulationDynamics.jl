@@ -11,7 +11,7 @@ import IntegralProjectionModels
     A4 = [0.2 0.8 0.1 0.5; 0.3 0.1 0.4 0.2; 0.1 0.2 0.3 0.4; 0.4 0.0 0.2 0.3]
     f_unbal = FinFunction([1, 1, 1, 2], 2)
     w4 = [0.4, 0.2, 0.1, 0.3]
-    @test coarsen(A4, f_unbal; weights=w4) ≈ coarsen(A4, f_unbal, w4)
+    @test coarsen(A4, f_unbal; weights = w4) ≈ coarsen(A4, f_unbal, w4)
 
     # IntegralProjectionModelsCatlabExt compose_from_uwd on ContinuousDomain works cleanly
     cdom = SPC.ContinuousDomain(0.0, 5.0, 15)
@@ -34,24 +34,30 @@ end
 # Two layouts of states are the same if they have the same names, levels and meshes
 # (`DiscreteDomain` compares its levels by identity).
 same_layout(a::NamedTuple, b::NamedTuple) = keys(a) == keys(b) &&
-    all(x isa StructuredPopulationCore.DiscreteDomain ? (y isa StructuredPopulationCore.DiscreteDomain && x.labels == y.labels) : x == y
-        for (x, y) in zip(values(a), values(b)))
+    all(
+    x isa StructuredPopulationCore.DiscreteDomain ? (y isa StructuredPopulationCore.DiscreteDomain && x.labels == y.labels) : x == y
+        for (x, y) in zip(values(a), values(b))
+)
 
 @testset "expand_stage" begin
-    life = ValuedProjectionNet([:egg, :larva, :adult],
+    life = ValuedProjectionNet(
+        [:egg, :larva, :adult],
         :hatching => [(:egg => :larva) => 0.5],
         :maturing => [(:larva => :adult) => 0.4],
         :surviving => [(:adult => :adult) => 0.8],
-        :laying => [(:adult => :egg) => 10.0])
+        :laying => [(:adult => :egg) => 10.0]
+    )
     daily = expand_stage(life, :egg, 3; ageing = 0.9)
     @test stage_names(daily) == [:egg1, :egg2, :egg3, :larva, :adult]
     @test :egg_ageing in transition_names(daily)
     A = to_matrix(daily)
-    @test A == [0 0 0 0 10.0;
-                0.9 0 0 0 0;
-                0 0.9 0 0 0;
-                0 0 0.5 0 0;
-                0 0 0 0.4 0.8]
+    @test A == [
+        0 0 0 0 10.0;
+        0.9 0 0 0 0;
+        0 0.9 0 0 0;
+        0 0 0.5 0 0;
+        0 0 0 0.4 0.8
+    ]
     # per-step ageing values, and several stages at once
     v = expand_stage(life, :larva, 3; ageing = [0.7, 0.6], name = :larval_growth)
     @test transition_matrix(v, :larval_growth)[3:4, 2:3] == [0.7 0; 0 0.6]
@@ -68,14 +74,20 @@ same_layout(a::NamedTuple, b::NamedTuple) = keys(a) == keys(b) &&
 end
 
 @testset "stratify a valued net" begin
-    life = ValuedProjectionNet([:juvenile, :adult],
+    life = ValuedProjectionNet(
+        [:juvenile, :adult],
         :maturing => [(:juvenile => :adult) => 0.3],
         :surviving => [(:adult => :adult) => 0.5],
-        :breeding => [(:adult => :juvenile) => 2.0])
+        :breeding => [(:adult => :juvenile) => 2.0]
+    )
     two = stratify(life, [:north, :south])
     @test stage_names(two) == [:juvenile_north, :adult_north, :juvenile_south, :adult_south]
-    @test Set(transition_names(two)) == Set([:maturing_north, :maturing_south, :surviving_north,
-                                             :surviving_south, :breeding_north, :breeding_south])
+    @test Set(transition_names(two)) == Set(
+        [
+            :maturing_north, :maturing_south, :surviving_north,
+            :surviving_south, :breeding_north, :breeding_south,
+        ]
+    )
     @test to_matrix(two) == stratify(to_matrix(life), Matrix(1.0I, 2, 2))
 
     D = [0.9 0.2; 0.1 0.8]
@@ -83,8 +95,8 @@ end
     @test :breeding_north_to_south in transition_names(mixed)
     @test :breeding_south_to_north in transition_names(mixed)
     expected = stratify(transition_matrix(life, :maturing), Matrix(1.0I, 2, 2)) +
-               stratify(transition_matrix(life, :surviving), Matrix(1.0I, 2, 2)) +
-               stratify(transition_matrix(life, :breeding), D)
+        stratify(transition_matrix(life, :surviving), Matrix(1.0I, 2, 2)) +
+        stratify(transition_matrix(life, :breeding), D)
     @test to_matrix(mixed) ≈ expected
     # one-way coupling adds only the one cross-stratum transition
     oneway = stratify(life, [:healthy, :infected]; coupling = Dict(:maturing => [1.0 0; 1.0 1.0]))
@@ -100,10 +112,12 @@ end
 
 @testset "responsive nets" begin
     K = 1000.0
-    life = ValuedProjectionNet([:juvenile, :adult],
+    life = ValuedProjectionNet(
+        [:juvenile, :adult],
         :maturing => [(:juvenile => :adult) => 0.3],
         :surviving => [(:adult => :adult) => 0.5],
-        :breeding => [(:adult => :juvenile) => 6.0])
+        :breeding => [(:adult => :juvenile) => 6.0]
+    )
     crowding(ctx) = max(0.0, 1 - ctx.pool.space / K)
     plant = births(respond(life, :breeding => crowding), :breeding)
     @test plant isa ResponsiveProjectionNet
@@ -124,10 +138,14 @@ end
     @test_throws ArgumentError respond(life, :flying => ctx -> 1.0)
 
     # modules combine, carrying their responses
-    survive = ValuedProjectionNet([:juvenile, :adult], :maturing => [(:juvenile => :adult) => 0.3],
-                                  :surviving => [(:adult => :adult) => 0.5])
-    breed = respond(ValuedProjectionNet([:juvenile, :adult], :breeding => [(:adult => :juvenile) => 6.0]),
-                    :breeding => crowding)
+    survive = ValuedProjectionNet(
+        [:juvenile, :adult], :maturing => [(:juvenile => :adult) => 0.3],
+        :surviving => [(:adult => :adult) => 0.5]
+    )
+    breed = respond(
+        ValuedProjectionNet([:juvenile, :adult], :breeding => [(:adult => :juvenile) => 6.0]),
+        :breeding => crowding
+    )
     @test to_matrix(survive ⊕ breed, ctx) ≈ to_matrix(plant, ctx)
     @test to_matrix(merge(breed, survive), ctx) ≈ to_matrix(plant, ctx)
 
@@ -157,9 +175,11 @@ end
     @test first(stratify(seeded, [:a, :b]).inflows).first == :juvenile_a
 
     # Regression: local self-density-dependence stays scoped per stratum after `stratify`
-    local_dd = respond(life,
+    local_dd = respond(
+        life,
         :breeding => ctx -> exp(-0.01 * ctx.n[:adult]),
-        :surviving => ctx -> 1.0 / (1.0 + 0.005 * sum(ctx.n)))
+        :surviving => ctx -> 1.0 / (1.0 + 0.005 * sum(ctx.n))
+    )
     # Default scope = :global sees aggregate totals across strata (e.g. disease states in one colony)
     global_two = stratify(local_dd, [:north, :south])
     n_north, n_south = [10.0, 100.0], [10.0, 5.0]
@@ -201,33 +221,39 @@ end
     strat_first = stratify(local_inflow, [:north, :south]; scope = :stratum)
     @test [p.first for p in strat_first.inflows] == [:juvenile_north]
     @test CategoricalPopulationDynamics._inflows(strat_first, context(strat_first, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
-          [0.2 * 100.0, 0.0, 0.0, 0.0]
+        [0.2 * 100.0, 0.0, 0.0, 0.0]
     strat_all = stratify(local_inflow, [:north, :south]; inflow_strata = [:north, :south], scope = :stratum)
     @test [p.first for p in strat_all.inflows] == [:juvenile_north, :juvenile_south]
     @test CategoricalPopulationDynamics._inflows(strat_all, context(strat_all, vcat(n_north, n_south), NamedTuple(), nothing)) ≈
-          [0.2 * 100.0, 0.0, 0.2 * 5.0, 0.0]
+        [0.2 * 100.0, 0.0, 0.2 * 5.0, 0.0]
     @test_throws ArgumentError stratify(local_inflow, [:north, :south]; inflow_strata = [:missing])
 end
 
 @testset "matrix-valued responses" begin
-    life = ValuedProjectionNet([:egg, :juvenile, :adult],
+    life = ValuedProjectionNet(
+        [:egg, :juvenile, :adult],
         :hatching => [(:egg => :juvenile) => 0.5],
         :maturing => [(:juvenile => :adult) => 0.3],
         :surviving => [(:juvenile => :juvenile) => 0.2, (:adult => :adult) => 0.5],
-        :breeding => [(:adult => :egg) => 6.0])
+        :breeding => [(:adult => :egg) => 6.0]
+    )
     position = Dict(:egg => 1, :juvenile => 2, :adult => 3)
     M = [0.9 0.6 0.4; 0.7 0.8 0.3; 0.2 0.1 0.5]            # M[to, from], like the projection matrix
-    by_matrix = respond(life, :surviving => ctx -> M, :hatching => ctx -> M,
-                        :breeding => ctx -> ctx.pool.space .* M)
-    by_name = respond(life, :surviving => ctx -> ((from, to) -> M[position[to], position[from]]),
-                      :hatching => ctx -> ((from, to) -> M[position[to], position[from]]),
-                      :breeding => ctx -> ((from, to) -> ctx.pool.space * M[position[to], position[from]]))
+    by_matrix = respond(
+        life, :surviving => ctx -> M, :hatching => ctx -> M,
+        :breeding => ctx -> ctx.pool.space .* M
+    )
+    by_name = respond(
+        life, :surviving => ctx -> ((from, to) -> M[position[to], position[from]]),
+        :hatching => ctx -> ((from, to) -> M[position[to], position[from]]),
+        :breeding => ctx -> ((from, to) -> ctx.pool.space * M[position[to], position[from]])
+    )
     ctx = context(by_matrix, [10.0, 20.0, 30.0], (space = 0.5,), nothing)
     A = to_matrix(by_matrix, ctx)
     @test A == [0 0 6.0 * (0.5 * 0.4); 0.5 * 0.7 0.2 * 0.8 0; 0 0.3 0.5 * 0.5]
     @test A == to_matrix(by_name, ctx)
     @test survival_fecundity_matrices(births(by_matrix, :breeding), ctx) ==
-          survival_fecundity_matrices(births(by_name, :breeding), ctx)
+        survival_fecundity_matrices(births(by_name, :breeding), ctx)
     frozen = evaluate(by_matrix, ctx)
     @test frozen isa ValuedProjectionNet && to_matrix(frozen) == A
     @test transition_matrix(frozen, :breeding) == transition_matrix(evaluate(by_name, ctx), :breeding)
@@ -240,7 +266,7 @@ end
     @test to_matrix(respond(life, :maturing => ctx -> fill(2.0, 3, 3)), ctx) == [0 0 6.0; 0.5 0.2 0; 0 0.3 * 2.0 0.5]
     # any AbstractMatrix will do
     @test to_matrix(respond(life, :surviving => ctx -> Diagonal([7.0, 3.0, 0.5])), ctx) ==
-          [0 0 6.0; 0.5 0.2 * 3.0 0; 0 0.3 0.5 * 0.5]
+        [0 0 6.0; 0.5 0.2 * 3.0 0; 0 0.3 0.5 * 0.5]
     @test to_matrix(respond(life, :breeding => ctx -> transpose(M)), ctx)[1, 3] == 6.0 * M[3, 1]
     # the matrix must be laid out over the stages of the net
     @test_throws DimensionMismatch to_matrix(respond(life, :breeding => ctx -> ones(2, 2)), ctx)
@@ -248,10 +274,16 @@ end
     @test_throws ArgumentError to_matrix(respond(life, :breeding => ctx -> [1.0, 2.0, 3.0]), ctx)
 
     # modules combine, carrying their matrices
-    rest = ValuedProjectionNet([:egg, :juvenile, :adult], :maturing => [(:juvenile => :adult) => 0.3],
-        :surviving => [(:juvenile => :juvenile) => 0.2, (:adult => :adult) => 0.5])
-    start = respond(ValuedProjectionNet([:egg, :juvenile, :adult], :hatching => [(:egg => :juvenile) => 0.5],
-        :breeding => [(:adult => :egg) => 6.0]), :hatching => ctx -> M, :breeding => ctx -> ctx.pool.space .* M)
+    rest = ValuedProjectionNet(
+        [:egg, :juvenile, :adult], :maturing => [(:juvenile => :adult) => 0.3],
+        :surviving => [(:juvenile => :juvenile) => 0.2, (:adult => :adult) => 0.5]
+    )
+    start = respond(
+        ValuedProjectionNet(
+            [:egg, :juvenile, :adult], :hatching => [(:egg => :juvenile) => 0.5],
+            :breeding => [(:adult => :egg) => 6.0]
+        ), :hatching => ctx -> M, :breeding => ctx -> ctx.pool.space .* M
+    )
     @test to_matrix(respond(rest, :surviving => ctx -> M) ⊕ start, ctx) == A
 
     # Refining the life cycle keeps a matrix written for the unrefined one: every entry takes the factor of
@@ -282,8 +314,10 @@ end
     @test to_matrix(strat, c10) ≈ sum(survival_fecundity_matrices(births(strat, :breeding_healthy, :breeding_infected), c10))
     # the other way round: strata first, then age classes in one of them
     other = expand_stage(stratify(by_matrix, [:healthy, :infected]), :egg_infected, 2)
-    @test stage_names(other) == [:egg_healthy, :juvenile_healthy, :adult_healthy, :egg_infected1, :egg_infected2,
-                                 :juvenile_infected, :adult_infected]
+    @test stage_names(other) == [
+        :egg_healthy, :juvenile_healthy, :adult_healthy, :egg_infected1, :egg_infected2,
+        :juvenile_infected, :adult_infected,
+    ]
     c7 = context(other, collect(1.0:7.0), (space = 0.5,), nothing)
     B = to_matrix(other, c7)
     @test B[2, 1] == 0.5 * M[2, 1] && B[6, 5] == 0.5 * M[2, 1] && B[5, 4] == 1.0
@@ -301,8 +335,10 @@ end
     @test N[1, 3] == 3.0 && N[4, 6] == 3.0
     @test to_matrix(evaluate(strata, c6)) == N
     # through two refinements, for the entries that expand_stage moves to the first and last age class
-    by_stage = respond(life, :hatching => ctx -> ((from, to) -> from === :egg && to === :juvenile ? 0.5 : 2.0),
-                       :breeding => ctx -> ((from, to) -> to === :egg ? 0.25 : 1.0))
+    by_stage = respond(
+        life, :hatching => ctx -> ((from, to) -> from === :egg && to === :juvenile ? 0.5 : 2.0),
+        :breeding => ctx -> ((from, to) -> to === :egg ? 0.25 : 1.0)
+    )
     refined = stratify(expand_stage(by_stage, :egg, 3), [:a, :b])
     R = to_matrix(refined, context(refined, ones(10), (space = 0.5,), nothing))
     @test R[4, 3] == 0.25 && R[9, 8] == 0.25             # hatching, 0.5 * 0.5: from the last egg class
@@ -314,8 +350,10 @@ end
     L = to_matrix(late, context(late, ones(6), (space = 0.5,), nothing))
     @test L[6, 6] ≈ 0.025 && L[3, 3] ≈ 0.05 && L[5, 5] == 0.2
     # the same response wrapped by another function, as a community does to rename pools, and refined again
-    wrapped = ResponsiveProjectionNet(strata.base; responses = [t => (ctx -> f(ctx)) for (t, f) in strata.responses],
-                                      groups = strata.groups)
+    wrapped = ResponsiveProjectionNet(
+        strata.base; responses = [t => (ctx -> f(ctx)) for (t, f) in strata.responses],
+        groups = strata.groups
+    )
     twice = expand_stage(wrapped, :egg_healthy, 2)
     @test stage_names(twice)[[1, 2, 4, 7]] == [:egg_healthy1, :egg_healthy2, :adult_healthy, :adult_infected]
     T2 = to_matrix(twice, context(twice, ones(7), (space = 0.5,), nothing))
@@ -337,15 +375,23 @@ end
 @testset "pooled systems" begin
     K = 1000.0
     crowding(ctx) = max(0.0, 1 - ctx.pool.space / K)
-    grass = respond(ValuedProjectionNet([:seedling, :adult],
-            :establishing => [(:seedling => :adult) => 0.30],
-            :persisting => [(:adult => :adult) => 0.50],
-            :seeding => [(:adult => :seedling) => 6.0]), :seeding => crowding)
-    shrub = respond(ValuedProjectionNet([:seedling, :juvenile, :adult],
-            :establishing => [(:seedling => :juvenile) => 0.30],
-            :maturing => [(:juvenile => :adult) => 0.50],
+    grass = respond(
+        ValuedProjectionNet(
+            [:seedling, :adult],
+            :establishing => [(:seedling => :adult) => 0.3],
+            :persisting => [(:adult => :adult) => 0.5],
+            :seeding => [(:adult => :seedling) => 6.0]
+        ), :seeding => crowding
+    )
+    shrub = respond(
+        ValuedProjectionNet(
+            [:seedling, :juvenile, :adult],
+            :establishing => [(:seedling => :juvenile) => 0.3],
+            :maturing => [(:juvenile => :adult) => 0.5],
             :persisting => [(:adult => :adult) => 0.95],
-            :seeding => [(:adult => :seedling) => 3.0]), :seeding => crowding)
+            :seeding => [(:adult => :seedling) => 3.0]
+        ), :seeding => crowding
+    )
     space = Pool(:space, :grass => [:seedling => 0.1, :adult => 1.0], :shrub => [0.1, 1.0, 4.0])
     com = PooledProjectionSystem(:grass => grass, :shrub => shrub; pools = [space])
     @test component_names(com) == [:grass, :shrub] && pool_names(com) == [:space]
@@ -362,8 +408,8 @@ end
     @test length(out.states) == 401 && length(out.pools) == 400
     final = out.states[end]
     # the shrub replaces itself at crowding 1/9, the grass needs 1/3.6: the shrub wins
-    @test pool_totals(com, final, nothing).space ≈ K * (1 - 1 / 9) rtol = 1e-6
-    @test sum(final[:grass]) < 1e-6
+    @test pool_totals(com, final, nothing).space ≈ K * (1 - 1 / 9) rtol = 1.0e-6
+    @test sum(final[:grass]) < 1.0e-6
 
     # contributions: a number, a function of stages and environment
     counts = Pool(:individuals, :grass => 1.0, :shrub => (n, env) -> env * n[:adult])
@@ -396,7 +442,7 @@ end
         native = trajectory(sys3, state, envs)
         lowered = solve(lower(sys3, StateDependentMPMTarget(state, (0, 60); p = envs)), DirectIteration())
         for k in 1:61, name in (:grass, :shrub)
-            @test lowered.u[k][name] ≈ native.states[k][name] rtol = 1e-13
+            @test lowered.u[k][name] ≈ native.states[k][name] rtol = 1.0e-13
         end
         @test_throws ArgumentError lower(com, StateDependentMPMTarget(Dict(:grass => [1.0, 1.0]), (0, 5)))
     end
@@ -406,18 +452,26 @@ end
         SPC = StructuredPopulationCore
         # a species whose plants are in three size classes of a continuous trait, beside a seed bank
         d = SPC.ContinuousDomain(0.0, 3.0, 3)
-        sized_base = ValuedProjectionNet([:seed, :z1, :z2, :z3],
+        sized_base = ValuedProjectionNet(
+            [:seed, :z1, :z2, :z3],
             :growing => [(:z1 => :z2) => 0.5, (:z2 => :z3) => 0.5, (:z3 => :z3) => 0.8],
             :sprouting => [(:seed => :z1) => 0.2, (:seed => :seed) => 0.3],
-            :seeding => [(:z3 => :seed) => 4.0])
-        sized = births(respond(ResponsiveProjectionNet(sized_base; meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])]),
-                               :seeding => crowding), :seeding)
+            :seeding => [(:z3 => :seed) => 4.0]
+        )
+        sized = births(
+            respond(
+                ResponsiveProjectionNet(sized_base; meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])]),
+                :seeding => crowding
+            ), :seeding
+        )
         @test same_layout(state_layout(sized), (seed = SPC.DiscreteDomain([:seed]), size = d))
         seasonal = respond(grass, :persisting => ctx -> ctx.env ? 0.5 : 1.0)
         rain = after_step(inflow(seasonal, :seedling => ctx -> 2.0), n -> [x < 1 ? 0.0 : x for x in n])
         space4 = Pool(:space, :grass => [:seedling => 0.1, :adult => 1.0], :shrub => [0.1, 1.0, 4.0], :sized => [0.0, 0.5, 1.0, 2.0])
-        sys4 = PooledProjectionSystem(:grass => births(rain, :seeding), :shrub => births(shrub, :seeding), :sized => sized;
-                                      pools = [space4])
+        sys4 = PooledProjectionSystem(
+            :grass => births(rain, :seeding), :shrub => births(shrub, :seeding), :sized => sized;
+            pools = [space4]
+        )
         state4 = Dict(:grass => [50.0, 10.0], :shrub => [5.0, 0.0, 1.0], :sized => [10.0, 4.0, 2.0, 1.0])
         envs = [isodd(t) for t in 1:60]
 
@@ -465,15 +519,19 @@ end
 @testset "pools with a value for each class" begin
     # Two size classes of shade: grass adults are small, shrub juveniles small and shrub adults large. Each
     # plant's seeding falls with the shade in the class above its own adults.
-    grass_life = ValuedProjectionNet([:seedling, :adult],
-        :establishing => [(:seedling => :adult) => 0.30],
-        :persisting => [(:adult => :adult) => 0.50],
-        :seeding => [(:adult => :seedling) => 6.0])
-    shrub_life = ValuedProjectionNet([:seedling, :juvenile, :adult],
-        :establishing => [(:seedling => :juvenile) => 0.30],
-        :maturing => [(:juvenile => :adult) => 0.50],
+    grass_life = ValuedProjectionNet(
+        [:seedling, :adult],
+        :establishing => [(:seedling => :adult) => 0.3],
+        :persisting => [(:adult => :adult) => 0.5],
+        :seeding => [(:adult => :seedling) => 6.0]
+    )
+    shrub_life = ValuedProjectionNet(
+        [:seedling, :juvenile, :adult],
+        :establishing => [(:seedling => :juvenile) => 0.3],
+        :maturing => [(:juvenile => :adult) => 0.5],
         :persisting => [(:adult => :adult) => 0.95],
-        :seeding => [(:adult => :seedling) => 3.0])
+        :seeding => [(:adult => :seedling) => 3.0]
+    )
     grass = respond(grass_life, :seeding => ctx -> exp(-ctx.pool.shade[2] / 100))
     shrub = respond(shrub_life, :seeding => ctx -> exp(-ctx.pool.shade[2] / 1000))
     W_grass = [0.0 1.0; 0.0 0.0]
@@ -506,14 +564,20 @@ end
 
     # the checks: one column per stage; numbers and vectors do not mix; vectors are of one length
     @test_throws DimensionMismatch PooledProjectionSystem(:grass => grass; pools = [Pool(:shade, :grass => ones(2, 3))])
-    numbers_and_vectors = PooledProjectionSystem(:grass => grass, :shrub => shrub;
-        pools = [Pool(:shade, :grass => W_grass, :shrub => 1.0)])
+    numbers_and_vectors = PooledProjectionSystem(
+        :grass => grass, :shrub => shrub;
+        pools = [Pool(:shade, :grass => W_grass, :shrub => 1.0)]
+    )
     @test_throws ArgumentError pool_totals(numbers_and_vectors, state, nothing)
-    vectors_and_numbers = PooledProjectionSystem(:grass => grass, :shrub => shrub;
-        pools = [Pool(:shade, :grass => 1.0, :shrub => W_shrub)])
+    vectors_and_numbers = PooledProjectionSystem(
+        :grass => grass, :shrub => shrub;
+        pools = [Pool(:shade, :grass => 1.0, :shrub => W_shrub)]
+    )
     @test_throws ArgumentError pool_totals(vectors_and_numbers, state, nothing)
-    two_lengths = PooledProjectionSystem(:grass => grass, :shrub => shrub;
-        pools = [Pool(:shade, :grass => W_grass, :shrub => ones(3, 3))])
+    two_lengths = PooledProjectionSystem(
+        :grass => grass, :shrub => shrub;
+        pools = [Pool(:shade, :grass => W_grass, :shrub => ones(3, 3))]
+    )
     @test_throws DimensionMismatch pool_totals(two_lengths, state, nothing)
     not_numbers = PooledProjectionSystem(:grass => grass; pools = [Pool(:shade, :grass => (n, env) -> "dark")])
     @test_throws ArgumentError pool_totals(not_numbers, state, nothing)
@@ -522,8 +586,10 @@ end
     out = trajectory(sys, state, fill(nothing, 30))
     @test out.pools[1].shade == pools.shade
     mpm = solve(lower(sys, StateDependentMPMTarget(state, (0, 30); p = nothing)), DirectIteration())
-    ipm = IntegralProjectionModels.solve(lower(sys, CoupledIPMTarget(state, (0, 30); p = nothing)),
-                                         IntegralProjectionModels.DirectIteration())
+    ipm = IntegralProjectionModels.solve(
+        lower(sys, CoupledIPMTarget(state, (0, 30); p = nothing)),
+        IntegralProjectionModels.DirectIteration()
+    )
     for k in (1, 2, 31), name in (:grass, :shrub)
         @test mpm.u[k][name] == out.states[k][name]
         @test ipm.u[k][name] == out.states[k][name]
@@ -538,10 +604,12 @@ end
 @testset "meshes" begin
     SPC = StructuredPopulationCore
     d = SPC.ContinuousDomain(0.0, 3.0, 3)
-    base = ValuedProjectionNet([:seed, :z1, :z2, :z3],
+    base = ValuedProjectionNet(
+        [:seed, :z1, :z2, :z3],
         :growing => [(:z1 => :z2) => 0.5, (:z2 => :z3) => 0.5, (:z3 => :z3) => 0.8],
         :sprouting => [(:seed => :z1) => 0.2],
-        :seeding => [(:z3 => :seed) => 4.0])
+        :seeding => [(:z3 => :seed) => 4.0]
+    )
     net = ResponsiveProjectionNet(base; meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])])
     @test meshes(net) == [(name = :size, domain = d, cells = [:z1, :z2, :z3])]
     @test isempty(meshes(base)) && isempty(meshes(ResponsiveProjectionNet(base)))
@@ -552,13 +620,17 @@ end
     dying = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]))
     @test meshes(net ⊕ dying) == meshes(net) && meshes(dying ⊕ net) == meshes(net)
     # Regression: merging two nets that share the same mesh metadata deduplicates cleanly
-    dying_meshed = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
-        meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])])
+    dying_meshed = ResponsiveProjectionNet(
+        ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
+        meshes = [(name = :size, domain = d, cells = [:z1, :z2, :z3])]
+    )
     @test meshes(net ⊕ dying_meshed) == meshes(net)
     # Conflicting definitions for the same mesh name still error
     d_other = SPC.ContinuousDomain(0.0, 6.0, 3)
-    bad_mesh = ResponsiveProjectionNet(ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
-        meshes = [(name = :size, domain = d_other, cells = [:z1, :z2, :z3])])
+    bad_mesh = ResponsiveProjectionNet(
+        ValuedProjectionNet([:seed, :z1, :z2, :z3], :dying => [(:z1 => :z1) => 0.1]);
+        meshes = [(name = :size, domain = d_other, cells = [:z1, :z2, :z3])]
+    )
     @test_throws ArgumentError net ⊕ bad_mesh
     @test meshes(expand_stage(net, :seed, 2)) == meshes(net)
     @test meshes(expand_stages(net, :seed => 3)) == meshes(net)
@@ -566,11 +638,17 @@ end
     two = stratify(net, [:north, :south])
     @test [m.name for m in meshes(two)] == [:size_north, :size_south]
     @test meshes(two)[2].cells == [:z1_south, :z2_south, :z3_south] && meshes(two)[2].domain == d
-    @test same_layout(state_layout(two), (seed_north = SPC.DiscreteDomain([:seed_north]), size_north = d,
-                                          seed_south = SPC.DiscreteDomain([:seed_south]), size_south = d))
+    @test same_layout(
+        state_layout(two), (
+            seed_north = SPC.DiscreteDomain([:seed_north]), size_north = d,
+            seed_south = SPC.DiscreteDomain([:seed_south]), size_south = d,
+        )
+    )
     @test keys(state_layout(stratify(two, [:young, :old]))) ==
-          (:seed_north_young, :size_north_young, :seed_south_young, :size_south_young,
-           :seed_north_old, :size_north_old, :seed_south_old, :size_south_old)
+        (
+        :seed_north_young, :size_north_young, :seed_south_young, :size_south_young,
+        :seed_north_old, :size_north_old, :seed_south_old, :size_south_old,
+    )
     # a mesh must have one cell per mesh point, each a stage; one whose cells are not consecutive is no state
     @test_throws ArgumentError ResponsiveProjectionNet(base; meshes = [(name = :size, domain = d, cells = [:z1, :z2])])
     @test_throws ArgumentError ResponsiveProjectionNet(base; meshes = [(name = :size, domain = d, cells = [:z1, :z2, :w])])

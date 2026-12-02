@@ -8,8 +8,8 @@ using Catlab.WiringDiagrams
 using Catlab.WiringDiagrams.UndirectedWiringDiagrams: AbstractUWD, ports_with_junction, ports
 using LinearAlgebra
 using StructuredPopulationCore: ContinuousDomain, DiscreteDomain,
-       DemographicReaction, DemographicReactionSystem,
-       AbstractStochasticity, Deterministic, Demographic
+    DemographicReaction, DemographicReactionSystem,
+    AbstractStochasticity, Deterministic, Demographic
 import StructuredPopulationCore
 
 import Catlab.WiringDiagrams: oapply
@@ -19,7 +19,7 @@ import Catlab: ⊕, evaluate
 # mean one function whether or not Catlab is loaded alongside.
 import Catlab: compose, diagram
 using Catlab: UndirectedWiringDiagram, RelationDiagram, nparts, subpart, junction,
-              add_box!, add_junctions!, set_junction!
+    add_box!, add_junctions!, set_junction!
 # Functions that the core package also has are extended here, for this package's domains, nets
 # and Catlab types, instead of being defined again under the same name. Each is then one
 # function across the stack, usable unqualified whichever packages are loaded together:
@@ -34,21 +34,21 @@ import ResilienceCore: DerivationEvent, ModelLedger, derivation_events, derivati
 
 # Schemas
 export SchProjectionNet, SchLabelledProjectionNet,
-       ProjectionNet, LabelledProjectionNet,
-       OpenProjectionNetOb, OpenProjectionNet,
-       OpenLabelledProjectionNetOb, OpenLabelledProjectionNet,
-       Open,
-       n_states, n_transitions, sources, targets, sname, tname
+    ProjectionNet, LabelledProjectionNet,
+    OpenProjectionNetOb, OpenProjectionNet,
+    OpenLabelledProjectionNetOb, OpenLabelledProjectionNet,
+    Open,
+    n_states, n_transitions, sources, targets, sname, tname
 
 # Domain types
 export ContinuousProjectionDomain, DiscreteProjectionDomain,
-       meshpoints, step_size, n_meshpoints, bounds,
-       TransitionSpec
+    meshpoints, step_size, n_meshpoints, bounds,
+    TransitionSpec
 
 # Kan extensions
 export left_kan_extension, right_kan_extension,
-       QuadratureRule, Midpoint, Trapezoidal, Simpson,
-       theoretical_error_order, theoretical_error_coefficient
+    QuadratureRule, Midpoint, Trapezoidal, Simpson,
+    theoretical_error_order, theoretical_error_coefficient
 
 # Stratification & coarsening
 export stratify, coarsen
@@ -58,20 +58,20 @@ export unit_error, counit_error, adjunction_errors, convergence_analysis
 
 # ProjectionSharer & composition
 export ProjectionSharer, oapply,
-       compose_transitions, compose_from_uwd
+    compose_transitions, compose_from_uwd
 
 # Valued projection nets
 export ValuedProjectionNet, stage_names, transition_names,
-       transition_matrix, to_matrix, map_values, ⊕, ⊘
+    transition_matrix, to_matrix, map_values, ⊕, ⊘
 
 # Projection systems
 export ProjectionSystemNet, component_names
 
 # Lowering/lifting
 export AbstractLoweringTarget, IPMTarget, ContinuousIPMTarget, PSPMTarget,
-       FiniteStateDynamicsTarget,
-       MPMTarget, StateDependentMPMTarget, CoupledIPMTarget, ProjectionNetTarget,
-       lower, lift
+    FiniteStateDynamicsTarget,
+    MPMTarget, StateDependentMPMTarget, CoupledIPMTarget, ProjectionNetTarget,
+    lower, lift
 
 # Demographic stochasticity lowering
 export DemographicMPMTarget, DemographicFiniteStateTarget, DemographicIPMTarget
@@ -98,13 +98,13 @@ export expand_stage, expand_stages, stratum_stage, stratum_transition
 # Responsive nets and pooled systems (communities)
 include("responsive.jl")
 export StageVector, ResponseContext, ResponsiveProjectionNet,
-       respond, inflow, after_step, births, context, meshes, state_layout,
-       Pool, PooledProjectionSystem, pool_names, pool_totals, advance, trajectory
+    respond, inflow, after_step, births, context, meshes, state_layout,
+    Pool, PooledProjectionSystem, pool_names, pool_totals, advance, trajectory
 
 # Open communities: pooled systems composed along undirected wiring diagrams
 include("open_communities.jl")
 export OpenCommunity, species, community, compose, system, species_names, diagram,
-       subcommunity, state_vector, species_states
+    subcommunity, state_vector, species_states
 
 # Time-lagged models
 include("time_lag.jl")
@@ -113,8 +113,8 @@ export lag_expand, lag_stratify
 # Categorical stratification via Catlab pullbacks (Phase C.1)
 include("pullback_stratification.jl")
 export unlabel, TypedProjectionNet, typed_projection_net,
-       patch_network, season_cycle, stratum_network,
-       StratificationResult, pullback_stratify, lag_expand_typed
+    patch_network, season_cycle, stratum_network,
+    StratificationResult, pullback_stratify, lag_expand_typed
 
 # Timescale nesting
 include("nesting.jl")
@@ -123,17 +123,17 @@ export TimescaleEmbedding, NestableVPN, nest, evaluate, extract_summary, ⋉
 # Environmental stochasticity (Rand(C) construction)
 include("rand_category.jl")
 export StochasticKernelSet, n_environments, state_dim,
-       dirac_embed, expected_kernel,
-       stochastic_growth_rate, furstenberg_kesten_rate,
-       tuljapurkar_growth_rate, furstenberg_kesten,
-       tuljapurkar_bound, variance_decomposition,
-       ModelCubeVertex
+    dirac_embed, expected_kernel,
+    stochastic_growth_rate, furstenberg_kesten_rate,
+    tuljapurkar_growth_rate, furstenberg_kesten,
+    tuljapurkar_bound, variance_decomposition,
+    ModelCubeVertex
 
 # Compositional spectral, stratification & lumping bridge (Phase D Wave 2 — Bridge 2)
 include("spectral_lumping.jl")
 export dominant_eigenvalue, lambda,
-       lumping_bound, coarsen_with_bound, pf_coarsen,
-       stratified_spectrum, kronecker_check
+    lumping_bound, coarsen_with_bound, pf_coarsen,
+    stratified_spectrum, kronecker_check
 
 # Compositional provenance & audit ledger (Phase B.2)
 include("audit.jl")
@@ -142,7 +142,7 @@ export derivation_events, derivation_ledger
 # Explicit typed management & ecological indicator ports (Phase D Wave 2 — Bridge 5)
 include("management_ports.jl")
 export VALID_MANAGEMENT_PORT_KINDS, ManagementPort, IndicatorPort, ManagedOpenCommunity,
-       with_management_ports, management_ports, indicator_ports,
-       compose_managed, rollout_outcomes, discretize_rollout_kernels
+    with_management_ports, management_ports, indicator_ports,
+    compose_managed, rollout_outcomes, discretize_rollout_kernels
 
 end # module

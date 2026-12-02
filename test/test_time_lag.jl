@@ -1,9 +1,11 @@
 @testset "Time Lag" begin
 
     @testset "lag_expand LabelledProjectionNet" begin
-        net = LabelledProjectionNet([:size],
+        net = LabelledProjectionNet(
+            [:size],
             :survival_growth => (:size => :size),
-            :fecundity => (:size => :size))
+            :fecundity => (:size => :size)
+        )
         lag_net = lag_expand(net, Dict(:fecundity => 1))
 
         # States: size_lag0, size_lag1
@@ -21,10 +23,12 @@
     end
 
     @testset "lag_expand multi-state net" begin
-        net = LabelledProjectionNet([:juvenile, :adult],
+        net = LabelledProjectionNet(
+            [:juvenile, :adult],
             :growth => (:juvenile => :adult),
             :survival => (:adult => :adult),
-            :reproduction => (:adult => :juvenile))
+            :reproduction => (:adult => :juvenile)
+        )
         lag_net = lag_expand(net, Dict(:reproduction => 1))
 
         # 2 states × 2 lag copies = 4 states
@@ -40,9 +44,11 @@
     end
 
     @testset "lag_expand L=2" begin
-        net = LabelledProjectionNet([:size],
+        net = LabelledProjectionNet(
+            [:size],
             :P => (:size => :size),
-            :F => (:size => :size))
+            :F => (:size => :size)
+        )
         lag_net = lag_expand(net, Dict(:F => 2))
 
         # 1 state × 3 lag copies = 3 states
@@ -52,36 +58,42 @@
     end
 
     @testset "lag_expand validation" begin
-        net = LabelledProjectionNet([:size],
-            :P => (:size => :size))
+        net = LabelledProjectionNet(
+            [:size],
+            :P => (:size => :size)
+        )
         @test_throws ArgumentError lag_expand(net, Dict(:P => 0))
     end
 
     @testset "lag_expand preserves multi-incidence transitions" begin
         net = LabelledProjectionNet()
-        add_part!(net, :S; sname=:juvenile)
-        add_part!(net, :S; sname=:adult)
-        add_part!(net, :S; sname=:seedbank)
-        tid = add_part!(net, :T; tname=:reproduction)
-        add_part!(net, :Src; src_t=tid, src_s=1)
-        add_part!(net, :Src; src_t=tid, src_s=2)
-        add_part!(net, :Tgt; tgt_t=tid, tgt_s=3)
+        add_part!(net, :S; sname = :juvenile)
+        add_part!(net, :S; sname = :adult)
+        add_part!(net, :S; sname = :seedbank)
+        tid = add_part!(net, :T; tname = :reproduction)
+        add_part!(net, :Src; src_t = tid, src_s = 1)
+        add_part!(net, :Src; src_t = tid, src_s = 2)
+        add_part!(net, :Tgt; tgt_t = tid, tgt_s = 3)
 
         lag_net = lag_expand(net, Dict(:reproduction => 1))
         reproduction_idx = findfirst(==(Symbol(:reproduction, :_lag1)), tname(lag_net))
 
         @test reproduction_idx !== nothing
         @test Set(sname(lag_net, s) for s in sources(lag_net, reproduction_idx)) ==
-              Set([:juvenile_lag1, :adult_lag1])
+            Set([:juvenile_lag1, :adult_lag1])
         @test Set(sname(lag_net, s) for s in targets(lag_net, reproduction_idx)) ==
-              Set([:seedbank_lag0])
+            Set([:seedbank_lag0])
     end
 
     @testset "lag_expand ValuedProjectionNet" begin
-        vnet = ValuedProjectionNet([:seed, :small, :large],
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                         (:small => :small) => 0.3, (:large => :large) => 0.7],
-            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+        vnet = ValuedProjectionNet(
+            [:seed, :small, :large],
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:small => :small) => 0.3, (:large => :large) => 0.7,
+            ],
+            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0]
+        )
 
         vnet_lag = lag_expand(vnet, Dict(:fecundity => 1))
 
@@ -110,10 +122,14 @@
     @testset "ValuedProjectionNet lag matches expand_lag_matrix" begin
         using StructuredPopulationCore: expand_lag_matrix, TimeLagStructure
 
-        vnet = ValuedProjectionNet([:seed, :small, :large],
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                         (:small => :small) => 0.3, (:large => :large) => 0.7],
-            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+        vnet = ValuedProjectionNet(
+            [:seed, :small, :large],
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:small => :small) => 0.3, (:large => :large) => 0.7,
+            ],
+            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0]
+        )
 
         U = transition_matrix(vnet, :survival)
         F = transition_matrix(vnet, :fecundity)
@@ -181,13 +197,13 @@
             A_strat_lag = expand_lag_matrix([stratify(U, D), stratify(F, D)], lag_struct)
 
             P = perm_patch_lag(2, 2, 2)
-            @test P * A_lag_strat * P' ≈ A_strat_lag atol=1e-14
+            @test P * A_lag_strat * P' ≈ A_strat_lag atol = 1.0e-14
 
             # Full spectrum equality (all eigenvalues, not just dominant λ)
             ev1 = sort(eigvals(A_lag_strat); by = z -> (real(z), imag(z)))
             ev2 = sort(eigvals(A_strat_lag); by = z -> (real(z), imag(z)))
-            @test ev1 ≈ ev2 atol=1e-10
-            @test lambda(A_lag_strat) ≈ lambda(A_strat_lag) atol=1e-10
+            @test ev1 ≈ ev2 atol = 1.0e-10
+            @test lambda(A_lag_strat) ≈ lambda(A_strat_lag) atol = 1.0e-10
         end
 
         # Multi-lag L = 2 with 3-patch lossy dispersal
@@ -197,17 +213,21 @@
         A_ls2 = lag_stratify([U, F, F2], D3, lag2)
         A_sl2 = expand_lag_matrix([stratify(U, D3), stratify(F, D3), stratify(F2, D3)], lag2)
         P3 = perm_patch_lag(3, 3, 2)
-        @test P3 * A_ls2 * P3' ≈ A_sl2 atol=1e-14
+        @test P3 * A_ls2 * P3' ≈ A_sl2 atol = 1.0e-14
         ev_a = sort(eigvals(A_ls2); by = z -> (real(z), imag(z)))
         ev_b = sort(eigvals(A_sl2); by = z -> (real(z), imag(z)))
-        @test ev_a ≈ ev_b atol=1e-10
+        @test ev_a ≈ ev_b atol = 1.0e-10
     end
 
     @testset "Lambda of lagged ValuedProjectionNet" begin
-        vnet = ValuedProjectionNet([:seed, :small, :large],
-            :survival => [(:seed => :small) => 0.2, (:small => :large) => 0.4,
-                         (:small => :small) => 0.3, (:large => :large) => 0.7],
-            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0])
+        vnet = ValuedProjectionNet(
+            [:seed, :small, :large],
+            :survival => [
+                (:seed => :small) => 0.2, (:small => :large) => 0.4,
+                (:small => :small) => 0.3, (:large => :large) => 0.7,
+            ],
+            :fecundity => [(:large => :seed) => 5.0, (:small => :seed) => 1.0]
+        )
 
         # Standard lambda
         A_std = to_matrix(vnet)
@@ -221,7 +241,7 @@
         @test λ_lag > 0
         @test isfinite(λ_lag)
         # Lagged and standard should differ
-        @test !isapprox(λ_lag, λ_std; atol=1e-4)
+        @test !isapprox(λ_lag, λ_std; atol = 1.0e-4)
     end
 
 end

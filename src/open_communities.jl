@@ -56,10 +56,12 @@ function _open(names, nets, aliases, contributions, ports, diagram)
         else
             # responses were written with the species' own pool names: translate them
             local_view(f) = ctx -> f(ResponseContext(ctx.n, PoolView(ctx.pool, alias), ctx.env))
-            name => ResponsiveProjectionNet(net.base;
+            name => ResponsiveProjectionNet(
+                net.base;
                 responses = Pair{Symbol, Any}[t => local_view(f) for (t, f) in net.responses],
                 inflows = Pair{Symbol, Any}[s => local_view(f) for (s, f) in net.inflows],
-                after = net.after, fecundity = net.fecundity, groups = net.groups, meshes = meshes(net))
+                after = net.after, fecundity = net.fecundity, groups = net.groups, meshes = meshes(net)
+            )
         end
     end
     pool_order = Symbol[]
@@ -71,8 +73,10 @@ function _open(names, nets, aliases, contributions, ports, diagram)
     end
     pools = [Pool(p, Pair{Symbol, Any}[c => w for (q, c, w) in contributions if q === p]) for p in pool_order]
     sys = PooledProjectionSystem(components...; pools = pools)
-    layout = StructuredPopulationCore.StateBlockLayout(collect(Symbol, names),
-                                                       [length(stage_names(nets[n])) for n in names])
+    layout = StructuredPopulationCore.StateBlockLayout(
+        collect(Symbol, names),
+        [length(stage_names(nets[n])) for n in names]
+    )
     return OpenCommunity(collect(Symbol, names), nets, aliases, contributions, collect(Symbol, ports), diagram, sys, layout)
 end
 
@@ -164,7 +168,7 @@ Base.length(c::OpenCommunity) = length(c.layout)
 Base.getindex(c::OpenCommunity, sp::Symbol) = c.system[sp]
 
 function Base.show(io::IO, c::OpenCommunity)
-    print(io, "OpenCommunity(", join(c.names, ", "), "; pools = ", join(c.ports, ", "), ")")
+    return print(io, "OpenCommunity(", join(c.names, ", "), "; pools = ", join(c.ports, ", "), ")")
 end
 
 const _JUNCTION_COUNTER = Ref(0)
@@ -192,8 +196,11 @@ function compose(d::UndirectedWiringDiagram, components::AbstractVector{<:OpenCo
     comps = OpenCommunity[c for c in components]
     boxports = [collect(ports(d, b)) for b in 1:nb]
     for b in 1:nb
-        length(boxports[b]) == length(comps[b].ports) || throw(DimensionMismatch(
-            "box $b has $(length(boxports[b])) ports but its component exposes $(length(comps[b].ports))"))
+        length(boxports[b]) == length(comps[b].ports) || throw(
+            DimensionMismatch(
+                "box $b has $(length(boxports[b])) ports but its component exposes $(length(comps[b].ports))"
+            )
+        )
     end
     nj = nparts(d, :Junction)
     portjunction = [[junction(d, p) for p in boxports[b]] for b in 1:nb]
@@ -260,10 +267,9 @@ function _junction_names(d, comps, portjunction, roots, exposed_roots, used, nj)
     catch
         nothing
     end
-    has_vars = vars !== nothing && eltype(vars) == Symbol
 
     base_name = Dict{Int, Symbol}()
-    if has_vars
+    if vars isa AbstractVector && eltype(vars) == Symbol
         for j in 1:nj
             r = roots[j]
             haskey(base_name, r) || (base_name[r] = Symbol(vars[j]))
@@ -405,14 +411,20 @@ function _demographic_advance(sys::PooledProjectionSystem, state, env, rng)
     next = Dict{Symbol, Vector{Float64}}()
     for name in component_names(sys)
         net, n = sys[name], state[name]
-        all(isinteger, n) || throw(ArgumentError(
-            "demographic stochasticity needs whole numbers of individuals in :$name"))
+        all(isinteger, n) || throw(
+            ArgumentError(
+                "demographic stochasticity needs whole numbers of individuals in :$name"
+            )
+        )
         ctx = context(net, n, pool, env)
         U, F = survival_fecundity_matrices(net, ctx)
         worst = maximum(sum(U; dims = 1))
-        worst <= 1 + 1e-6 || throw(ArgumentError(
-            "survival matrix of :$name has a column summing to $worst; demographic stochasticity needs " *
-            "survival probabilities (column sums at most 1). Mark births with `births(net, ...)`"))
+        worst <= 1 + 1.0e-6 || throw(
+            ArgumentError(
+                "survival matrix of :$name has a column summing to $worst; demographic stochasticity needs " *
+                    "survival probabilities (column sums at most 1). Mark births with `births(net, ...)`"
+            )
+        )
         counts = StructuredPopulationCore.demographic_step!(rng, zeros(Int, length(n)), round.(Int, n), U, F)
         stepped = Float64.(counts)
         for (i, r) in enumerate(_inflows(net, ctx))

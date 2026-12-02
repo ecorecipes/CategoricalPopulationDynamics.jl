@@ -45,11 +45,11 @@ Corresponds to Lean's `RandMorph` (RandCategory.lean, Result 103):
 - Each kernel `matrices[e]` should be a valid (non-negative) transition matrix
 - For Tuljapurkar's inequality: kernels should be primitive (irreducible + aperiodic)
 """
-struct StochasticKernelSet{T<:AbstractMatrix}
+struct StochasticKernelSet{T <: AbstractMatrix}
     matrices::Vector{T}
     weights::Vector{Float64}
 
-    function StochasticKernelSet(matrices::Vector{T}, weights::Vector{Float64}) where {T<:AbstractMatrix}
+    function StochasticKernelSet(matrices::Vector{T}, weights::Vector{Float64}) where {T <: AbstractMatrix}
         length(matrices) == length(weights) ||
             throw(ArgumentError("matrices and weights must have the same length"))
         length(matrices) > 0 ||
@@ -63,12 +63,12 @@ struct StochasticKernelSet{T<:AbstractMatrix}
         n = size(matrices[1], 1)
         all(M -> size(M) == (n, n), matrices) ||
             throw(ArgumentError("all matrices must be the same size"))
-        new{T}(matrices, w_normalized)
+        return new{T}(matrices, w_normalized)
     end
 end
 
 """Construct with uniform weights."""
-StochasticKernelSet(matrices::Vector{T}) where {T<:AbstractMatrix} =
+StochasticKernelSet(matrices::Vector{T}) where {T <: AbstractMatrix} =
     StochasticKernelSet(matrices, ones(length(matrices)))
 
 """Number of environmental states."""
@@ -129,12 +129,16 @@ function tuljapurkar_growth_rate(sks::StochasticKernelSet)
     return ResilienceCore.tuljapurkar_growth_rate(sks.matrices, sks.weights)
 end
 
-function furstenberg_kesten(rng::AbstractRNG, sks::StochasticKernelSet;
-                            steps::Integer = 20_000,
-                            burnin::Integer = 1_000,
-                            batches::Integer = 20)
-    return ResilienceCore.furstenberg_kesten(rng, sks.matrices, sks.weights;
-                                             steps = steps, burnin = burnin, batches = batches)
+function furstenberg_kesten(
+        rng::AbstractRNG, sks::StochasticKernelSet;
+        steps::Integer = 20_000,
+        burnin::Integer = 1_000,
+        batches::Integer = 20
+    )
+    return ResilienceCore.furstenberg_kesten(
+        rng, sks.matrices, sks.weights;
+        steps = steps, burnin = burnin, batches = batches
+    )
 end
 
 function furstenberg_kesten(sks::StochasticKernelSet; kwargs...)
@@ -153,16 +157,20 @@ Estimate the top Furstenberg–Kesten Lyapunov exponent `log λ_s` and stochasti
 
 Returns a `NamedTuple` with fields `(log_lambda_s, lambda_s, se, ci_lower, ci_upper)`.
 """
-function furstenberg_kesten_rate(rng::AbstractRNG, sks::StochasticKernelSet;
-                                 steps::Integer = 20_000,
-                                 burnin::Integer = 1_000,
-                                 batches::Integer = 20)
-    fk = ResilienceCore.furstenberg_kesten(rng, sks.matrices, sks.weights;
-                                           steps = steps, burnin = burnin, batches = batches)
+function furstenberg_kesten_rate(
+        rng::AbstractRNG, sks::StochasticKernelSet;
+        steps::Integer = 20_000,
+        burnin::Integer = 1_000,
+        batches::Integer = 20
+    )
+    fk = ResilienceCore.furstenberg_kesten(
+        rng, sks.matrices, sks.weights;
+        steps = steps, burnin = burnin, batches = batches
+    )
     se = (batches > 1 && isfinite(fk.log_lambda_s)) ? fk.se : NaN
     # Guard zero-variance deterministic runs against O(batch_len * eps) summation drift
     round_floor = max(Float64(steps) / max(Float64(batches), 1.0), 1.0) *
-                  eps(max(1.0, abs(fk.log_lambda_s)))
+        eps(max(1.0, abs(fk.log_lambda_s)))
     half_width = isfinite(se) ? max(1.96 * se, round_floor) : NaN
     ci_lo = isfinite(fk.log_lambda_s) && isfinite(half_width) ? fk.log_lambda_s - half_width : NaN
     ci_hi = isfinite(fk.log_lambda_s) && isfinite(half_width) ? fk.log_lambda_s + half_width : NaN
@@ -175,11 +183,13 @@ function furstenberg_kesten_rate(rng::AbstractRNG, sks::StochasticKernelSet;
     )
 end
 
-function furstenberg_kesten_rate(sks::StochasticKernelSet;
-                                 steps::Integer = 20_000,
-                                 burnin::Integer = 1_000,
-                                 batches::Integer = 20,
-                                 rng::AbstractRNG = Random.default_rng())
+function furstenberg_kesten_rate(
+        sks::StochasticKernelSet;
+        steps::Integer = 20_000,
+        burnin::Integer = 1_000,
+        batches::Integer = 20,
+        rng::AbstractRNG = Random.default_rng()
+    )
     return furstenberg_kesten_rate(rng, sks; steps = steps, burnin = burnin, batches = batches)
 end
 
@@ -209,11 +219,13 @@ Returns a NamedTuple with:
 - Furstenberg & Kesten (1960), "Products of Random Matrices"
 - Tuljapurkar (1990), "Population Dynamics in Variable Environments"
 """
-function stochastic_growth_rate(sks::StochasticKernelSet;
-                                horizon::Int=10_000,
-                                burn_in::Int=1000,
-                                n_replicates::Int=5,
-                                rng::AbstractRNG=Random.default_rng())
+function stochastic_growth_rate(
+        sks::StochasticKernelSet;
+        horizon::Int = 10_000,
+        burn_in::Int = 1000,
+        n_replicates::Int = 5,
+        rng::AbstractRNG = Random.default_rng()
+    )
     horizon >= 1 || throw(ArgumentError("horizon must be >= 1, got $horizon"))
     burn_in >= 0 || throw(ArgumentError("burn_in must be >= 0, got $burn_in"))
     n_replicates >= 1 || throw(ArgumentError("n_replicates must be >= 1, got $n_replicates"))
@@ -304,7 +316,7 @@ Check if a non-negative matrix is primitive (some positive power has all strictl
 entries) using boolean/integer adjacency reachability via binary exponentiation at the
 Wielandt bound `(n - 1)^2 + 1`, avoiding floating-point underflow or overflow.
 """
-function _is_primitive(A::AbstractMatrix; max_power::Int=0)
+function _is_primitive(A::AbstractMatrix; max_power::Int = 0)
     n = size(A, 1)
     size(A, 2) == n || return false
     n == 0 && return false
@@ -349,9 +361,9 @@ individual-level vital-rate distributions).
 function variance_decomposition(sks::StochasticKernelSet)
     lambdas = [maximum(abs.(eigvals(M))) for M in sks.matrices]
     mean_λ = sum(sks.weights .* lambdas)
-    var_env = sum(sks.weights .* (lambdas .- mean_λ).^2)
+    var_env = sum(sks.weights .* (lambdas .- mean_λ) .^ 2)
 
-    return (lambda_env=lambdas, mean_lambda=mean_λ, var_env=var_env)
+    return (lambda_env = lambdas, mean_lambda = mean_λ, var_env = var_env)
 end
 
 # ---------------------------------------------------------------------------
@@ -383,5 +395,5 @@ function Base.show(io::IO, v::ModelCubeVertex)
         state = v.discrete ? "FinStoch" : "Stoch"
     end
     env = v.env_stochastic ? "Rand($state)" : state
-    print(io, env)
+    return print(io, env)
 end

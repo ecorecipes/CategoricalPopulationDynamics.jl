@@ -5,22 +5,30 @@ const OC_K = 1000.0
 oc_crowding(ctx) = max(0.0, 1 - ctx.pool.space / OC_K)
 
 function oc_grass(; f = 6.0)
-    life = ValuedProjectionNet([:seedling, :adult],
-        :establishing => [(:seedling => :adult) => 0.30],
-        :persisting => [(:adult => :adult) => 0.50],
-        :seeding => [(:adult => :seedling) => f])
-    return species(:grass, births(respond(life, :seeding => oc_crowding), :seeding);
-                   occupies = [:space => [:seedling => 0.1, :adult => 1.0]])
+    life = ValuedProjectionNet(
+        [:seedling, :adult],
+        :establishing => [(:seedling => :adult) => 0.3],
+        :persisting => [(:adult => :adult) => 0.5],
+        :seeding => [(:adult => :seedling) => f]
+    )
+    return species(
+        :grass, births(respond(life, :seeding => oc_crowding), :seeding);
+        occupies = [:space => [:seedling => 0.1, :adult => 1.0]]
+    )
 end
 
 function oc_shrub(; f = 3.0)
-    life = ValuedProjectionNet([:seedling, :juvenile, :adult],
-        :establishing => [(:seedling => :juvenile) => 0.30],
-        :maturing => [(:juvenile => :adult) => 0.50],
+    life = ValuedProjectionNet(
+        [:seedling, :juvenile, :adult],
+        :establishing => [(:seedling => :juvenile) => 0.3],
+        :maturing => [(:juvenile => :adult) => 0.5],
         :persisting => [(:adult => :adult) => 0.95],
-        :seeding => [(:adult => :seedling) => f])
-    return species(:shrub, births(respond(life, :seeding => oc_crowding), :seeding);
-                   occupies = [:space => [0.1, 1.0, 4.0]])
+        :seeding => [(:adult => :seedling) => f]
+    )
+    return species(
+        :shrub, births(respond(life, :seeding => oc_crowding), :seeding);
+        occupies = [:space => [0.1, 1.0, 4.0]]
+    )
 end
 
 # `steps` time steps of a community from `n`, as a matrix with one row per time
@@ -57,8 +65,10 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         next = advance(system(com), state, nothing)
         @test advance(com, n0, nothing) == vcat(next[:grass], next[:shrub])
         @test advance(com, [:grass => [50.0, 10.0], :shrub => [5.0, 0.0, 1.0]], nothing) == advance(com, n0, nothing)
-        @test oc_run(com, n0, 60)[end, :] == vcat(trajectory(system(com), state, fill(nothing, 60)).states[end][:grass],
-                                                 trajectory(system(com), state, fill(nothing, 60)).states[end][:shrub])
+        @test oc_run(com, n0, 60)[end, :] == vcat(
+            trajectory(system(com), state, fill(nothing, 60)).states[end][:grass],
+            trajectory(system(com), state, fill(nothing, 60)).states[end][:shrub]
+        )
     end
 
     @testset "composition along wiring diagrams" begin
@@ -76,17 +86,23 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         @test diagram(compose(d, [grass, shrub])) === d
 
         # composites nest, and grouping does not matter
-        herb = species(:herb, respond(ValuedProjectionNet([:plant], :persisting => [(:plant => :plant) => 0.2],
-                                                          :seeding => [(:plant => :plant) => 2.0]), :seeding => oc_crowding);
-                       occupies = [:space => [0.5]])
+        herb = species(
+            :herb, respond(
+                ValuedProjectionNet(
+                    [:plant], :persisting => [(:plant => :plant) => 0.2],
+                    :seeding => [(:plant => :plant) => 2.0]
+                ), :seeding => oc_crowding
+            );
+            occupies = [:space => [0.5]]
+        )
         outer = @relation (space,) begin
             a(space)
             b(space)
         end
         n3 = [n0; 20.0]
         three = oc_run(community(grass, shrub, herb), n3, 60)
-        @test oc_run(compose(outer, [com, herb]), n3, 60) ≈ three rtol = 1e-13
-        @test oc_run(compose(outer, [grass, community(shrub, herb)]), n3, 60) ≈ three rtol = 1e-13
+        @test oc_run(compose(outer, [com, herb]), n3, 60) ≈ three rtol = 1.0e-13
+        @test oc_run(compose(outer, [grass, community(shrub, herb)]), n3, 60) ≈ three rtol = 1.0e-13
 
         # a pool that is not exposed is still shared inside, under a private name
         closed = @relation () begin
@@ -121,8 +137,12 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         @test pool_names(ac) == [:space] && oc_run(ac, n0, 60) == flat
 
         # a species may read a pool without contributing to it
-        reader = species(:reader, respond(ValuedProjectionNet([:a], :staying => [(:a => :a) => 1.0]),
-                                          :staying => ctx -> 1 / (1 + ctx.pool.space)); reads = [:space])
+        reader = species(
+            :reader, respond(
+                ValuedProjectionNet([:a], :staying => [(:a => :a) => 1.0]),
+                :staying => ctx -> 1 / (1 + ctx.pool.space)
+            ); reads = [:space]
+        )
         rcom = community(grass, reader)
         @test pool_names(rcom) == [:space] && pool_names(reader) == [:space]
         @test advance(rcom, [50.0, 10.0, 1.0], nothing)[3] ≈ 1 / (1 + 15.0)
@@ -140,7 +160,7 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
             sh(s2)
         end
         joined = compose(outer_join, [dc, shrub])
-        @test oc_run(joined, n0, 30) ≈ oc_run(com, n0, 30) rtol = 1e-13
+        @test oc_run(joined, n0, 30) ≈ oc_run(com, n0, 30) rtol = 1.0e-13
 
         # Regression: anonymous outer-only junction does not throw UndefRefError
         outer_only = Catlab.WiringDiagrams.UndirectedWiringDiagram(2)
@@ -168,16 +188,26 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         @test pt_indep[1] ≈ 0.1 * 50 + 10.0          # grass pool only
         @test pt_indep[2] ≈ 0.1 * 5 + 4.0            # shrub pool only
         # Each species evolves independently (matches running each alone!)
-        @test advance(indep, n0, nothing) ≈ vcat(advance(grass, n0[1:2], nothing),
-                                                  advance(shrub, n0[3:5], nothing))
+        @test advance(indep, n0, nothing) ≈ vcat(
+            advance(grass, n0[1:2], nothing),
+            advance(shrub, n0[3:5], nothing)
+        )
 
         # errors
         @test_throws DimensionMismatch compose(d, [grass])
         @test_throws DimensionMismatch compose(d, [grass, herb, shrub])
-        @test_throws DimensionMismatch compose((@relation (a, b) begin x(a, b); y(a) end), [grass, shrub])
+        @test_throws DimensionMismatch compose(
+            (
+                @relation (a, b) begin
+                    x(a, b); y(a)
+                end
+            ), [grass, shrub]
+        )
         @test_throws ArgumentError community(grass, grass)
-        @test_throws ArgumentError species(:x, ValuedProjectionNet([:a], :s => [(:a => :a) => 1.0]);
-                                           occupies = [:space => 1.0, :space => 2.0])
+        @test_throws ArgumentError species(
+            :x, ValuedProjectionNet([:a], :s => [(:a => :a) => 1.0]);
+            occupies = [:space => 1.0, :space => 2.0]
+        )
         @test_throws DimensionMismatch advance(com, [1.0], nothing)
         @test_throws ArgumentError state_vector(com, :grass => [1.0, 1.0])
         @test_throws DimensionMismatch state_vector(com, :grass => [1.0], :shrub => [1.0, 1.0, 1.0])
@@ -192,10 +222,14 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         @test species_names(subcommunity(com, :shrub, :grass)) == [:grass, :shrub]     # community order is kept
         @test_throws ArgumentError subcommunity(com, :herb)
         # a species taken out of a nested composite still reads its (renamed) pool
-        inner = compose((@relation () begin
-                             grass(space)
-                             shrub(space)
-                         end), [grass, shrub])
+        inner = compose(
+            (
+                @relation () begin
+                    grass(space)
+                    shrub(space)
+                end
+            ), [grass, shrub]
+        )
         alone = subcommunity(inner, :grass)
         @test pool_names(alone) == pool_names(inner; internal = true)
         @test oc_run(alone, [50.0, 10.0], 30) == oc_run(grass, [50.0, 10.0], 30)
@@ -224,8 +258,10 @@ oc_run(c, n, steps) = permutedims(reduce(hcat, accumulate((m, _) -> advance(c, m
         com = community(oc_grass(), oc_shrub())
         n0 = [50.0, 10.0, 5.0, 0.0, 1.0]
         start = Dict(:grass => n0[1:2], :shrub => n0[3:5])
-        sol = MatrixProjectionModels.solve(lower(system(com), StateDependentMPMTarget(start, (0, 20); p = nothing)),
-                                           MatrixProjectionModels.DirectIteration())
+        sol = MatrixProjectionModels.solve(
+            lower(system(com), StateDependentMPMTarget(start, (0, 20); p = nothing)),
+            MatrixProjectionModels.DirectIteration()
+        )
         @test vcat(sol.u[21][:grass], sol.u[21][:shrub]) == oc_run(com, n0, 20)[end, :]
     end
 end

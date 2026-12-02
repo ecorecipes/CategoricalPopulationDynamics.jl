@@ -47,8 +47,11 @@ in the composed result.
 """
 function oapply(d::AbstractUWD, sharers::Vector{ProjectionSharer{T}}) where {T}
     nboxes_d = nparts(d, :Box)
-    length(sharers) == nboxes_d || throw(ArgumentError(
-        "Expected $nboxes_d sharers, got $(length(sharers))"))
+    length(sharers) == nboxes_d || throw(
+        ArgumentError(
+            "Expected $nboxes_d sharers, got $(length(sharers))"
+        )
+    )
 
     offsets = Vector{Int}(undef, length(sharers))
     total_states = 0
@@ -62,13 +65,19 @@ function oapply(d::AbstractUWD, sharers::Vector{ProjectionSharer{T}}) where {T}
 
     for (b, s) in enumerate(sharers)
         box_ports = ports(d, b)
-        length(box_ports) == s.nports || throw(DimensionMismatch(
-            "Box $b has $(length(box_ports)) port(s), but sharer exposes $(s.nports)"))
+        length(box_ports) == s.nports || throw(
+            DimensionMismatch(
+                "Box $b has $(length(box_ports)) port(s), but sharer exposes $(s.nports)"
+            )
+        )
         for (port_idx, local_state) in enumerate(s.portmap)
             port = box_ports[port_idx]
             junction_id = subpart(d, port, :junction)
-            junction_id > 0 || throw(ArgumentError(
-                "Box $b port $port_idx is not connected to any junction"))
+            junction_id > 0 || throw(
+                ArgumentError(
+                    "Box $b port $port_idx is not connected to any junction"
+                )
+            )
             global_state = offsets[b] + local_state
             if haskey(junction_anchor, junction_id)
                 _union_roots!(parent, junction_anchor[junction_id], global_state)
@@ -96,8 +105,11 @@ function oapply(d::AbstractUWD, sharers::Vector{ProjectionSharer{T}}) where {T}
     end
 
     for junction_id in subpart(d, :outer_junction)
-        junction_id > 0 || throw(ArgumentError(
-            "Outer ports must be connected to a junction"))
+        junction_id > 0 || throw(
+            ArgumentError(
+                "Outer ports must be connected to a junction"
+            )
+        )
         if !haskey(junction_to_state, junction_id)
             next_state += 1
             junction_to_state[junction_id] = next_state
@@ -133,7 +145,7 @@ Apply a single sharer replicated across all boxes.
 """
 function oapply(d::AbstractUWD, sharer::ProjectionSharer{T}) where {T}
     n = nparts(d, :Box)
-    oapply(d, fill(sharer, n))
+    return oapply(d, fill(sharer, n))
 end
 
 """
@@ -141,8 +153,10 @@ end
 
 Look up sharers by box name in the UWD.
 """
-function oapply(d::AbstractUWD,
-        sharers::AbstractDict{Symbol, ProjectionSharer{T}}) where {T}
+function oapply(
+        d::AbstractUWD,
+        sharers::AbstractDict{Symbol, ProjectionSharer{T}}
+    ) where {T}
     names = Symbol.(subpart(d, :name))
     ordered = [sharers[nm] for nm in names]
     return oapply(d, ordered)
@@ -189,13 +203,15 @@ rule on `domain`, and summed into one `m × m` transition matrix.
     UWD-wired composition across distinct junctions, use [`oapply`](@ref) on
     [`ProjectionSharer`](@ref)s or [`OpenCommunity`](@ref) with [`compose`](@ref).
 """
-function compose_from_uwd(uwd, sub_kernels::Dict,
-        domain::ContinuousProjectionDomain)
+function compose_from_uwd(
+        uwd, sub_kernels::Dict,
+        domain::ContinuousProjectionDomain
+    )
     n_junctions = nparts(uwd, :Junction)
     if n_junctions > 1
         @warn "compose_from_uwd ignores UWD junction wiring ($n_junctions junctions) and " *
-              "sums all box kernels onto the single shared domain. Use `oapply` on " *
-              "`ProjectionSharer`s or `compose` on `OpenCommunity`s for UWD-wired composition."
+            "sums all box kernels onto the single shared domain. Use `oapply` on " *
+            "`ProjectionSharer`s or `compose` on `OpenCommunity`s for UWD-wired composition."
     end
     z = meshpoints(domain)
     h = step_size(domain)
@@ -207,7 +223,8 @@ function compose_from_uwd(uwd, sub_kernels::Dict,
         box_name = Symbol(subpart(uwd, b, :name))
         haskey(sub_kernels, box_name) || error(
             "No sub-kernel for UWD box :$box_name. " *
-            "Available: $(collect(keys(sub_kernels)))")
+                "Available: $(collect(keys(sub_kernels)))"
+        )
         kfn = sub_kernels[box_name]
         @inbounds for j in 1:m
             for i in 1:m

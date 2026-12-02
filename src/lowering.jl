@@ -54,7 +54,7 @@ Keyword arguments:
   non-empty). Called as `history(p, t)` and must return a state vector matching
   `u0`.
 """
-struct ContinuousIPMTarget{U, T<:Real, P, S, F, DT, H} <: AbstractLoweringTarget
+struct ContinuousIPMTarget{U, T <: Real, P, S, F, DT, H} <: AbstractLoweringTarget
     domains::Dict{Symbol, ContinuousProjectionDomain}
     u0::U
     tspan::Tuple{T, T}
@@ -66,7 +66,8 @@ struct ContinuousIPMTarget{U, T<:Real, P, S, F, DT, H} <: AbstractLoweringTarget
     history::H
 end
 
-function ContinuousIPMTarget(domains::AbstractDict{Symbol, <:ContinuousProjectionDomain};
+function ContinuousIPMTarget(
+        domains::AbstractDict{Symbol, <:ContinuousProjectionDomain};
         u0 = nothing,
         tspan::Tuple{<:Real, <:Real} = (0.0, 1.0),
         p = nothing,
@@ -74,11 +75,15 @@ function ContinuousIPMTarget(domains::AbstractDict{Symbol, <:ContinuousProjectio
         generator_transform = identity,
         normalize::Bool = false,
         delay_terms = nothing,
-        history = nothing)
+        history = nothing
+    )
     tspan[2] >= tspan[1] || throw(ArgumentError("tspan must satisfy tspan[2] >= tspan[1]"))
     if delay_terms !== nothing && !isempty(delay_terms) && history === nothing
-        throw(ArgumentError(
-            "ContinuousIPMTarget requires `history` when `delay_terms` is non-empty"))
+        throw(
+            ArgumentError(
+                "ContinuousIPMTarget requires `history` when `delay_terms` is non-empty"
+            )
+        )
     end
     return ContinuousIPMTarget(
         Dict{Symbol, ContinuousProjectionDomain}(name => domain for (name, domain) in pairs(domains)),
@@ -89,7 +94,8 @@ function ContinuousIPMTarget(domains::AbstractDict{Symbol, <:ContinuousProjectio
         generator_transform,
         normalize,
         delay_terms,
-        history)
+        history
+    )
 end
 
 function ContinuousIPMTarget(pairs::Pair...; kwargs...)
@@ -127,7 +133,7 @@ Keyword arguments:
 - `normalize`: whether to project the population derivative onto a mass-preserving
   tangent direction
 """
-struct PSPMTarget{U, A, T<:Real, P, D} <: AbstractLoweringTarget
+struct PSPMTarget{U, A, T <: Real, P, D} <: AbstractLoweringTarget
     domains::Dict{Symbol, ContinuousProjectionDomain}
     u0::U
     aux0::A
@@ -137,13 +143,15 @@ struct PSPMTarget{U, A, T<:Real, P, D} <: AbstractLoweringTarget
     normalize::Bool
 end
 
-function PSPMTarget(domains::AbstractDict{Symbol, <:ContinuousProjectionDomain};
+function PSPMTarget(
+        domains::AbstractDict{Symbol, <:ContinuousProjectionDomain};
         u0 = nothing,
         aux0 = Float64[],
         tspan::Tuple{<:Real, <:Real} = (0.0, 1.0),
         p = nothing,
         discretization = nothing,
-        normalize::Bool = false)
+        normalize::Bool = false
+    )
     tspan[2] >= tspan[1] || throw(ArgumentError("tspan must satisfy tspan[2] >= tspan[1]"))
     return PSPMTarget(
         Dict{Symbol, ContinuousProjectionDomain}(name => domain for (name, domain) in pairs(domains)),
@@ -152,7 +160,8 @@ function PSPMTarget(domains::AbstractDict{Symbol, <:ContinuousProjectionDomain};
         (float(tspan[1]), float(tspan[2])),
         p,
         discretization,
-        normalize)
+        normalize
+    )
 end
 
 function PSPMTarget(pairs::Pair...; kwargs...)
@@ -186,7 +195,7 @@ Keyword arguments:
   problem. Use the helpers in `FiniteStatePopulationDynamics` (e.g.
   `scheduled_event`, `periodic_event`, `threshold_event`) to build them.
 """
-struct FiniteStateDynamicsTarget{D, U, T<:Real, P, S, F, DT, H, C} <: AbstractLoweringTarget
+struct FiniteStateDynamicsTarget{D, U, T <: Real, P, S, F, DT, H, C} <: AbstractLoweringTarget
     domain::D
     u0::U
     tspan::Tuple{T, T}
@@ -209,11 +218,15 @@ function FiniteStateDynamicsTarget(;
         normalize::Bool = false,
         delay_terms = nothing,
         history = nothing,
-        callbacks = nothing)
+        callbacks = nothing
+    )
     tspan[2] >= tspan[1] || throw(ArgumentError("tspan must satisfy tspan[2] >= tspan[1]"))
     if delay_terms !== nothing && !isempty(delay_terms) && history === nothing
-        throw(ArgumentError(
-            "FiniteStateDynamicsTarget requires `history` when `delay_terms` is non-empty"))
+        throw(
+            ArgumentError(
+                "FiniteStateDynamicsTarget requires `history` when `delay_terms` is non-empty"
+            )
+        )
     end
     return FiniteStateDynamicsTarget(
         domain,
@@ -225,7 +238,8 @@ function FiniteStateDynamicsTarget(;
         normalize,
         delay_terms,
         history,
-        callbacks)
+        callbacks
+    )
 end
 
 """
@@ -265,7 +279,8 @@ struct StateDependentMPMTarget{N, P, S, R, E, O, M, St, C} <: AbstractLoweringTa
     normalize::Bool
 end
 
-function StateDependentMPMTarget(initial_populations::AbstractDict{Symbol, <:AbstractVector},
+function StateDependentMPMTarget(
+        initial_populations::AbstractDict{Symbol, <:AbstractVector},
         tspan::Tuple{Int, Int};
         p = nothing,
         substeps = (),
@@ -275,7 +290,8 @@ function StateDependentMPMTarget(initial_populations::AbstractDict{Symbol, <:Abs
         metadata = Dict{Symbol, NamedTuple}(),
         state = NamedTuple(),
         component_transforms = Dict{Symbol, Function}(),
-        normalize::Bool = false)
+        normalize::Bool = false
+    )
     tspan[2] >= tspan[1] || throw(ArgumentError("tspan must satisfy tspan[2] >= tspan[1]"))
     copied_populations = Dict{Symbol, AbstractVector}(name => copy(pop) for (name, pop) in pairs(initial_populations))
     return StateDependentMPMTarget(
@@ -289,12 +305,15 @@ function StateDependentMPMTarget(initial_populations::AbstractDict{Symbol, <:Abs
         metadata,
         state,
         component_transforms,
-        normalize)
+        normalize
+    )
 end
 
-function StateDependentMPMTarget(tspan::Tuple{Int, Int},
+function StateDependentMPMTarget(
+        tspan::Tuple{Int, Int},
         populations::Pair{Symbol, <:AbstractVector}...;
-        kwargs...)
+        kwargs...
+    )
     return StateDependentMPMTarget(Dict(populations), tspan; kwargs...)
 end
 
@@ -330,7 +349,8 @@ struct CoupledIPMTarget{N, P, S, R, E, O, M, St, C, T} <: AbstractLoweringTarget
     stochasticity::T
 end
 
-function CoupledIPMTarget(initial_populations::AbstractDict{Symbol, <:AbstractVector},
+function CoupledIPMTarget(
+        initial_populations::AbstractDict{Symbol, <:AbstractVector},
         tspan::Tuple{Int, Int};
         p = nothing,
         substeps = (),
@@ -341,10 +361,14 @@ function CoupledIPMTarget(initial_populations::AbstractDict{Symbol, <:AbstractVe
         state = NamedTuple(),
         component_transforms = Dict{Symbol, Function}(),
         normalize::Bool = false,
-        stochasticity::AbstractStochasticity = Deterministic())
+        stochasticity::AbstractStochasticity = Deterministic()
+    )
     tspan[2] >= tspan[1] || throw(ArgumentError("tspan must satisfy tspan[2] >= tspan[1]"))
-    stochasticity isa Union{Deterministic, Demographic} || throw(ArgumentError(
-        "stochasticity must be Deterministic() or Demographic(), got $(typeof(stochasticity))"))
+    stochasticity isa Union{Deterministic, Demographic} || throw(
+        ArgumentError(
+            "stochasticity must be Deterministic() or Demographic(), got $(typeof(stochasticity))"
+        )
+    )
     copied_populations = Dict{Symbol, AbstractVector}(name => copy(pop) for (name, pop) in pairs(initial_populations))
     return CoupledIPMTarget(
         copied_populations,
@@ -358,12 +382,15 @@ function CoupledIPMTarget(initial_populations::AbstractDict{Symbol, <:AbstractVe
         state,
         component_transforms,
         normalize,
-        stochasticity)
+        stochasticity
+    )
 end
 
-function CoupledIPMTarget(tspan::Tuple{Int, Int},
+function CoupledIPMTarget(
+        tspan::Tuple{Int, Int},
         populations::Pair{Symbol, <:AbstractVector}...;
-        kwargs...)
+        kwargs...
+    )
     return CoupledIPMTarget(Dict(populations), tspan; kwargs...)
 end
 
@@ -425,17 +452,22 @@ The resulting CTMC has mean generator
 `G = Q_off - Diagonal(vec(sum(Q_off; dims=1)) .+ death_eff) + birth_eff`, matching the
 mean of [`IBMStageTarget`](@ref) and the corresponding continuous-time ODE.
 """
-function demographic_reactions(vnet::ValuedProjectionNet;
-                               fecundity = Symbol[],
-                               death = nothing)
+function demographic_reactions(
+        vnet::ValuedProjectionNet;
+        fecundity = Symbol[],
+        death = nothing
+    )
     U, F = survival_fecundity_matrices(vnet; fecundity = fecundity)
     n = size(U, 1)
     extra_death = if death === nothing
         zeros(Float64, n)
     else
         d = collect(Float64, death)
-        length(d) == n || throw(DimensionMismatch(
-            "death has length $(length(d)); expected $n stages"))
+        length(d) == n || throw(
+            DimensionMismatch(
+                "death has length $(length(d)); expected $n stages"
+            )
+        )
         all(>=(0), d) || throw(ArgumentError("death rates must be non-negative"))
         d
     end
@@ -453,8 +485,12 @@ function demographic_reactions(vnet::ValuedProjectionNet;
         i == j && continue
         uval = U[j, i]
         if uval > 0
-            push!(reactions, DemographicReaction(_demographic_propensity(uval, i), n,
-                i => -1, j => +1))
+            push!(
+                reactions, DemographicReaction(
+                    _demographic_propensity(uval, i), n,
+                    i => -1, j => +1
+                )
+            )
         elseif uval < 0
             throw(ArgumentError("off-diagonal rate U[$j, $i] = $uval is negative; not a valid migration rate"))
         end
@@ -487,10 +523,14 @@ struct DemographicMPMTarget{N, P, F} <: AbstractLoweringTarget
     p::P
 end
 
-function DemographicMPMTarget(n0, tspan::Tuple{<:Integer, <:Integer};
-        fecundity = Symbol[], p = nothing)
-    return DemographicMPMTarget(collect(n0), (Int(tspan[1]), Int(tspan[2])),
-        collect(Symbol, fecundity), p)
+function DemographicMPMTarget(
+        n0, tspan::Tuple{<:Integer, <:Integer};
+        fecundity = Symbol[], p = nothing
+    )
+    return DemographicMPMTarget(
+        collect(n0), (Int(tspan[1]), Int(tspan[2])),
+        collect(Symbol, fecundity), p
+    )
 end
 
 """
@@ -514,11 +554,14 @@ struct DemographicIPMTarget{N, P, F} <: AbstractLoweringTarget
     p::P
 end
 
-function DemographicIPMTarget(domains::AbstractDict{Symbol}; n0, tspan,
-        fecundity = Symbol[], rule::Symbol = :midpoint, p = nothing)
+function DemographicIPMTarget(
+        domains::AbstractDict{Symbol}; n0, tspan,
+        fecundity = Symbol[], rule::Symbol = :midpoint, p = nothing
+    )
     return DemographicIPMTarget(
         Dict{Symbol, ContinuousProjectionDomain}(name => dom for (name, dom) in pairs(domains)),
-        collect(n0), (Int(tspan[1]), Int(tspan[2])), collect(Symbol, fecundity), rule, p)
+        collect(n0), (Int(tspan[1]), Int(tspan[2])), collect(Symbol, fecundity), rule, p
+    )
 end
 
 DemographicIPMTarget(pairs::Pair...; kwargs...) = DemographicIPMTarget(Dict(pairs...); kwargs...)
@@ -533,7 +576,7 @@ diagonal entries and optional `death` lowered as per-capita mortality reactions)
 Requires the FiniteStatePopulationDynamics extension. Solve with
 `solve(prob, Demographic())`.
 """
-struct DemographicFiniteStateTarget{N, T<:Real, P, F, D} <: AbstractLoweringTarget
+struct DemographicFiniteStateTarget{N, T <: Real, P, F, D} <: AbstractLoweringTarget
     n0::N
     tspan::Tuple{T, T}
     fecundity::F
@@ -541,10 +584,14 @@ struct DemographicFiniteStateTarget{N, T<:Real, P, F, D} <: AbstractLoweringTarg
     p::P
 end
 
-function DemographicFiniteStateTarget(n0, tspan::Tuple{<:Real, <:Real};
-        fecundity = Symbol[], death = nothing, p = nothing)
-    return DemographicFiniteStateTarget(collect(n0), (float(tspan[1]), float(tspan[2])),
-        collect(Symbol, fecundity), death, p)
+function DemographicFiniteStateTarget(
+        n0, tspan::Tuple{<:Real, <:Real};
+        fecundity = Symbol[], death = nothing, p = nothing
+    )
+    return DemographicFiniteStateTarget(
+        collect(n0), (float(tspan[1]), float(tspan[2])),
+        collect(Symbol, fecundity), death, p
+    )
 end
 
 """

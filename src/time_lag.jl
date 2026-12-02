@@ -19,9 +19,11 @@ transitions `shift_s_lag{k}_to_{k+1}` are added on the sub-diagonal.
 
 Returns a new `LabelledProjectionNet` with the expanded state and transition sets.
 """
-function lag_expand(pn::LabelledProjectionNet,
-        lag_assignment::Dict{Symbol, Int})
-    max_lag = maximum(values(lag_assignment); init=0)
+function lag_expand(
+        pn::LabelledProjectionNet,
+        lag_assignment::Dict{Symbol, Int}
+    )
+    max_lag = maximum(values(lag_assignment); init = 0)
     max_lag > 0 || throw(ArgumentError("At least one lag must be > 0"))
 
     states_orig = sname(pn)
@@ -38,7 +40,7 @@ function lag_expand(pn::LabelledProjectionNet,
     expanded = LabelledProjectionNet()
     state_ids = Dict{Symbol, Int}()
     for s in expanded_states
-        state_ids[s] = add_part!(expanded, :S; sname=s)
+        state_ids[s] = add_part!(expanded, :S; sname = s)
     end
 
     # Original transitions placed at their lag offset, preserving all source and
@@ -47,15 +49,15 @@ function lag_expand(pn::LabelledProjectionNet,
         t_name = tname(pn, t_idx)
         lag_k = get(lag_assignment, t_name, 0)
         expanded_tname = lag_k == 0 ? Symbol(t_name, :_lag0) : Symbol(t_name, :_lag, lag_k)
-        tid = add_part!(expanded, :T; tname=expanded_tname)
+        tid = add_part!(expanded, :T; tname = expanded_tname)
 
         for src_idx in sources(pn, t_idx)
             src_name = Symbol(sname(pn, src_idx), :_lag, lag_k)
-            add_part!(expanded, :Src; src_t=tid, src_s=state_ids[src_name])
+            add_part!(expanded, :Src; src_t = tid, src_s = state_ids[src_name])
         end
         for tgt_idx in targets(pn, t_idx)
             tgt_name = Symbol(sname(pn, tgt_idx), :_lag, 0)
-            add_part!(expanded, :Tgt; tgt_t=tid, tgt_s=state_ids[tgt_name])
+            add_part!(expanded, :Tgt; tgt_t = tid, tgt_s = state_ids[tgt_name])
         end
     end
 
@@ -65,9 +67,9 @@ function lag_expand(pn::LabelledProjectionNet,
             src = Symbol(s, :_lag, k)
             tgt = Symbol(s, :_lag, k + 1)
             shift_name = Symbol(:shift_, s, :_lag, k, :_to_, k + 1)
-            tid = add_part!(expanded, :T; tname=shift_name)
-            add_part!(expanded, :Src; src_t=tid, src_s=state_ids[src])
-            add_part!(expanded, :Tgt; tgt_t=tid, tgt_s=state_ids[tgt])
+            tid = add_part!(expanded, :T; tname = shift_name)
+            add_part!(expanded, :Src; src_t = tid, src_s = state_ids[src])
+            add_part!(expanded, :Tgt; tgt_t = tid, tgt_s = state_ids[tgt])
         end
     end
 
@@ -83,9 +85,11 @@ Transitions are placed at their assigned lag offset, and identity shift transiti
 (value = 1.0) are added on the sub-diagonal. The result can be materialized via
 `to_matrix` to produce the `(L+1)n × (L+1)n` augmented projection matrix.
 """
-function lag_expand(vnet::ValuedProjectionNet{T},
-        lag_assignment::Dict{Symbol, Int}) where {T}
-    max_lag = maximum(values(lag_assignment); init=0)
+function lag_expand(
+        vnet::ValuedProjectionNet{T},
+        lag_assignment::Dict{Symbol, Int}
+    ) where {T}
+    max_lag = maximum(values(lag_assignment); init = 0)
     max_lag > 0 || throw(ArgumentError("At least one lag must be > 0"))
 
     stages = stage_names(vnet)
@@ -100,12 +104,12 @@ function lag_expand(vnet::ValuedProjectionNet{T},
     end
 
     # Build expanded transitions with values
-    expanded_transitions = Pair{Symbol, Vector{Pair{Pair{Symbol,Symbol}, T}}}[]
+    expanded_transitions = Pair{Symbol, Vector{Pair{Pair{Symbol, Symbol}, T}}}[]
 
     for (t_name, entries) in vnet.transition_values
         lag_k = get(lag_assignment, t_name, 0)
         expanded_tname = lag_k == 0 ? Symbol(t_name, :_lag0) : Symbol(t_name, :_lag, lag_k)
-        expanded_entries = Pair{Pair{Symbol,Symbol}, T}[]
+        expanded_entries = Pair{Pair{Symbol, Symbol}, T}[]
         for ((from, to), val) in entries
             # Source from lag_k copy, target to lag_0 copy
             expanded_from = Symbol(from, :_lag, lag_k)
@@ -146,9 +150,11 @@ similarity with stratify-then-lag:
 
 preserving the entire spectrum (including for lossy dispersal matrices with ``\\rho(D) < 1``).
 """
-function lag_stratify(components::AbstractVector{<:AbstractMatrix},
+function lag_stratify(
+        components::AbstractVector{<:AbstractMatrix},
         dispersal::AbstractMatrix,
-        lag_structure::TimeLagStructure)
+        lag_structure::TimeLagStructure
+    )
     L = lag_structure.max_lag
     length(components) == L + 1 ||
         throw(ArgumentError("Expected $(L + 1) lag kernels, got $(length(components))"))

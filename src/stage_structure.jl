@@ -26,8 +26,10 @@ daily = expand_stage(life, :egg, 3; ageing = 0.9)
 stage_names(daily)            # [:egg1, :egg2, :egg3, :adult]
 ```
 """
-function expand_stage(vnet::ValuedProjectionNet{T}, stage::Symbol, n::Integer;
-        ageing = one(T), name::Symbol = Symbol(stage, :_ageing)) where {T}
+function expand_stage(
+        vnet::ValuedProjectionNet{T}, stage::Symbol, n::Integer;
+        ageing = one(T), name::Symbol = Symbol(stage, :_ageing)
+    ) where {T}
     stage in vnet.stage_names || throw(ArgumentError("Unknown stage :$stage"))
     n >= 2 || throw(ArgumentError("a stage needs at least two age classes to be expanded, got $n"))
     haskey(vnet.transition_values, name) &&
@@ -49,8 +51,11 @@ function expand_stage(vnet::ValuedProjectionNet{T}, stage::Symbol, n::Integer;
     for tname_val in _ordered_transition_names(vnet)
         entries = Pair{Pair{Symbol, Symbol}, T_out}[]
         for ((from, to), val) in vnet.transition_values[tname_val]
-            (from === stage && to === stage) && throw(ArgumentError(
-                "transition :$tname_val keeps individuals in :$stage, which cannot be given a fixed duration"))
+            (from === stage && to === stage) && throw(
+                ArgumentError(
+                    "transition :$tname_val keeps individuals in :$stage, which cannot be given a fixed duration"
+                )
+            )
             push!(entries, ((from === stage ? classes[end] : from) => (to === stage ? classes[1] : to)) => convert(T_out, val))
         end
         push!(transitions, tname_val => entries)
@@ -65,8 +70,10 @@ end
 Apply [`expand_stage`](@ref) to several stages. `ageing` maps a stage to its ageing value
 (default 1.0).
 """
-function expand_stages(vnet::ValuedProjectionNet, durations::Pair{Symbol, <:Integer}...;
-        ageing::AbstractDict = Dict{Symbol, Any}())
+function expand_stages(
+        vnet::ValuedProjectionNet, durations::Pair{Symbol, <:Integer}...;
+        ageing::AbstractDict = Dict{Symbol, Any}()
+    )
     result = vnet
     for (stage, n) in durations
         result = expand_stage(result, stage, n; ageing = get(ageing, stage, one(_net_eltype(result))))
@@ -123,8 +130,10 @@ sort(transition_names(two))
 The matrix of the result equals the sum over transitions of the matrix form
 `stratify(transition_matrix(vnet, t), C)`, so the two levels agree.
 """
-function stratify(vnet::ValuedProjectionNet{T}, strata::AbstractVector{Symbol};
-        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_") where {T}
+function stratify(
+        vnet::ValuedProjectionNet{T}, strata::AbstractVector{Symbol};
+        coupling::AbstractDict = Dict{Symbol, Any}(), sep = "_"
+    ) where {T}
     allunique(strata) || throw(ArgumentError("strata must be distinct, got $(strata)"))
     isempty(strata) && throw(ArgumentError("at least one stratum is needed"))
     k = length(strata)
@@ -144,7 +153,8 @@ function stratify(vnet::ValuedProjectionNet{T}, strata::AbstractVector{Symbol};
             iszero(weight) && continue
             entries = Pair{Pair{Symbol, Symbol}, T_out}[
                 (stratum_stage(from, kf; sep) => stratum_stage(to, kt; sep)) => convert(T_out, weight * val)
-                for ((from, to), val) in vnet.transition_values[t]]
+                    for ((from, to), val) in vnet.transition_values[t]
+            ]
             push!(transitions, stratum_transition(t, kf, kt; sep) => entries)
         end
     end

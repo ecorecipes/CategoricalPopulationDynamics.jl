@@ -66,46 +66,67 @@ transition weights and process names.
 - `weights::Vector{T}`: Numeric weight for each transition part `1:n_transitions(net)`
 - `process_names::Vector{Symbol}`: Process name for each transition part `1:n_transitions(net)`
 """
-struct TypedProjectionNet{T<:Real}
+struct TypedProjectionNet{T <: Real}
     net::LabelledProjectionNet
     type_net::LabelledProjectionNet
     type_map::ACSetTransformation
     weights::Vector{T}
     process_names::Vector{Symbol}
 
-    function TypedProjectionNet{T}(net::LabelledProjectionNet,
-                                   type_net::LabelledProjectionNet,
-                                   type_map::ACSetTransformation,
-                                   weights::AbstractVector{T},
-                                   process_names::AbstractVector{Symbol}) where {T<:Real}
+    function TypedProjectionNet{T}(
+            net::LabelledProjectionNet,
+            type_net::LabelledProjectionNet,
+            type_map::ACSetTransformation,
+            weights::AbstractVector{T},
+            process_names::AbstractVector{Symbol}
+        ) where {T <: Real}
         nt = n_transitions(net)
-        length(weights) == nt || throw(DimensionMismatch(
-            "weights length ($(length(weights))) must match n_transitions(net) ($nt)"))
-        length(process_names) == nt || throw(DimensionMismatch(
-            "process_names length ($(length(process_names))) must match n_transitions(net) ($nt)"))
-        dom(type_map) == unlabel(net) || throw(ArgumentError(
-            "dom(type_map) must equal unlabel(net)"))
-        codom(type_map) == unlabel(type_net) || throw(ArgumentError(
-            "codom(type_map) must equal unlabel(type_net)"))
-        is_natural(type_map) || throw(ArgumentError(
-            "type_map must be a natural ACSetTransformation"))
+        length(weights) == nt || throw(
+            DimensionMismatch(
+                "weights length ($(length(weights))) must match n_transitions(net) ($nt)"
+            )
+        )
+        length(process_names) == nt || throw(
+            DimensionMismatch(
+                "process_names length ($(length(process_names))) must match n_transitions(net) ($nt)"
+            )
+        )
+        dom(type_map) == unlabel(net) || throw(
+            ArgumentError(
+                "dom(type_map) must equal unlabel(net)"
+            )
+        )
+        codom(type_map) == unlabel(type_net) || throw(
+            ArgumentError(
+                "codom(type_map) must equal unlabel(type_net)"
+            )
+        )
+        is_natural(type_map) || throw(
+            ArgumentError(
+                "type_map must be a natural ACSetTransformation"
+            )
+        )
         return new{T}(net, type_net, type_map, collect(T, weights), collect(Symbol, process_names))
     end
 end
 
-function TypedProjectionNet(net::LabelledProjectionNet,
-                            type_net::LabelledProjectionNet,
-                            type_map::ACSetTransformation,
-                            weights::AbstractVector{T},
-                            process_names::AbstractVector{Symbol}) where {T<:Real}
+function TypedProjectionNet(
+        net::LabelledProjectionNet,
+        type_net::LabelledProjectionNet,
+        type_map::ACSetTransformation,
+        weights::AbstractVector{T},
+        process_names::AbstractVector{Symbol}
+    ) where {T <: Real}
     return TypedProjectionNet{T}(net, type_net, type_map, weights, process_names)
 end
 
 function Base.show(io::IO, tpn::TypedProjectionNet{T}) where {T}
-    print(io, "TypedProjectionNet{$T}(",
-          n_states(tpn.net), " states, ",
-          n_transitions(tpn.net), " transitions; type_net=",
-          n_states(tpn.type_net), "×", n_transitions(tpn.type_net), ")")
+    return print(
+        io, "TypedProjectionNet{$T}(",
+        n_states(tpn.net), " states, ",
+        n_transitions(tpn.net), " transitions; type_net=",
+        n_states(tpn.type_net), "×", n_transitions(tpn.type_net), ")"
+    )
 end
 
 # ---------------------------------------------------------------------------
@@ -116,32 +137,48 @@ function _type_state_index(type_net::LabelledProjectionNet)
     idx = Dict{Symbol, Int}()
     for s in 1:n_states(type_net)
         sn = sname(type_net, s)
-        haskey(idx, sn) && throw(ArgumentError(
-            "type_net has duplicate state name :$sn"))
+        haskey(idx, sn) && throw(
+            ArgumentError(
+                "type_net has duplicate state name :$sn"
+            )
+        )
         idx[sn] = s
     end
     return idx
 end
 
-function _resolve_single_state_type(val, type_state_idx::Dict{Symbol, Int},
-                                    type_net::LabelledProjectionNet, label::Symbol)
+function _resolve_single_state_type(
+        val, type_state_idx::Dict{Symbol, Int},
+        type_net::LabelledProjectionNet, label::Symbol
+    )
     if val isa Symbol
-        haskey(type_state_idx, val) || throw(ArgumentError(
-            "Unknown state type :$val for state :$label (available: $(sname(type_net)))"))
+        haskey(type_state_idx, val) || throw(
+            ArgumentError(
+                "Unknown state type :$val for state :$label (available: $(sname(type_net)))"
+            )
+        )
         return type_state_idx[val]
     elseif val isa Integer
-        1 <= val <= n_states(type_net) || throw(ArgumentError(
-            "State type index $val out of range 1:$(n_states(type_net)) for state :$label"))
+        1 <= val <= n_states(type_net) || throw(
+            ArgumentError(
+                "State type index $val out of range 1:$(n_states(type_net)) for state :$label"
+            )
+        )
         return Int(val)
     else
-        throw(ArgumentError(
-            "State type for :$label must be a Symbol or Int, got $(typeof(val))"))
+        throw(
+            ArgumentError(
+                "State type for :$label must be a Symbol or Int, got $(typeof(val))"
+            )
+        )
     end
 end
 
-function _resolve_state_types(state_names_list::AbstractVector{Symbol},
-                              type_net::LabelledProjectionNet,
-                              state_types)
+function _resolve_state_types(
+        state_names_list::AbstractVector{Symbol},
+        type_net::LabelledProjectionNet,
+        state_types
+    )
     nS = length(state_names_list)
     n_type_S = n_states(type_net)
     n_type_S > 0 || throw(ArgumentError("type_net must have at least one state"))
@@ -153,17 +190,25 @@ function _resolve_state_types(state_names_list::AbstractVector{Symbol},
         else
             return Int[
                 haskey(type_state_idx, sn) ? type_state_idx[sn] :
-                    throw(ArgumentError(
-                        "Cannot infer state type for :$sn with multi-state type_net " *
-                        "$(sname(type_net)); pass `state_types` explicitly"))
-                for sn in state_names_list
+                    throw(
+                        ArgumentError(
+                            "Cannot infer state type for :$sn with multi-state type_net " *
+                            "$(sname(type_net)); pass `state_types` explicitly"
+                        )
+                    )
+                    for sn in state_names_list
             ]
         end
     elseif state_types isa AbstractVector
-        length(state_types) == nS || throw(DimensionMismatch(
-            "state_types length ($(length(state_types))) must match number of states ($nS)"))
-        return Int[_resolve_single_state_type(state_types[i], type_state_idx, type_net, state_names_list[i])
-                   for i in 1:nS]
+        length(state_types) == nS || throw(
+            DimensionMismatch(
+                "state_types length ($(length(state_types))) must match number of states ($nS)"
+            )
+        )
+        return Int[
+            _resolve_single_state_type(state_types[i], type_state_idx, type_net, state_names_list[i])
+                for i in 1:nS
+        ]
     elseif state_types isa AbstractDict
         S_map = Vector{Int}(undef, nS)
         for (i, sn) in enumerate(state_names_list)
@@ -176,54 +221,80 @@ function _resolve_state_types(state_names_list::AbstractVector{Symbol},
             elseif haskey(type_state_idx, sn)
                 S_map[i] = type_state_idx[sn]
             else
-                throw(ArgumentError(
-                    "Missing state type for :$sn in state_types (type_net states: $(sname(type_net)))"))
+                throw(
+                    ArgumentError(
+                        "Missing state type for :$sn in state_types (type_net states: $(sname(type_net)))"
+                    )
+                )
             end
         end
         return S_map
     elseif state_types isa Function
-        return Int[_resolve_single_state_type(state_types(sn), type_state_idx, type_net, sn)
-                   for sn in state_names_list]
+        return Int[
+            _resolve_single_state_type(state_types(sn), type_state_idx, type_net, sn)
+                for sn in state_names_list
+        ]
     else
-        throw(ArgumentError(
-            "Unsupported state_types specification of type $(typeof(state_types))"))
+        throw(
+            ArgumentError(
+                "Unsupported state_types specification of type $(typeof(state_types))"
+            )
+        )
     end
 end
 
-function _resolve_single_transition_type(val, pn::LabelledProjectionNet, t::Int,
-                                         S_map::Vector{Int},
-                                         type_net::LabelledProjectionNet,
-                                         type_trans_by_name::Dict{Symbol, Vector{Int}})
+function _resolve_single_transition_type(
+        val, pn::LabelledProjectionNet, t::Int,
+        S_map::Vector{Int},
+        type_net::LabelledProjectionNet,
+        type_trans_by_name::Dict{Symbol, Vector{Int}}
+    )
     tn = tname(pn, t)
     if val isa Integer
-        1 <= val <= n_transitions(type_net) || throw(ArgumentError(
-            "Transition type index $val out of range 1:$(n_transitions(type_net)) for transition #$t (:$tn)"))
+        1 <= val <= n_transitions(type_net) || throw(
+            ArgumentError(
+                "Transition type index $val out of range 1:$(n_transitions(type_net)) for transition #$t (:$tn)"
+            )
+        )
         return Int(val)
     elseif val isa Symbol
         cands = get(type_trans_by_name, val, Int[])
-        isempty(cands) && throw(ArgumentError(
-            "Unknown transition type :$val for transition #$t (:$tn); " *
-            "available type transitions: $(tname(type_net))"))
+        isempty(cands) && throw(
+            ArgumentError(
+                "Unknown transition type :$val for transition #$t (:$tn); " *
+                    "available type transitions: $(tname(type_net))"
+            )
+        )
         length(cands) == 1 && return cands[1]
         # Disambiguate overloaded transition names in type_net via source/target state types
         src_types = Set(S_map[s] for s in sources(pn, t))
         tgt_types = Set(S_map[s] for s in targets(pn, t))
-        matched = Int[c for c in cands
-                      if issubset(src_types, Set(sources(type_net, c))) &&
-                         issubset(tgt_types, Set(targets(type_net, c)))]
+        matched = Int[
+            c for c in cands
+                if issubset(src_types, Set(sources(type_net, c))) &&
+                issubset(tgt_types, Set(targets(type_net, c)))
+        ]
         length(matched) == 1 && return matched[1]
-        throw(ArgumentError(
-            "Ambiguous transition type :$val for transition #$t (:$tn) in type_net"))
+        throw(
+            ArgumentError(
+                "Ambiguous transition type :$val for transition #$t (:$tn) in type_net"
+            )
+        )
     else
-        throw(ArgumentError(
-            "Transition type for #$t (:$tn) must be a Symbol or Int, got $(typeof(val))"))
+        throw(
+            ArgumentError(
+                "Transition type for #$t (:$tn) must be a Symbol or Int, got $(typeof(val))"
+            )
+        )
     end
 end
 
-function _resolve_transition_types(pn::LabelledProjectionNet,
-                                   S_map::Vector{Int},
-                                   type_net::LabelledProjectionNet,
-                                   transition_types)
+function _resolve_transition_types(
+        pn::LabelledProjectionNet,
+        S_map::Vector{Int},
+        type_net::LabelledProjectionNet,
+        transition_types
+    )
     nT = n_transitions(pn)
     type_trans_by_name = Dict{Symbol, Vector{Int}}()
     for tid in 1:n_transitions(type_net)
@@ -231,13 +302,20 @@ function _resolve_transition_types(pn::LabelledProjectionNet,
     end
 
     if transition_types === nothing
-        return Int[_resolve_single_transition_type(tname(pn, t), pn, t, S_map, type_net, type_trans_by_name)
-                   for t in 1:nT]
+        return Int[
+            _resolve_single_transition_type(tname(pn, t), pn, t, S_map, type_net, type_trans_by_name)
+                for t in 1:nT
+        ]
     elseif transition_types isa AbstractVector
-        length(transition_types) == nT || throw(DimensionMismatch(
-            "transition_types length ($(length(transition_types))) must match n_transitions(net) ($nT)"))
-        return Int[_resolve_single_transition_type(transition_types[t], pn, t, S_map, type_net, type_trans_by_name)
-                   for t in 1:nT]
+        length(transition_types) == nT || throw(
+            DimensionMismatch(
+                "transition_types length ($(length(transition_types))) must match n_transitions(net) ($nT)"
+            )
+        )
+        return Int[
+            _resolve_single_transition_type(transition_types[t], pn, t, S_map, type_net, type_trans_by_name)
+                for t in 1:nT
+        ]
     elseif transition_types isa AbstractDict
         T_map = Vector{Int}(undef, nT)
         for t in 1:nT
@@ -249,26 +327,36 @@ function _resolve_transition_types(pn::LabelledProjectionNet,
             elseif haskey(type_trans_by_name, tn)
                 tn
             else
-                throw(ArgumentError(
-                    "Missing transition type for #$t (:$tn) in transition_types " *
-                    "(available type transitions: $(tname(type_net)))"))
+                throw(
+                    ArgumentError(
+                        "Missing transition type for #$t (:$tn) in transition_types " *
+                            "(available type transitions: $(tname(type_net)))"
+                    )
+                )
             end
             T_map[t] = _resolve_single_transition_type(spec, pn, t, S_map, type_net, type_trans_by_name)
         end
         return T_map
     elseif transition_types isa Function
-        return Int[_resolve_single_transition_type(transition_types(tname(pn, t)), pn, t, S_map, type_net, type_trans_by_name)
-                   for t in 1:nT]
+        return Int[
+            _resolve_single_transition_type(transition_types(tname(pn, t)), pn, t, S_map, type_net, type_trans_by_name)
+                for t in 1:nT
+        ]
     else
-        throw(ArgumentError(
-            "Unsupported transition_types specification of type $(typeof(transition_types))"))
+        throw(
+            ArgumentError(
+                "Unsupported transition_types specification of type $(typeof(transition_types))"
+            )
+        )
     end
 end
 
-function _build_type_map(pn::LabelledProjectionNet,
-                         type_net::LabelledProjectionNet;
-                         state_types = nothing,
-                         transition_types = nothing)
+function _build_type_map(
+        pn::LabelledProjectionNet,
+        type_net::LabelledProjectionNet;
+        state_types = nothing,
+        transition_types = nothing
+    )
     S_map = _resolve_state_types(sname(pn), type_net, state_types)
     T_map = _resolve_transition_types(pn, S_map, type_net, transition_types)
 
@@ -287,10 +375,13 @@ function _build_type_map(pn::LabelledProjectionNet,
         matches = Int[et for et in incident(u_type, tt, :src_t) if subpart(u_type, et, :src_s) == ts]
         if isempty(matches)
             expected = [sname(type_net, st) for st in sources(type_net, tt)]
-            throw(ArgumentError(
-                "Transition #$t (:$(tname(pn, t))) has source state :$(sname(pn, s)) " *
-                "(typed as :$(sname(type_net, ts))), which does not match any source state " *
-                "of type transition :$(tname(type_net, tt)) (expected: $expected)"))
+            throw(
+                ArgumentError(
+                    "Transition #$t (:$(tname(pn, t))) has source state :$(sname(pn, s)) " *
+                        "(typed as :$(sname(type_net, ts))), which does not match any source state " *
+                        "of type transition :$(tname(type_net, tt)) (expected: $expected)"
+                )
+            )
         end
         k = get(src_cursor, (t, ts), 0) + 1
         src_cursor[(t, ts)] = k
@@ -309,10 +400,13 @@ function _build_type_map(pn::LabelledProjectionNet,
         matches = Int[et for et in incident(u_type, tt, :tgt_t) if subpart(u_type, et, :tgt_s) == ts]
         if isempty(matches)
             expected = [sname(type_net, st) for st in targets(type_net, tt)]
-            throw(ArgumentError(
-                "Transition #$t (:$(tname(pn, t))) has target state :$(sname(pn, s)) " *
-                "(typed as :$(sname(type_net, ts))), which does not match any target state " *
-                "of type transition :$(tname(type_net, tt)) (expected: $expected)"))
+            throw(
+                ArgumentError(
+                    "Transition #$t (:$(tname(pn, t))) has target state :$(sname(pn, s)) " *
+                        "(typed as :$(sname(type_net, ts))), which does not match any target state " *
+                        "of type transition :$(tname(type_net, tt)) (expected: $expected)"
+                )
+            )
         end
         k = get(tgt_cursor, (t, ts), 0) + 1
         tgt_cursor[(t, ts)] = k
@@ -320,8 +414,11 @@ function _build_type_map(pn::LabelledProjectionNet,
     end
 
     type_map = ACSetTransformation(u_pn, u_type; S = S_map, T = T_map, Src = Src_map, Tgt = Tgt_map)
-    is_natural(type_map) || throw(ArgumentError(
-        "Constructed typing morphism failed naturality check"))
+    is_natural(type_map) || throw(
+        ArgumentError(
+            "Constructed typing morphism failed naturality check"
+        )
+    )
     return type_map
 end
 
@@ -347,14 +444,18 @@ inferring the `Src` and `Tgt` arc components.
 - Throws `ArgumentError` if a transition's source or target state types do not match
   its assigned type transition in `type_net`.
 """
-function typed_projection_net(pn::LabelledProjectionNet,
-                              type_net::LabelledProjectionNet;
-                              state_types = nothing,
-                              transition_types = nothing,
-                              weights::AbstractVector{<:Real} = ones(Float64, n_transitions(pn)),
-                              process_names::AbstractVector{Symbol} = copy(tname(pn)))
-    type_map = _build_type_map(pn, type_net;
-        state_types = state_types, transition_types = transition_types)
+function typed_projection_net(
+        pn::LabelledProjectionNet,
+        type_net::LabelledProjectionNet;
+        state_types = nothing,
+        transition_types = nothing,
+        weights::AbstractVector{<:Real} = ones(Float64, n_transitions(pn)),
+        process_names::AbstractVector{Symbol} = copy(tname(pn))
+    )
+    type_map = _build_type_map(
+        pn, type_net;
+        state_types = state_types, transition_types = transition_types
+    )
     T = eltype(weights)
     return TypedProjectionNet{T}(pn, type_net, type_map, weights, process_names)
 end
@@ -366,10 +467,12 @@ end
 Type a [`ValuedProjectionNet`](@ref) over `type_net`, preserving its exact multi-stage,
 multi-transition topology, numeric weights, and process names.
 """
-function typed_projection_net(vnet::ValuedProjectionNet{T},
-                              type_net::LabelledProjectionNet;
-                              state_types = nothing,
-                              transition_types = nothing) where {T}
+function typed_projection_net(
+        vnet::ValuedProjectionNet{T},
+        type_net::LabelledProjectionNet;
+        state_types = nothing,
+        transition_types = nothing
+    ) where {T}
     weights = T[]
     pnames = Symbol[]
     for tn in sort!(collect(keys(vnet.transition_values)))
@@ -378,11 +481,13 @@ function typed_projection_net(vnet::ValuedProjectionNet{T},
             push!(pnames, tn)
         end
     end
-    return typed_projection_net(vnet.net, type_net;
+    return typed_projection_net(
+        vnet.net, type_net;
         state_types = state_types,
         transition_types = transition_types,
         weights = weights,
-        process_names = pnames)
+        process_names = pnames
+    )
 end
 
 # ---------------------------------------------------------------------------
@@ -409,18 +514,23 @@ For each transition type `t` in `type_net` from state type `A` to state type `B`
   - When `A == B`, identity self-transitions `s => s` with weight `1.0` are added.
   - When `A != B`, complete bipartite transitions `s_from => s_to` with weight `1.0` are added.
 """
-function stratum_network(strata::AbstractVector{Symbol},
-                         type_net::LabelledProjectionNet;
-                         coupling::AbstractDict = Dict{Symbol, Any}(),
-                         state_types = nothing)
+function stratum_network(
+        strata::AbstractVector{Symbol},
+        type_net::LabelledProjectionNet;
+        coupling::AbstractDict = Dict{Symbol, Any}(),
+        state_types = nothing
+    )
     isempty(strata) && throw(ArgumentError("at least one stratum is required"))
     allunique(strata) || throw(ArgumentError("strata must be distinct, got $(strata)"))
     n_states(type_net) > 0 || throw(ArgumentError("type_net must have at least one state"))
 
     valid_tnames = Set(tname(type_net))
     for k in keys(coupling)
-        k in valid_tnames || throw(ArgumentError(
-            "coupling given for unknown type transition :$k (available: $(tname(type_net)))"))
+        k in valid_tnames || throw(
+            ArgumentError(
+                "coupling given for unknown type transition :$k (available: $(tname(type_net)))"
+            )
+        )
     end
 
     strata_vec = collect(Symbol, strata)
@@ -443,12 +553,22 @@ function stratum_network(strata::AbstractVector{Symbol},
     T_map = Int[]
 
     for tid in 1:n_transitions(type_net)
-        tn = tname(type_net, tid)
+        tn_raw = tname(type_net, tid)
+        tn_raw isa Symbol || throw(
+            ArgumentError(
+                "stratum_network expects Symbol transition names in type_net; " *
+                    "transition #$tid has name $(repr(tn_raw))"
+            )
+        )
+        tn = tn_raw
         srcs = sources(type_net, tid)
         tgts = targets(type_net, tid)
-        (length(srcs) == 1 && length(tgts) == 1) || throw(ArgumentError(
-            "stratum_network expects 1 source and 1 target per transition in type_net; " *
-            "transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"))
+        (length(srcs) == 1 && length(tgts) == 1) || throw(
+            ArgumentError(
+                "stratum_network expects 1 source and 1 target per transition in type_net; " *
+                    "transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"
+            )
+        )
         st_src = srcs[1]
         st_tgt = tgts[1]
         src_strata = strata_by_type[st_src]
@@ -459,8 +579,11 @@ function stratum_network(strata::AbstractVector{Symbol},
         if haskey(coupling, tn)
             C = coupling[tn]
             if C isa AbstractMatrix
-                size(C) == (n_tgt, n_src) || throw(DimensionMismatch(
-                    "coupling matrix for :$tn must be $(n_tgt)×$(n_src), got $(size(C))"))
+                size(C) == (n_tgt, n_src) || throw(
+                    DimensionMismatch(
+                        "coupling matrix for :$tn must be $(n_tgt)×$(n_src), got $(size(C))"
+                    )
+                )
                 for (jf, sf) in enumerate(src_strata), (jt, st) in enumerate(tgt_strata)
                     w = C[jt, jf]
                     iszero(w) && continue
@@ -497,8 +620,11 @@ function stratum_network(strata::AbstractVector{Symbol},
                         push!(T_map, tid)
                     end
                 else
-                    throw(DimensionMismatch(
-                        "vector coupling for :$tn has length $(length(C)), incompatible with $(n_tgt)×$(n_src)"))
+                    throw(
+                        DimensionMismatch(
+                            "vector coupling for :$tn has length $(length(C)), incompatible with $(n_tgt)×$(n_src)"
+                        )
+                    )
                 end
             elseif C isa Real
                 if !iszero(C)
@@ -526,10 +652,16 @@ function stratum_network(strata::AbstractVector{Symbol},
                 src_set = Set(src_strata)
                 tgt_set = Set(tgt_strata)
                 for ((sf, st), w) in C
-                    sf in src_set || throw(ArgumentError(
-                        "Unknown source stratum :$sf for type transition :$tn"))
-                    st in tgt_set || throw(ArgumentError(
-                        "Unknown target stratum :$st for type transition :$tn"))
+                    sf in src_set || throw(
+                        ArgumentError(
+                            "Unknown source stratum :$sf for type transition :$tn"
+                        )
+                    )
+                    st in tgt_set || throw(
+                        ArgumentError(
+                            "Unknown target stratum :$st for type transition :$tn"
+                        )
+                    )
                     iszero(w) && continue
                     et = add_part!(pn, :T; tname = tn)
                     add_part!(pn, :Src; src_t = et, src_s = stratum_id[sf])
@@ -539,8 +671,11 @@ function stratum_network(strata::AbstractVector{Symbol},
                     push!(T_map, tid)
                 end
             else
-                throw(ArgumentError(
-                    "Unsupported coupling specification for :$tn of type $(typeof(C))"))
+                throw(
+                    ArgumentError(
+                        "Unsupported coupling specification for :$tn of type $(typeof(C))"
+                    )
+                )
             end
         else
             if st_src == st_tgt
@@ -567,11 +702,13 @@ function stratum_network(strata::AbstractVector{Symbol},
 
     T_w = isempty(weights_raw) ? Float64 : _valued_eltype(promote_type(map(typeof, weights_raw)...))
     weights = T_w[convert(T_w, w) for w in weights_raw]
-    return typed_projection_net(pn, type_net;
+    return typed_projection_net(
+        pn, type_net;
         state_types = S_map,
         transition_types = T_map,
         weights = weights,
-        process_names = pnames)
+        process_names = pnames
+    )
 end
 
 """
@@ -588,15 +725,20 @@ either identity coupling ``I`` (if omitted from `coupling`) or the nonzero entri
 (e.g. `[:pool => :env]`) passes non-spatial compartments through cleanly for non-Cartesian
 multi-type pullbacks so shared pools are not duplicated across patches.
 """
-function patch_network(patches::AbstractVector{Symbol},
-                       type_net::LabelledProjectionNet;
-                       coupling::AbstractDict = Dict{Symbol, Any}(),
-                       state_type::Symbol = first(sname(type_net)),
-                       extra_states = Pair{Symbol, Symbol}[])
+function patch_network(
+        patches::AbstractVector{Symbol},
+        type_net::LabelledProjectionNet;
+        coupling::AbstractDict = Dict{Symbol, Any}(),
+        state_type::Symbol = first(sname(type_net)),
+        extra_states = Pair{Symbol, Symbol}[]
+    )
     isempty(patches) && throw(ArgumentError("at least one patch is required"))
     allunique(patches) || throw(ArgumentError("patches must be distinct, got $(patches)"))
-    state_type in sname(type_net) || throw(ArgumentError(
-        "Unknown state_type :$state_type (available: $(sname(type_net)))"))
+    state_type in sname(type_net) || throw(
+        ArgumentError(
+            "Unknown state_type :$state_type (available: $(sname(type_net)))"
+        )
+    )
 
     strata = collect(Symbol, patches)
     st_types = Symbol[state_type for _ in patches]
@@ -605,10 +747,16 @@ function patch_network(patches::AbstractVector{Symbol},
     for (es_name, es_type) in extra_states
         es_sym = Symbol(es_name)
         et_sym = Symbol(es_type)
-        es_sym in seen && throw(ArgumentError(
-            "Duplicate state name :$es_sym in patches / extra_states"))
-        et_sym in sname(type_net) || throw(ArgumentError(
-            "Unknown state type :$et_sym for extra state :$es_sym (available: $(sname(type_net)))"))
+        es_sym in seen && throw(
+            ArgumentError(
+                "Duplicate state name :$es_sym in patches / extra_states"
+            )
+        )
+        et_sym in sname(type_net) || throw(
+            ArgumentError(
+                "Unknown state type :$et_sym for extra state :$es_sym (available: $(sname(type_net)))"
+            )
+        )
         push!(seen, es_sym)
         push!(strata, es_sym)
         push!(st_types, et_sym)
@@ -626,24 +774,32 @@ function _normalize_active_seasons(spec, seasons::Vector{Symbol}, season_set::Se
         throw(ArgumentError("active[:$tn] must be a Symbol or collection of Symbols, got $(typeof(spec))"))
     end
     for s in list
-        s in season_set || throw(ArgumentError(
-            "Unknown active season :$s for transition :$tn (available: $seasons)"))
+        s in season_set || throw(
+            ArgumentError(
+                "Unknown active season :$s for transition :$tn (available: $seasons)"
+            )
+        )
     end
     return list
 end
 
-function _resolve_season_weight(weights::AbstractDict, tn::Symbol, sf::Symbol,
-                                season_pos::Int, active_pos::Int,
-                                n_seasons::Int, n_active::Int, has_active::Bool,
-                                season_set::Set{Symbol})
+function _resolve_season_weight(
+        weights::AbstractDict, tn::Symbol, sf::Symbol,
+        season_pos::Int, active_pos::Int,
+        n_seasons::Int, n_active::Int, has_active::Bool,
+        season_set::Set{Symbol}
+    )
     haskey(weights, tn) || return 1.0
     wv = weights[tn]
     if wv isa Real
         return wv
     elseif wv isa AbstractDict
         for k in keys(wv)
-            k in season_set || throw(ArgumentError(
-                "Unknown season :$k in weights[:$tn]"))
+            k in season_set || throw(
+                ArgumentError(
+                    "Unknown season :$k in weights[:$tn]"
+                )
+            )
         end
         return get(wv, sf, 1.0)
     elseif wv isa AbstractVector{<:Real}
@@ -652,13 +808,19 @@ function _resolve_season_weight(weights::AbstractDict, tn::Symbol, sf::Symbol,
         elseif has_active && length(wv) == n_active
             return wv[active_pos]
         else
-            throw(DimensionMismatch(
-                "weights[:$tn] has length $(length(wv)), expected $n_seasons" *
-                (has_active ? " or $n_active" : "")))
+            throw(
+                DimensionMismatch(
+                    "weights[:$tn] has length $(length(wv)), expected $n_seasons" *
+                        (has_active ? " or $n_active" : "")
+                )
+            )
         end
     else
-        throw(ArgumentError(
-            "Unsupported weights[:$tn] specification of type $(typeof(wv))"))
+        throw(
+            ArgumentError(
+                "Unsupported weights[:$tn] specification of type $(typeof(wv))"
+            )
+        )
     end
 end
 
@@ -679,25 +841,36 @@ typed over `type_net`.
 - Optional `extra_states` (e.g. `[:pool => :env]`) carries non-seasonal compartments
   through multi-type pullbacks.
 """
-function season_cycle(seasons::AbstractVector{Symbol},
-                      type_net::LabelledProjectionNet;
-                      active::AbstractDict = Dict{Symbol, Any}(),
-                      weights::AbstractDict = Dict{Symbol, Any}(),
-                      state_type::Symbol = first(sname(type_net)),
-                      extra_states = Pair{Symbol, Symbol}[])
+function season_cycle(
+        seasons::AbstractVector{Symbol},
+        type_net::LabelledProjectionNet;
+        active::AbstractDict = Dict{Symbol, Any}(),
+        weights::AbstractDict = Dict{Symbol, Any}(),
+        state_type::Symbol = first(sname(type_net)),
+        extra_states = Pair{Symbol, Symbol}[]
+    )
     isempty(seasons) && throw(ArgumentError("at least one season is required"))
     allunique(seasons) || throw(ArgumentError("seasons must be distinct, got $(seasons)"))
-    state_type in sname(type_net) || throw(ArgumentError(
-        "Unknown state_type :$state_type (available: $(sname(type_net)))"))
+    state_type in sname(type_net) || throw(
+        ArgumentError(
+            "Unknown state_type :$state_type (available: $(sname(type_net)))"
+        )
+    )
 
     valid_tnames = Set(tname(type_net))
     for k in keys(active)
-        k in valid_tnames || throw(ArgumentError(
-            "active given for unknown type transition :$k (available: $(tname(type_net)))"))
+        k in valid_tnames || throw(
+            ArgumentError(
+                "active given for unknown type transition :$k (available: $(tname(type_net)))"
+            )
+        )
     end
     for k in keys(weights)
-        k in valid_tnames || throw(ArgumentError(
-            "weights given for unknown type transition :$k (available: $(tname(type_net)))"))
+        k in valid_tnames || throw(
+            ArgumentError(
+                "weights given for unknown type transition :$k (available: $(tname(type_net)))"
+            )
+        )
     end
 
     seasons_vec = collect(Symbol, seasons)
@@ -716,10 +889,16 @@ function season_cycle(seasons::AbstractVector{Symbol},
     for (es_name, es_type) in extra_states
         es_sym = Symbol(es_name)
         et_sym = Symbol(es_type)
-        es_sym in seen && throw(ArgumentError(
-            "Duplicate state name :$es_sym in seasons / extra_states"))
-        haskey(type_state_idx, et_sym) || throw(ArgumentError(
-            "Unknown state type :$et_sym for extra state :$es_sym (available: $(sname(type_net)))"))
+        es_sym in seen && throw(
+            ArgumentError(
+                "Duplicate state name :$es_sym in seasons / extra_states"
+            )
+        )
+        haskey(type_state_idx, et_sym) || throw(
+            ArgumentError(
+                "Unknown state type :$et_sym for extra state :$es_sym (available: $(sname(type_net)))"
+            )
+        )
         ts = type_state_idx[et_sym]
         push!(seen, es_sym)
         push!(all_states, es_sym)
@@ -738,12 +917,22 @@ function season_cycle(seasons::AbstractVector{Symbol},
     T_map = Int[]
 
     for tid in 1:n_transitions(type_net)
-        tn = tname(type_net, tid)
+        tn_raw = tname(type_net, tid)
+        tn_raw isa Symbol || throw(
+            ArgumentError(
+                "season_cycle expects Symbol transition names in type_net; " *
+                    "transition #$tid has name $(repr(tn_raw))"
+            )
+        )
+        tn = tn_raw
         srcs = sources(type_net, tid)
         tgts = targets(type_net, tid)
-        (length(srcs) == 1 && length(tgts) == 1) || throw(ArgumentError(
-            "season_cycle expects 1 source and 1 target per transition in type_net; " *
-            "transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"))
+        (length(srcs) == 1 && length(tgts) == 1) || throw(
+            ArgumentError(
+                "season_cycle expects 1 source and 1 target per transition in type_net; " *
+                    "transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"
+            )
+        )
         st_src = srcs[1]
         st_tgt = tgts[1]
 
@@ -754,8 +943,10 @@ function season_cycle(seasons::AbstractVector{Symbol},
             for (k_act, sf) in enumerate(act_seasons)
                 i = season_idx[sf]
                 st = seasons_vec[mod1(i + 1, n_seasons)]
-                w = _resolve_season_weight(weights, tn, sf, i, k_act, n_seasons,
-                                           length(act_seasons), has_act, season_set)
+                w = _resolve_season_weight(
+                    weights, tn, sf, i, k_act, n_seasons,
+                    length(act_seasons), has_act, season_set
+                )
                 iszero(w) && continue
                 et = add_part!(pn, :T; tname = tn)
                 add_part!(pn, :Src; src_t = et, src_s = state_id[sf])
@@ -768,8 +959,10 @@ function season_cycle(seasons::AbstractVector{Symbol},
             tgt_extras = extras_by_type[st_tgt]
             for (k_act, sf) in enumerate(act_seasons)
                 i = season_idx[sf]
-                w = _resolve_season_weight(weights, tn, sf, i, k_act, n_seasons,
-                                           length(act_seasons), has_act, season_set)
+                w = _resolve_season_weight(
+                    weights, tn, sf, i, k_act, n_seasons,
+                    length(act_seasons), has_act, season_set
+                )
                 iszero(w) && continue
                 for et_s in tgt_extras
                     et = add_part!(pn, :T; tname = tn)
@@ -785,8 +978,10 @@ function season_cycle(seasons::AbstractVector{Symbol},
             for (k_act, sf) in enumerate(act_seasons)
                 i = season_idx[sf]
                 st = seasons_vec[mod1(i + 1, n_seasons)]
-                w = _resolve_season_weight(weights, tn, sf, i, k_act, n_seasons,
-                                           length(act_seasons), has_act, season_set)
+                w = _resolve_season_weight(
+                    weights, tn, sf, i, k_act, n_seasons,
+                    length(act_seasons), has_act, season_set
+                )
                 iszero(w) && continue
                 for ef_s in src_extras
                     et = add_part!(pn, :T; tname = tn)
@@ -799,8 +994,11 @@ function season_cycle(seasons::AbstractVector{Symbol},
             end
         else
             w = if haskey(weights, tn)
-                weights[tn] isa Real || throw(ArgumentError(
-                    "Non-seasonal transition :$tn requires a scalar weight, got $(typeof(weights[tn]))"))
+                weights[tn] isa Real || throw(
+                    ArgumentError(
+                        "Non-seasonal transition :$tn requires a scalar weight, got $(typeof(weights[tn]))"
+                    )
+                )
                 weights[tn]
             else
                 1.0
@@ -833,11 +1031,13 @@ function season_cycle(seasons::AbstractVector{Symbol},
 
     T_w = isempty(weights_raw) ? Float64 : _valued_eltype(promote_type(map(typeof, weights_raw)...))
     w_vec = T_w[convert(T_w, w) for w in weights_raw]
-    return typed_projection_net(pn, type_net;
+    return typed_projection_net(
+        pn, type_net;
         state_types = S_map,
         transition_types = T_map,
         weights = w_vec,
-        process_names = pnames)
+        process_names = pnames
+    )
 end
 
 # ---------------------------------------------------------------------------
@@ -860,27 +1060,31 @@ Result of categorical pullback stratification ``A \\times_B C`` computed via
 - `factors::Tuple{Symbol,Symbol}`: Human-readable labels `(name_a, name_b)` of the two factors
 - `sep::String`: Separator used when composing state/transition names
 """
-struct StratificationResult{T<:Real}
+struct StratificationResult{T <: Real}
     typed::TypedProjectionNet{T}
     valued::ValuedProjectionNet{T}
     pullback_cone::Any
     proj1::ACSetTransformation
     proj2::ACSetTransformation
-    factors::Tuple{Symbol,Symbol}
+    factors::Tuple{Symbol, Symbol}
     sep::String
 end
 
 function Base.show(io::IO, res::StratificationResult{T}) where {T}
-    print(io, "StratificationResult{$T}(",
-          res.factors[1], " ×_B ", res.factors[2], ": ",
-          n_states(res.typed), " states, ",
-          n_transitions(res.typed), " transitions)")
+    return print(
+        io, "StratificationResult{$T}(",
+        res.factors[1], " ×_B ", res.factors[2], ": ",
+        n_states(res.typed), " states, ",
+        n_transitions(res.typed), " transitions)"
+    )
 end
 
-function _pullback_transition_name(a::TypedProjectionNet, b::TypedProjectionNet,
-                                   t1::Int, t2::Int;
-                                   sep::AbstractString = "_",
-                                   transition_namer = nothing)
+function _pullback_transition_name(
+        a::TypedProjectionNet, b::TypedProjectionNet,
+        t1::Int, t2::Int;
+        sep::AbstractString = "_",
+        transition_namer = nothing
+    )
     p1 = a.process_names[t1]
     p2 = b.process_names[t2]
     if transition_namer !== nothing
@@ -922,16 +1126,21 @@ The returned [`StratificationResult`](@ref) carries both the re-typed pullback n
 (`res.valued`), together with the Catlab `ACSetLimit` cone and natural projection
 morphisms `proj1`, `proj2`.
 """
-function pullback_stratify(a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
-                           sep::AbstractString = "_",
-                           name_a::Symbol = :model,
-                           name_b::Symbol = :strata,
-                           state_namer = nothing,
-                           transition_namer = nothing,
-                           collapse_identical::Bool = false) where {Ta, Tb}
-    unlabel(a.type_net) == unlabel(b.type_net) || throw(ArgumentError(
-        "Cannot stratify TypedProjectionNets over incompatible type nets: " *
-        "unlabel(a.type_net) != unlabel(b.type_net)"))
+function pullback_stratify(
+        a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
+        sep::AbstractString = "_",
+        name_a::Symbol = :model,
+        name_b::Symbol = :strata,
+        state_namer = nothing,
+        transition_namer = nothing,
+        collapse_identical::Bool = false
+    ) where {Ta, Tb}
+    unlabel(a.type_net) == unlabel(b.type_net) || throw(
+        ArgumentError(
+            "Cannot stratify TypedProjectionNets over incompatible type nets: " *
+                "unlabel(a.type_net) != unlabel(b.type_net)"
+        )
+    )
 
     cat = _pnet_cat(dom(a.type_map))
     lim = _pnet_pullback(cat, a.type_map, b.type_map)
@@ -941,7 +1150,7 @@ function pullback_stratify(a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
     @assert is_natural(π₁_raw) "Pullback projection π₁ is not natural"
     @assert is_natural(π₂_raw) "Pullback projection π₂ is not natural"
     @assert force(_pnet_compose(cat, π₁_raw, a.type_map)) ==
-            force(_pnet_compose(cat, π₂_raw, b.type_map)) "Pullback square does not commute"
+        force(_pnet_compose(cat, π₂_raw, b.type_map)) "Pullback square does not commute"
 
     # Stratum-major state ordering: (π₂[:S](s), π₁[:S](s))
     nS = nparts(P_raw, :S)
@@ -970,8 +1179,10 @@ function pullback_stratify(a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
     for raw_t in 1:nT
         t1 = π₁_raw[:T](raw_t)
         t2 = π₂_raw[:T](raw_t)
-        raw_labels[raw_t] = _pullback_transition_name(a, b, t1, t2;
-            sep = sep, transition_namer = transition_namer)
+        raw_labels[raw_t] = _pullback_transition_name(
+            a, b, t1, t2;
+            sep = sep, transition_namer = transition_namer
+        )
     end
     t_order = sort(collect(1:nT); by = rt -> (raw_labels[rt], π₂_raw[:T](rt), π₁_raw[:T](rt)))
 
@@ -1034,25 +1245,32 @@ function pullback_stratify(a::TypedProjectionNet{Ta}, b::TypedProjectionNet{Tb};
     valued_P = ValuedProjectionNet{T_out}(valued_net, copy(p_snames), tv)
 
     return StratificationResult{T_out}(
-        typed_P, valued_P, lim, proj1, proj2, (name_a, name_b), String(sep))
+        typed_P, valued_P, lim, proj1, proj2, (name_a, name_b), String(sep)
+    )
 end
 
-function pullback_stratify(res::StratificationResult, b::TypedProjectionNet;
-                           name_a::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]),
-                           kwargs...)
+function pullback_stratify(
+        res::StratificationResult, b::TypedProjectionNet;
+        name_a::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]),
+        kwargs...
+    )
     return pullback_stratify(res.typed, b; name_a = name_a, kwargs...)
 end
 
-function pullback_stratify(a::TypedProjectionNet, res::StratificationResult;
-                           name_b::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]),
-                           kwargs...)
+function pullback_stratify(
+        a::TypedProjectionNet, res::StratificationResult;
+        name_b::Symbol = Symbol(res.factors[1], :_x_, res.factors[2]),
+        kwargs...
+    )
     return pullback_stratify(a, res.typed; name_b = name_b, kwargs...)
 end
 
-function pullback_stratify(a::StratificationResult, b::StratificationResult;
-                           name_a::Symbol = Symbol(a.factors[1], :_x_, a.factors[2]),
-                           name_b::Symbol = Symbol(b.factors[1], :_x_, b.factors[2]),
-                           kwargs...)
+function pullback_stratify(
+        a::StratificationResult, b::StratificationResult;
+        name_a::Symbol = Symbol(a.factors[1], :_x_, a.factors[2]),
+        name_b::Symbol = Symbol(b.factors[1], :_x_, b.factors[2]),
+        kwargs...
+    )
     return pullback_stratify(a.typed, b.typed; name_a = name_a, name_b = name_b, kwargs...)
 end
 
@@ -1148,12 +1366,15 @@ double-dispersal) and commuting with stratify-then-lag up to the canonical
 `(patch, lag, stage) ↦ (lag, patch, stage)` swap permutation even for lossy dispersal
 (``\\rho(D) < 1``).
 """
-function lag_expand_typed(vnet::ValuedProjectionNet,
-                          lag_assignment::AbstractDict{Symbol, <:Integer};
-                          type_net::LabelledProjectionNet = LabelledProjectionNet(
-                              [:stage],
-                              :demographic => (:stage => :stage),
-                              :memory_shift => (:stage => :stage)))
+function lag_expand_typed(
+        vnet::ValuedProjectionNet,
+        lag_assignment::AbstractDict{Symbol, <:Integer};
+        type_net::LabelledProjectionNet = LabelledProjectionNet(
+            [:stage],
+            :demographic => (:stage => :stage),
+            :memory_shift => (:stage => :stage)
+        )
+    )
     lag_dict = Dict{Symbol, Int}(k => Int(v) for (k, v) in lag_assignment)
     lagged = lag_expand(vnet, lag_dict)
 

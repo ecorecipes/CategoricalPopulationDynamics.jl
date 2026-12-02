@@ -18,20 +18,29 @@ function _default_port_apply(kind::Symbol)
     if kind === :remove || kind === :harvest
         return function (u_target::AbstractVector{<:Real}, level::Real)
             f = Float64(level)
-            (isfinite(f) && 0.0 <= f <= 1.0) || throw(ArgumentError(
-                "ManagementPort(:$kind) level must be a finite fraction in [0, 1], got $level"))
+            (isfinite(f) && 0.0 <= f <= 1.0) || throw(
+                ArgumentError(
+                    "ManagementPort(:$kind) level must be a finite fraction in [0, 1], got $level"
+                )
+            )
             return (1.0 - f) .* Float64.(u_target)
         end
     elseif kind === :press
         return function (u_target::AbstractVector{<:Real}, level::Real)
             f = Float64(level)
-            (isfinite(f) && f >= 0.0) || throw(ArgumentError(
-                "ManagementPort(:press) level must be a finite nonnegative hazard intensity >= 0, got $level"))
+            (isfinite(f) && f >= 0.0) || throw(
+                ArgumentError(
+                    "ManagementPort(:press) level must be a finite nonnegative hazard intensity >= 0, got $level"
+                )
+            )
             return exp(-f) .* Float64.(u_target)
         end
     else
-        throw(ArgumentError(
-            "ManagementPort with kind = :$kind requires an explicit `apply` function"))
+        throw(
+            ArgumentError(
+                "ManagementPort with kind = :$kind requires an explicit `apply` function"
+            )
+        )
     end
 end
 
@@ -62,27 +71,37 @@ struct ManagementPort
     target_stages::Vector{Symbol}
     apply::Function
 
-    function ManagementPort(name::Symbol, kind::Symbol, target_species::Symbol,
-                            target_stages::AbstractVector{Symbol}, apply::Function)
-        kind in VALID_MANAGEMENT_PORT_KINDS || throw(ArgumentError(
-            "ManagementPort kind must be one of $(VALID_MANAGEMENT_PORT_KINDS), got :$kind"))
+    function ManagementPort(
+            name::Symbol, kind::Symbol, target_species::Symbol,
+            target_stages::AbstractVector{Symbol}, apply::Function
+        )
+        kind in VALID_MANAGEMENT_PORT_KINDS || throw(
+            ArgumentError(
+                "ManagementPort kind must be one of $(VALID_MANAGEMENT_PORT_KINDS), got :$kind"
+            )
+        )
         return new(name, kind, target_species, collect(Symbol, target_stages), apply)
     end
 end
 
-function ManagementPort(name::Symbol, kind::Symbol, target_species::Symbol;
-                        target_stages::AbstractVector{Symbol} = Symbol[],
-                        apply::Union{Nothing, Function} = nothing)
-    kind in VALID_MANAGEMENT_PORT_KINDS || throw(ArgumentError(
-        "ManagementPort kind must be one of $(VALID_MANAGEMENT_PORT_KINDS), got :$kind"))
+function ManagementPort(
+        name::Symbol, kind::Symbol, target_species::Symbol;
+        target_stages::AbstractVector{Symbol} = Symbol[],
+        apply::Union{Nothing, Function} = nothing
+    )
+    kind in VALID_MANAGEMENT_PORT_KINDS || throw(
+        ArgumentError(
+            "ManagementPort kind must be one of $(VALID_MANAGEMENT_PORT_KINDS), got :$kind"
+        )
+    )
     fn = apply === nothing ? _default_port_apply(kind) : apply
     return ManagementPort(name, kind, target_species, target_stages, fn)
 end
 
 function Base.show(io::IO, p::ManagementPort)
     tgt = isempty(p.target_stages) ? ":$(p.target_species)" :
-          "(:$(p.target_species), $(p.target_stages))"
-    print(io, "ManagementPort(:", p.name, ", kind=:", p.kind, ", target=", tgt, ")")
+        "(:$(p.target_species), $(p.target_stages))"
+    return print(io, "ManagementPort(:", p.name, ", kind=:", p.kind, ", target=", tgt, ")")
 end
 
 """
@@ -110,25 +129,34 @@ IndicatorPort(name::Symbol, species::Symbol) =
     IndicatorPort(name, species, snap -> sum(snap.species_state))
 
 function Base.show(io::IO, p::IndicatorPort)
-    print(io, "IndicatorPort(:", p.name, ", species=:", p.species, ")")
+    return print(io, "IndicatorPort(:", p.name, ", species=:", p.species, ")")
 end
 
 function _validate_management_port(c::OpenCommunity, p::ManagementPort)
-    p.target_species in c.names || throw(ArgumentError(
-        "ManagementPort :$(p.name) targets unknown species :$(p.target_species) (available: $(c.names))"))
+    p.target_species in c.names || throw(
+        ArgumentError(
+            "ManagementPort :$(p.name) targets unknown species :$(p.target_species) (available: $(c.names))"
+        )
+    )
     if !isempty(p.target_stages)
         groups = c.system[p.target_species].groups
         for st in p.target_stages
-            haskey(groups, st) || throw(ArgumentError(
-                "ManagementPort :$(p.name) targets unknown stage/group :$st of species :$(p.target_species)"))
+            haskey(groups, st) || throw(
+                ArgumentError(
+                    "ManagementPort :$(p.name) targets unknown stage/group :$st of species :$(p.target_species)"
+                )
+            )
         end
     end
     return nothing
 end
 
 function _validate_indicator_port(c::OpenCommunity, p::IndicatorPort)
-    (p.species in c.names || p.species === :community || p.species === :all) || throw(ArgumentError(
-        "IndicatorPort :$(p.name) references unknown species :$(p.species) (available: $(c.names), :community, :all)"))
+    (p.species in c.names || p.species === :community || p.species === :all) || throw(
+        ArgumentError(
+            "IndicatorPort :$(p.name) references unknown species :$(p.species) (available: $(c.names), :community, :all)"
+        )
+    )
     return nothing
 end
 
@@ -146,15 +174,23 @@ struct ManagedOpenCommunity
     management_ports::Vector{ManagementPort}
     indicator_ports::Vector{IndicatorPort}
 
-    function ManagedOpenCommunity(community::OpenCommunity,
-                                  mports::AbstractVector{ManagementPort},
-                                  iports::AbstractVector{IndicatorPort})
+    function ManagedOpenCommunity(
+            community::OpenCommunity,
+            mports::AbstractVector{ManagementPort},
+            iports::AbstractVector{IndicatorPort}
+        )
         mv = collect(ManagementPort, mports)
         iv = collect(IndicatorPort, iports)
-        allunique(p.name for p in mv) || throw(ArgumentError(
-            "ManagementPort names must be unique, got $([p.name for p in mv])"))
-        allunique(p.name for p in iv) || throw(ArgumentError(
-            "IndicatorPort names must be unique, got $([p.name for p in iv])"))
+        allunique(p.name for p in mv) || throw(
+            ArgumentError(
+                "ManagementPort names must be unique, got $([p.name for p in mv])"
+            )
+        )
+        allunique(p.name for p in iv) || throw(
+            ArgumentError(
+                "IndicatorPort names must be unique, got $([p.name for p in iv])"
+            )
+        )
         for p in mv
             _validate_management_port(community, p)
         end
@@ -171,15 +207,19 @@ end
 
 Attach typed [`ManagementPort`](@ref)s and [`IndicatorPort`](@ref)s to an [`OpenCommunity`](@ref).
 """
-function with_management_ports(c::OpenCommunity,
-                               mports::AbstractVector{ManagementPort},
-                               iports::AbstractVector{IndicatorPort} = IndicatorPort[])
+function with_management_ports(
+        c::OpenCommunity,
+        mports::AbstractVector{ManagementPort},
+        iports::AbstractVector{IndicatorPort} = IndicatorPort[]
+    )
     return ManagedOpenCommunity(c, mports, iports)
 end
 
-function with_management_ports(c::OpenCommunity;
-                               management::AbstractVector{ManagementPort} = ManagementPort[],
-                               indicators::AbstractVector{IndicatorPort} = IndicatorPort[])
+function with_management_ports(
+        c::OpenCommunity;
+        management::AbstractVector{ManagementPort} = ManagementPort[],
+        indicators::AbstractVector{IndicatorPort} = IndicatorPort[]
+    )
     return ManagedOpenCommunity(c, management, indicators)
 end
 
@@ -205,19 +245,23 @@ system(mc::ManagedOpenCommunity) = system(mc.community)
 Base.length(mc::ManagedOpenCommunity) = length(mc.community)
 
 function Base.show(io::IO, mc::ManagedOpenCommunity)
-    print(io, "ManagedOpenCommunity(", join(species_names(mc), ", "),
-          "; pools = [", join(pool_names(mc), ", "),
-          "], management = [", join([p.name for p in mc.management_ports], ", "),
-          "], indicators = [", join([p.name for p in mc.indicator_ports], ", "), "])")
+    return print(
+        io, "ManagedOpenCommunity(", join(species_names(mc), ", "),
+        "; pools = [", join(pool_names(mc), ", "),
+        "], management = [", join([p.name for p in mc.management_ports], ", "),
+        "], indicators = [", join([p.name for p in mc.indicator_ports], ", "), "])"
+    )
 end
 
 _as_managed(mc::ManagedOpenCommunity) = mc
 _as_managed(c::OpenCommunity) = ManagedOpenCommunity(c, ManagementPort[], IndicatorPort[])
 
-function _collect_composed_ports(components::AbstractVector{ManagedOpenCommunity},
-                                 extra_management::AbstractVector{ManagementPort},
-                                 extra_indicators::AbstractVector{IndicatorPort},
-                                 prefix_ports::Bool)
+function _collect_composed_ports(
+        components::AbstractVector{ManagedOpenCommunity},
+        extra_management::AbstractVector{ManagementPort},
+        extra_indicators::AbstractVector{IndicatorPort},
+        prefix_ports::Bool
+    )
     mports = ManagementPort[]
     iports = IndicatorPort[]
     seen_m = Set{Symbol}()
@@ -230,14 +274,19 @@ function _collect_composed_ports(components::AbstractVector{ManagedOpenCommunity
                 if prefix_ports
                     pname = Symbol(p.target_species, :_, p.name)
                 else
-                    throw(ArgumentError(
-                        "Duplicate ManagementPort name :$pname across composed communities; " *
-                        "rename the port or pass `prefix_ports = true`"))
+                    throw(
+                        ArgumentError(
+                            "Duplicate ManagementPort name :$pname across composed communities; " *
+                                "rename the port or pass `prefix_ports = true`"
+                        )
+                    )
                 end
             end
             push!(seen_m, pname)
-            push!(mports, pname === p.name ? p :
-                  ManagementPort(pname, p.kind, p.target_species, p.target_stages, p.apply))
+            push!(
+                mports, pname === p.name ? p :
+                    ManagementPort(pname, p.kind, p.target_species, p.target_stages, p.apply)
+            )
         end
         for p in mc.indicator_ports
             pname = p.name
@@ -245,14 +294,19 @@ function _collect_composed_ports(components::AbstractVector{ManagedOpenCommunity
                 if prefix_ports
                     pname = Symbol(p.species, :_, p.name)
                 else
-                    throw(ArgumentError(
-                        "Duplicate IndicatorPort name :$pname across composed communities; " *
-                        "rename the port or pass `prefix_ports = true`"))
+                    throw(
+                        ArgumentError(
+                            "Duplicate IndicatorPort name :$pname across composed communities; " *
+                                "rename the port or pass `prefix_ports = true`"
+                        )
+                    )
                 end
             end
             push!(seen_i, pname)
-            push!(iports, pname === p.name ? p :
-                  IndicatorPort(pname, p.species, p.measure))
+            push!(
+                iports, pname === p.name ? p :
+                    IndicatorPort(pname, p.species, p.measure)
+            )
         end
     end
 
@@ -276,21 +330,25 @@ an undirected wiring diagram `d` (or by shared pool names via [`community`](@ref
 preserving every component's [`ManagementPort`](@ref)s and [`IndicatorPort`](@ref)s and
 optionally attaching composite-level `extra_management` and `extra_indicators`.
 """
-function compose_managed(d::UndirectedWiringDiagram,
-                         components::AbstractVector;
-                         extra_management::AbstractVector{ManagementPort} = ManagementPort[],
-                         extra_indicators::AbstractVector{IndicatorPort} = IndicatorPort[],
-                         prefix_ports::Bool = false)
+function compose_managed(
+        d::UndirectedWiringDiagram,
+        components::AbstractVector;
+        extra_management::AbstractVector{ManagementPort} = ManagementPort[],
+        extra_indicators::AbstractVector{IndicatorPort} = IndicatorPort[],
+        prefix_ports::Bool = false
+    )
     managed_comps = ManagedOpenCommunity[_as_managed(c) for c in components]
     composed_comm = compose(d, OpenCommunity[mc.community for mc in managed_comps])
     mports, iports = _collect_composed_ports(managed_comps, extra_management, extra_indicators, prefix_ports)
     return ManagedOpenCommunity(composed_comm, mports, iports)
 end
 
-function compose_managed(components::Union{ManagedOpenCommunity, OpenCommunity}...;
-                         extra_management::AbstractVector{ManagementPort} = ManagementPort[],
-                         extra_indicators::AbstractVector{IndicatorPort} = IndicatorPort[],
-                         prefix_ports::Bool = false)
+function compose_managed(
+        components::Union{ManagedOpenCommunity, OpenCommunity}...;
+        extra_management::AbstractVector{ManagementPort} = ManagementPort[],
+        extra_indicators::AbstractVector{IndicatorPort} = IndicatorPort[],
+        prefix_ports::Bool = false
+    )
     isempty(components) && throw(ArgumentError("compose_managed requires at least one component"))
     managed_comps = ManagedOpenCommunity[_as_managed(c) for c in components]
     composed_comm = community((mc.community for mc in managed_comps)...)
@@ -305,23 +363,31 @@ end
 function derivation_ledger(mc::ManagedOpenCommunity; name::Union{Nothing, Symbol} = nothing)
     base = derivation_ledger(mc.community; name = name)
     model_name = base.model_name
-    m_summary = [Dict{Symbol, Any}(:name => p.name, :kind => p.kind,
-                                   :target_species => p.target_species,
-                                   :target_stages => copy(p.target_stages))
-                 for p in mc.management_ports]
-    i_summary = [Dict{Symbol, Any}(:name => p.name, :species => p.species)
-                 for p in mc.indicator_ports]
+    m_summary = [
+        Dict{Symbol, Any}(
+            :name => p.name, :kind => p.kind,
+            :target_species => p.target_species,
+            :target_stages => copy(p.target_stages)
+        )
+            for p in mc.management_ports
+    ]
+    i_summary = [
+        Dict{Symbol, Any}(:name => p.name, :species => p.species)
+            for p in mc.indicator_ports
+    ]
     witness = Dict{Symbol, Any}(
         :management_ports => m_summary,
         :indicator_ports => i_summary,
         :n_management_ports => length(mc.management_ports),
         :n_indicator_ports => length(mc.indicator_ports),
     )
-    ev = DerivationEvent(:intervene, model_name;
+    ev = DerivationEvent(
+        :intervene, model_name;
         inputs = Symbol[p.name for p in mc.management_ports],
         witness = witness,
         verification = :checked_runtime,
-        note = "ManagedOpenCommunity with $(length(mc.management_ports)) management port(s) and $(length(mc.indicator_ports)) indicator port(s)")
+        note = "ManagedOpenCommunity with $(length(mc.management_ports)) management port(s) and $(length(mc.indicator_ports)) indicator port(s)"
+    )
     out = record_event(base, ev)
     meta = copy(out.metadata)
     meta[:type] = :ManagedOpenCommunity
@@ -348,32 +414,49 @@ function _port_indices(c::OpenCommunity, p::ManagementPort)
     return block[unique(idx)]
 end
 
-function _apply_management_port(p::ManagementPort, u_full::Vector{Float64},
-                                idx::Vector{Int}, level)
+function _apply_management_port(
+        p::ManagementPort, u_full::Vector{Float64},
+        idx::Vector{Int}, level
+    )
     u_sub = u_full[idx]
     if applicable(p.apply, u_sub, level)
         out = collect(Float64, p.apply(u_sub, level))
-        length(out) == length(idx) || throw(DimensionMismatch(
-            "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(idx))"))
-        all(isfinite, out) || throw(ArgumentError(
-            "ManagementPort :$(p.name) returned non-finite state values"))
+        length(out) == length(idx) || throw(
+            DimensionMismatch(
+                "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(idx))"
+            )
+        )
+        all(isfinite, out) || throw(
+            ArgumentError(
+                "ManagementPort :$(p.name) returned non-finite state values"
+            )
+        )
         u_next = copy(u_full)
         u_next[idx] = out
         return u_next
     elseif applicable(p.apply, u_full, idx, level)
         out = collect(Float64, p.apply(copy(u_full), idx, level))
-        length(out) == length(u_full) || throw(DimensionMismatch(
-            "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(u_full))"))
-        all(isfinite, out) || throw(ArgumentError(
-            "ManagementPort :$(p.name) returned non-finite state values"))
+        length(out) == length(u_full) || throw(
+            DimensionMismatch(
+                "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(u_full))"
+            )
+        )
+        all(isfinite, out) || throw(
+            ArgumentError(
+                "ManagementPort :$(p.name) returned non-finite state values"
+            )
+        )
         return out
     elseif level isa Bool
         if !level
             return copy(u_full)
         elseif applicable(p.apply, u_sub)
             out = collect(Float64, p.apply(u_sub))
-            length(out) == length(idx) || throw(DimensionMismatch(
-                "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(idx))"))
+            length(out) == length(idx) || throw(
+                DimensionMismatch(
+                    "ManagementPort :$(p.name) returned $(length(out)) entries, expected $(length(idx))"
+                )
+            )
             u_next = copy(u_full)
             u_next[idx] = out
             return u_next
@@ -382,12 +465,16 @@ function _apply_management_port(p::ManagementPort, u_full::Vector{Float64},
     throw(MethodError(p.apply, (u_sub, level)))
 end
 
-function _evaluate_indicator(p::IndicatorPort, c::OpenCommunity,
-                             u::Vector{Float64}, pools, env,
-                             step_removed::Vector{Float64}, step::Int)
+function _evaluate_indicator(
+        p::IndicatorPort, c::OpenCommunity,
+        u::Vector{Float64}, pools, env,
+        step_removed::Vector{Float64}, step::Int
+    )
     sp_vec = (p.species === :community || p.species === :all) ? copy(u) : copy(u[c.layout[p.species]])
-    snap = (state = u, species_state = sp_vec, pools = pools, env = env,
-            removed = step_removed, step = step)
+    snap = (
+        state = u, species_state = sp_vec, pools = pools, env = env,
+        removed = step_removed, step = step,
+    )
     if applicable(p.measure, snap)
         return p.measure(snap)
     elseif applicable(p.measure, sp_vec, pools)
@@ -408,8 +495,11 @@ function _normalize_action_payload(payload, valid_ports::Set{Symbol})
     elseif payload isa Pair
         (payload,)
     else
-        throw(ArgumentError(
-            "Action payload must be a NamedTuple, Dict, Pair, or nothing; got $(typeof(payload))"))
+        throw(
+            ArgumentError(
+                "Action payload must be a NamedTuple, Dict, Pair, or nothing; got $(typeof(payload))"
+            )
+        )
     end
     levels = Dict{Symbol, Any}()
     steps_spec = nothing
@@ -418,8 +508,11 @@ function _normalize_action_payload(payload, valid_ports::Set{Symbol})
         if k === :steps && !(k in valid_ports)
             steps_spec = v
         else
-            k in valid_ports || throw(ArgumentError(
-                "Action references unknown ManagementPort :$k (available: $(sort!(collect(valid_ports))))"))
+            k in valid_ports || throw(
+                ArgumentError(
+                    "Action references unknown ManagementPort :$k (available: $(sort!(collect(valid_ports))))"
+                )
+            )
             levels[k] = v
         end
     end
@@ -439,8 +532,11 @@ function _normalize_actions(actions, valid_ports::Set{Symbol})
             Pair{Symbol, Any}[Symbol(:action_, i) => x for (i, x) in enumerate(actions)]
         end
     else
-        throw(ArgumentError(
-            "actions must be a Vector of Pairs, NamedTuple, Dict, or Vector of payloads; got $(typeof(actions))"))
+        throw(
+            ArgumentError(
+                "actions must be a Vector of Pairs, NamedTuple, Dict, or Vector of payloads; got $(typeof(actions))"
+            )
+        )
     end
     isempty(raw_pairs) && throw(ArgumentError("actions must be non-empty"))
     labels = Symbol[first(p) for p in raw_pairs]
@@ -455,8 +551,11 @@ end
 
 function _resolve_rollout_envs(horizon::Int, parameters, env, envs)
     if envs !== nothing
-        length(envs) >= horizon || throw(DimensionMismatch(
-            "envs has length $(length(envs)), shorter than horizon = $horizon"))
+        length(envs) >= horizon || throw(
+            DimensionMismatch(
+                "envs has length $(length(envs)), shorter than horizon = $horizon"
+            )
+        )
         base_envs = Any[envs[t] for t in 1:horizon]
     else
         base = env !== nothing ? env : parameters
@@ -473,9 +572,11 @@ function _resolve_rollout_envs(horizon::Int, parameters, env, envs)
     return base_envs
 end
 
-function _rollout_single(mc::ManagedOpenCommunity, u0_vec::Vector{Float64},
-                         port_levels::Dict{Symbol, Any}, steps_spec,
-                         step_envs::AbstractVector, horizon::Int)
+function _rollout_single(
+        mc::ManagedOpenCommunity, u0_vec::Vector{Float64},
+        port_levels::Dict{Symbol, Any}, steps_spec,
+        step_envs::AbstractVector, horizon::Int
+    )
     c = mc.community
     n_state = length(c)
     active_steps = steps_spec === nothing ? (1:horizon) : steps_spec
@@ -519,12 +620,15 @@ function _rollout_single(mc::ManagedOpenCommunity, u0_vec::Vector{Float64},
         u = u_next
     end
 
-    ind_nt = NamedTuple{Tuple(iport_names)}(Tuple(
-        begin
-            vals = ind_series[nm]
-            all(v -> v isa Real, vals) ? Float64[Float64(v) for v in vals] : vals
-        end
-        for nm in iport_names))
+    ind_nt = NamedTuple{Tuple(iport_names)}(
+        Tuple(
+            begin
+                vals = ind_series[nm]
+                all(v -> v isa Real, vals) ? Float64[Float64(v) for v in vals] : vals
+            end
+                for nm in iport_names
+        )
+    )
     term_nt = NamedTuple{Tuple(iport_names)}(Tuple(ind_nt[nm][end] for nm in iport_names))
     return (states = states, removed = removed, indicators = ind_nt, terminal_indicators = term_nt)
 end
@@ -551,11 +655,13 @@ Returns a `NamedTuple` with fields:
 - `terminal_indicators::NamedTuple`: per-action `NamedTuple` of indicator values at `t = horizon`
 - `ledger::ResilienceCore.ModelLedger`: provenance ledger recording the rollout
 """
-function rollout_outcomes(mc::ManagedOpenCommunity, u0, actions;
-                          horizon::Int = 5,
-                          parameters = nothing,
-                          env = nothing,
-                          envs = nothing)
+function rollout_outcomes(
+        mc::ManagedOpenCommunity, u0, actions;
+        horizon::Int = 5,
+        parameters = nothing,
+        env = nothing,
+        envs = nothing
+    )
     horizon >= 1 || throw(ArgumentError("horizon must be >= 1, got $horizon"))
     u0_vec = state_vector(mc.community, u0)
     valid_ports = Set{Symbol}(p.name for p in mc.management_ports)
@@ -577,7 +683,8 @@ function rollout_outcomes(mc::ManagedOpenCommunity, u0, actions;
     end
 
     base_ledger = derivation_ledger(mc)
-    ev = DerivationEvent(:rollout, base_ledger.model_name;
+    ev = DerivationEvent(
+        :rollout, base_ledger.model_name;
         inputs = action_labels,
         witness = Dict{Symbol, Any}(
             :actions => action_labels,
@@ -588,7 +695,8 @@ function rollout_outcomes(mc::ManagedOpenCommunity, u0, actions;
             :n_states => length(mc.community),
         ),
         verification = :checked_runtime,
-        note = "Finite-horizon rollout over $(length(action_labels)) action(s) for horizon=$horizon")
+        note = "Finite-horizon rollout over $(length(action_labels)) action(s) for horizon=$horizon"
+    )
     ledger = record_event(base_ledger, ev)
 
     key_tup = Tuple(action_labels)
@@ -611,10 +719,10 @@ function _normalize_state_samples(c::OpenCommunity, item)
     # Single flat numeric state vector
     if item isa AbstractVector{<:Real}
         return Vector{Float64}[state_vector(c, item)]
-    # Single species => stages pair list
+        # Single species => stages pair list
     elseif item isa AbstractVector{<:Pair}
         return Vector{Float64}[state_vector(c, item)]
-    # Ensemble of state samples inside one bin
+        # Ensemble of state samples inside one bin
     elseif item isa AbstractVector || item isa Tuple
         isempty(item) && throw(ArgumentError("state bin sample list must be non-empty"))
         return Vector{Float64}[state_vector(c, x) for x in item]
@@ -625,12 +733,15 @@ end
 
 function _parse_state_bins(c::OpenCommunity, state_bins, classify)
     if state_bins isa NamedTuple &&
-       (haskey(state_bins, :labels) || haskey(state_bins, :states)) &&
-       (haskey(state_bins, :samples) || haskey(state_bins, :representatives))
+            (haskey(state_bins, :labels) || haskey(state_bins, :states)) &&
+            (haskey(state_bins, :samples) || haskey(state_bins, :representatives))
         labels = Symbol[Symbol(s) for s in (haskey(state_bins, :labels) ? state_bins.labels : state_bins.states)]
         raw_samples = haskey(state_bins, :samples) ? state_bins.samples : state_bins.representatives
-        length(labels) == length(raw_samples) || throw(DimensionMismatch(
-            "state_bins labels ($(length(labels))) and samples ($(length(raw_samples))) must have equal length"))
+        length(labels) == length(raw_samples) || throw(
+            DimensionMismatch(
+                "state_bins labels ($(length(labels))) and samples ($(length(raw_samples))) must have equal length"
+            )
+        )
         bin_samples = [_normalize_state_samples(c, s) for s in raw_samples]
         clf = classify !== nothing ? classify : get(state_bins, :classify, nothing)
     else
@@ -641,9 +752,12 @@ function _parse_state_bins(c::OpenCommunity, state_bins, classify)
         elseif state_bins isa AbstractVector && all(x -> x isa Pair, state_bins)
             Pair{Symbol, Any}[Symbol(first(x)) => last(x) for x in state_bins]
         else
-            throw(ArgumentError(
-                "state_bins must be a Vector of `label => state(s)` Pairs, a NamedTuple, a Dict, " *
-                "or `(labels=..., samples=..., classify=...)`; got $(typeof(state_bins))"))
+            throw(
+                ArgumentError(
+                    "state_bins must be a Vector of `label => state(s)` Pairs, a NamedTuple, a Dict, " *
+                        "or `(labels=..., samples=..., classify=...)`; got $(typeof(state_bins))"
+                )
+            )
         end
         isempty(raw_pairs) && throw(ArgumentError("state_bins must be non-empty"))
         labels = Symbol[first(p) for p in raw_pairs]
@@ -663,16 +777,25 @@ function _parse_state_bins(c::OpenCommunity, state_bins, classify)
         function (u)
             res = clf(u)
             if res isa Integer
-                (1 <= res <= length(labels)) || throw(ArgumentError(
-                    "classify returned bin index $res outside 1:$(length(labels))"))
+                (1 <= res <= length(labels)) || throw(
+                    ArgumentError(
+                        "classify returned bin index $res outside 1:$(length(labels))"
+                    )
+                )
                 return Int(res)
             elseif res isa Symbol
-                haskey(label_to_idx, res) || throw(ArgumentError(
-                    "classify returned unknown bin label :$res (available: $labels)"))
+                haskey(label_to_idx, res) || throw(
+                    ArgumentError(
+                        "classify returned unknown bin label :$res (available: $labels)"
+                    )
+                )
                 return label_to_idx[res]
             else
-                throw(ArgumentError(
-                    "classify must return an Int bin index or Symbol label, got $(typeof(res))"))
+                throw(
+                    ArgumentError(
+                        "classify must return an Int bin index or Symbol label, got $(typeof(res))"
+                    )
+                )
             end
         end
     end
@@ -680,17 +803,25 @@ function _parse_state_bins(c::OpenCommunity, state_bins, classify)
     return labels, bin_samples, classifier
 end
 
-function _extract_sample_reward(mc::ManagedOpenCommunity, rollout_res,
-                                reward_indicator::Union{Nothing, Symbol},
-                                reward_fn)
+function _extract_sample_reward(
+        mc::ManagedOpenCommunity, rollout_res,
+        reward_indicator::Union{Nothing, Symbol},
+        reward_fn
+    )
     if reward_fn !== nothing
         return Float64(reward_fn(rollout_res))
     elseif reward_indicator !== nothing
-        haskey(rollout_res.terminal_indicators, reward_indicator) || throw(ArgumentError(
-            "Unknown reward_indicator :$reward_indicator (available: $(keys(rollout_res.terminal_indicators)))"))
+        haskey(rollout_res.terminal_indicators, reward_indicator) || throw(
+            ArgumentError(
+                "Unknown reward_indicator :$reward_indicator (available: $(keys(rollout_res.terminal_indicators)))"
+            )
+        )
         val = rollout_res.terminal_indicators[reward_indicator]
-        val isa Real || throw(ArgumentError(
-            "reward_indicator :$reward_indicator returned non-numeric value $(repr(val)); pass `reward_fn` instead"))
+        val isa Real || throw(
+            ArgumentError(
+                "reward_indicator :$reward_indicator returned non-numeric value $(repr(val)); pass `reward_fn` instead"
+            )
+        )
         return Float64(val)
     elseif !isempty(mc.indicator_ports)
         first_name = first(mc.indicator_ports).name
@@ -729,14 +860,16 @@ Returns a `NamedTuple` with fields:
 - `horizon::Int`: rollout step horizon per transition
 - `ledger::ResilienceCore.ModelLedger`: provenance ledger recording the kernel discretization
 """
-function discretize_rollout_kernels(mc::ManagedOpenCommunity, state_bins, actions;
-                                    horizon::Int = 1,
-                                    parameters = nothing,
-                                    env = nothing,
-                                    envs = nothing,
-                                    classify = nothing,
-                                    reward_indicator::Union{Nothing, Symbol} = nothing,
-                                    reward_fn = nothing)
+function discretize_rollout_kernels(
+        mc::ManagedOpenCommunity, state_bins, actions;
+        horizon::Int = 1,
+        parameters = nothing,
+        env = nothing,
+        envs = nothing,
+        classify = nothing,
+        reward_indicator::Union{Nothing, Symbol} = nothing,
+        reward_fn = nothing
+    )
     horizon >= 1 || throw(ArgumentError("horizon must be >= 1, got $horizon"))
     state_labels, bin_samples, classifier = _parse_state_bins(mc.community, state_bins, classify)
     valid_ports = Set{Symbol}(p.name for p in mc.management_ports)
@@ -769,7 +902,8 @@ function discretize_rollout_kernels(mc::ManagedOpenCommunity, state_bins, action
     end
 
     base_ledger = derivation_ledger(mc)
-    ev = DerivationEvent(:coarsen, base_ledger.model_name;
+    ev = DerivationEvent(
+        :coarsen, base_ledger.model_name;
         inputs = action_labels,
         witness = Dict{Symbol, Any}(
             :states => state_labels,
@@ -780,7 +914,8 @@ function discretize_rollout_kernels(mc::ManagedOpenCommunity, state_bins, action
             :samples_per_bin => Int[length(s) for s in bin_samples],
         ),
         verification = :checked_runtime,
-        note = "Discretized rollout kernels over $(nS) state bin(s) and $(nA) action(s) (horizon=$horizon)")
+        note = "Discretized rollout kernels over $(nS) state bin(s) and $(nA) action(s) (horizon=$horizon)"
+    )
     ledger = record_event(base_ledger, ev)
 
     return (

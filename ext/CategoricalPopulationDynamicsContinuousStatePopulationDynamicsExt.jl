@@ -12,8 +12,11 @@ function _apply_generator_transform(target::ContinuousIPMTarget, generator, doma
     elseif applicable(f, generator)
         return f(generator)
     else
-        throw(ArgumentError(
-            "generator_transform $(typeof(f)) must accept (generator), (generator, domain), or (generator, domain, net)"))
+        throw(
+            ArgumentError(
+                "generator_transform $(typeof(f)) must accept (generator), (generator, domain), or (generator, domain, net)"
+            )
+        )
     end
 end
 
@@ -22,8 +25,11 @@ _delay_lag_operator(term::ContinuousStatePopulationDynamics.DelayGeneratorTerm) 
 _delay_lag_operator(term::Pair) = (first(term), last(term))
 _delay_lag_operator(term::Tuple) = length(term) == 2 ? (term[1], term[2]) :
     throw(ArgumentError("delay term tuple must be (lag, operator)"))
-_delay_lag_operator(term) = throw(ArgumentError(
-    "delay term $(typeof(term)) must be a DelayGeneratorTerm, `lag => operator`, or (lag, operator)"))
+_delay_lag_operator(term) = throw(
+    ArgumentError(
+        "delay term $(typeof(term)) must be a DelayGeneratorTerm, `lag => operator`, or (lag, operator)"
+    )
+)
 
 # Normalize categorical delay specifications into backend DelayGeneratorTerms.
 # A matrix operator is used as-is; a kernel function (z_new, z) is left Kan
@@ -35,17 +41,26 @@ function _normalize_continuous_delay_terms(raw, cpd, n::Int)
     for term in raw
         lag, op = _delay_lag_operator(term)
         op_matrix = if op isa AbstractMatrix
-            size(op) == (n, n) || throw(DimensionMismatch(
-                "delay operator has size $(size(op)); expected ($n, $n)"))
+            size(op) == (n, n) || throw(
+                DimensionMismatch(
+                    "delay operator has size $(size(op)); expected ($n, $n)"
+                )
+            )
             op
         elseif op isa Function
-            cpd === nothing && throw(ArgumentError(
-                "kernel-function delay operators are only supported for single-state " *
-                "ContinuousIPMTarget; provide an $(n)×$(n) matrix for multi-state targets"))
+            cpd === nothing && throw(
+                ArgumentError(
+                    "kernel-function delay operators are only supported for single-state " *
+                        "ContinuousIPMTarget; provide an $(n)×$(n) matrix for multi-state targets"
+                )
+            )
             CategoricalPopulationDynamics.left_kan_extension(op, cpd)
         else
-            throw(ArgumentError(
-                "delay operator $(typeof(op)) must be an n×n matrix or a kernel function (z_new, z)"))
+            throw(
+                ArgumentError(
+                    "delay operator $(typeof(op)) must be an n×n matrix or a kernel function (z_new, z)"
+                )
+            )
         end
         push!(terms, ContinuousStatePopulationDynamics.DelayGeneratorTerm(lag, op_matrix))
     end
@@ -69,7 +84,7 @@ follows the same block layout.
 function _single_state_generator(net, target, transition_data, sn::Symbol)
     cpd = target.domains[sn]
     tnames = CategoricalPopulationDynamics.tname(net)
-    composed_generator = function(z_new, z)
+    composed_generator = function (z_new, z)
         val = 0.0
         for tn in tnames
             haskey(transition_data, tn) || error("No kernel for transition :$tn")
@@ -79,7 +94,8 @@ function _single_state_generator(net, target, transition_data, sn::Symbol)
     end
     generator = CategoricalPopulationDynamics.left_kan_extension(composed_generator, cpd)
     ipm_domain = ContinuousStatePopulationDynamics.ContinuousDomain(
-        cpd.lower, cpd.upper, cpd.n_meshpoints)
+        cpd.lower, cpd.upper, cpd.n_meshpoints
+    )
     return generator, ipm_domain, cpd.n_meshpoints, cpd
 end
 
@@ -104,25 +120,30 @@ function _multi_state_generator(net, target, transition_data, state_names)
         tgts = CategoricalPopulationDynamics.targets(net, t)
         (length(srcs) == 1 && length(tgts) == 1) || error(
             "multi-state ContinuousIPMTarget lowering supports single-source, single-target " *
-            "transitions; transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)")
+                "transitions; transition :$tn has $(length(srcs)) source(s) and $(length(tgts)) target(s)"
+        )
         i = srcs[1]
         j = tgts[1]
         block = CategoricalPopulationDynamics.left_kan_extension(
-            transition_data[tn], cpds[j], cpds[i])
+            transition_data[tn], cpds[j], cpds[i]
+        )
         ro, co = offsets[j], offsets[i]
         @view(G[(ro + 1):(ro + sizes[j]), (co + 1):(co + sizes[i])]) .+= block
     end
     domain = Dict{Symbol, ContinuousStatePopulationDynamics.ContinuousDomain}(
         sn => ContinuousStatePopulationDynamics.ContinuousDomain(
-            cpds[k].lower, cpds[k].upper, cpds[k].n_meshpoints)
-        for (k, sn) in enumerate(state_names))
+            cpds[k].lower, cpds[k].upper, cpds[k].n_meshpoints
+        )
+            for (k, sn) in enumerate(state_names)
+    )
     return G, domain, N
 end
 
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::ContinuousIPMTarget,
-        transition_data::Dict{Symbol})
+        transition_data::Dict{Symbol}
+    )
     state_names = CategoricalPopulationDynamics.sname(net)
     isempty(state_names) && error("net has no states")
     for sn in state_names
@@ -141,21 +162,26 @@ function CategoricalPopulationDynamics.lower(
     u0 = isnothing(target.u0) ? ones(n) ./ n : collect(float.(target.u0))
 
     if target.delay_terms !== nothing && !isempty(target.delay_terms)
-        target.history === nothing && throw(ArgumentError(
-            "ContinuousIPMTarget requires `history` when `delay_terms` is non-empty"))
+        target.history === nothing && throw(
+            ArgumentError(
+                "ContinuousIPMTarget requires `history` when `delay_terms` is non-empty"
+            )
+        )
         delay_terms = _normalize_continuous_delay_terms(target.delay_terms, delay_cpd, n)
         return ContinuousStatePopulationDynamics.DelayIPMProblem(
             generator, delay_terms, ipm_domain, u0, target.history, target.tspan;
             p = target.p,
             source = target.source,
-            normalize = target.normalize)
+            normalize = target.normalize
+        )
     end
 
     return ContinuousStatePopulationDynamics.ContinuousIPMProblem(
         generator, ipm_domain, u0, target.tspan;
         p = target.p,
         source = target.source,
-        normalize = target.normalize)
+        normalize = target.normalize
+    )
 end
 
 _pspm_term_component(term::NamedTuple, key::Symbol, default = nothing) =
@@ -172,7 +198,7 @@ function _combine_spatial_pspm_terms(terms, key::Symbol)
     end
     isempty(components) && return 0.0
 
-    return function(points, population, aux, p, t)
+    return function (points, population, aux, p, t)
         T = isempty(aux) ? eltype(population) : promote_type(eltype(population), eltype(aux))
         total = zeros(T, length(points))
         for component in components
@@ -199,7 +225,7 @@ function _combine_boundary_pspm_terms(terms, key::Symbol)
     end
     isempty(components) && return 0.0
 
-    return function(population, aux, p, t, domain)
+    return function (population, aux, p, t, domain)
         T = isempty(aux) ? eltype(population) : promote_type(eltype(population), eltype(aux))
         total = zero(T)
         for component in components
@@ -226,7 +252,7 @@ function _combine_auxiliary_pspm_terms(terms)
     end
     isempty(components) && return nothing
 
-    return function(population, aux, p, t, domain)
+    return function (population, aux, p, t, domain)
         T = isempty(aux) ? eltype(population) : promote_type(eltype(population), eltype(aux))
         total = zeros(T, length(aux))
         for component in components
@@ -254,16 +280,19 @@ the supplied `transition_data`.
 function CategoricalPopulationDynamics.lower(
         net::CategoricalPopulationDynamics.LabelledProjectionNet,
         target::PSPMTarget,
-        transition_data::Dict{Symbol})
+        transition_data::Dict{Symbol}
+    )
     state_names = CategoricalPopulationDynamics.sname(net)
     length(state_names) == 1 || error(
-        "PSPMTarget lowering currently supports single-state models only")
+        "PSPMTarget lowering currently supports single-state models only"
+    )
 
     sn = state_names[1]
     haskey(target.domains, sn) || error("No domain for state :$sn in PSPMTarget")
     cpd = target.domains[sn]
     ipm_domain = ContinuousStatePopulationDynamics.ContinuousDomain(
-        cpd.lower, cpd.upper, cpd.n_meshpoints)
+        cpd.lower, cpd.upper, cpd.n_meshpoints
+    )
 
     tnames = CategoricalPopulationDynamics.tname(net)
     terms = Any[]

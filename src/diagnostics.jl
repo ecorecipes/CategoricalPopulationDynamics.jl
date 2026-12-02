@@ -18,10 +18,12 @@ Returns the relative Frobenius norm error `‖A' - A‖ / ‖A‖`.
 For midpoint discretisation (or any quadrature rule evaluated on a piecewise-constant
 kernel), this is ≈ 0 up to floating-point rounding.
 """
-function unit_error(A::AbstractMatrix, domain::ContinuousProjectionDomain;
-                    rule::Symbol=:midpoint)
+function unit_error(
+        A::AbstractMatrix, domain::ContinuousProjectionDomain;
+        rule::Symbol = :midpoint
+    )
     K_pw = right_kan_extension(A, domain)
-    A_prime = left_kan_extension(K_pw, domain; rule=rule)
+    A_prime = left_kan_extension(K_pw, domain; rule = rule)
     nA = norm(A)
     nA == 0 && return 0.0
     return norm(A_prime - A) / nA
@@ -35,12 +37,14 @@ Continuous round-trip (reconstruction) error: `K → left_kan_extension(K) → r
 Approximates the relative L2 error between the original kernel density `K` and its
 piecewise-constant reconstruction `K_pw` via numerical quadrature.
 """
-function counit_error(kernel_fn, domain::ContinuousProjectionDomain;
-                      rule::Symbol=:midpoint, n_quad::Int=1000)
-    A = left_kan_extension(kernel_fn, domain; rule=rule)
+function counit_error(
+        kernel_fn, domain::ContinuousProjectionDomain;
+        rule::Symbol = :midpoint, n_quad::Int = 1000
+    )
+    A = left_kan_extension(kernel_fn, domain; rule = rule)
     K_pw = right_kan_extension(A, domain)
 
-    z_quad = range(domain.lower, domain.upper; length=n_quad)
+    z_quad = range(domain.lower, domain.upper; length = n_quad)
     err_sq = 0.0
     orig_sq = 0.0
     dz = (domain.upper - domain.lower) / (n_quad - 1)
@@ -65,23 +69,25 @@ discretisation of the kernel.
 
 Returns a NamedTuple `(unit, counit, lambda_kernel, lambda_matrix, rule)`.
 """
-function adjunction_errors(kernel_fn, domain::ContinuousProjectionDomain;
-                           rule::Symbol=:midpoint, n_quad::Int=1000,
-                           reference_rule::Symbol=:simpson,
-                           reference_n::Union{Nothing, Int}=nothing)
-    A = left_kan_extension(kernel_fn, domain; rule=rule)
+function adjunction_errors(
+        kernel_fn, domain::ContinuousProjectionDomain;
+        rule::Symbol = :midpoint, n_quad::Int = 1000,
+        reference_rule::Symbol = :simpson,
+        reference_n::Union{Nothing, Int} = nothing
+    )
+    A = left_kan_extension(kernel_fn, domain; rule = rule)
     K_pw = right_kan_extension(A, domain)
-    A_roundtrip = left_kan_extension(K_pw, domain; rule=rule)
+    A_roundtrip = left_kan_extension(K_pw, domain; rule = rule)
 
     nA = norm(A)
     ue = nA == 0 ? 0.0 : norm(A_roundtrip - A) / nA
-    ce = counit_error(kernel_fn, domain; rule=rule, n_quad=n_quad)
+    ce = counit_error(kernel_fn, domain; rule = rule, n_quad = n_quad)
     λ_matrix = lambda(A)
     ref_n = isnothing(reference_n) ? max(4 * domain.n_meshpoints, 200) : reference_n
     ref_domain = ContinuousProjectionDomain(domain.lower, domain.upper, ref_n)
-    λ_kernel = lambda(left_kan_extension(kernel_fn, ref_domain; rule=reference_rule))
+    λ_kernel = lambda(left_kan_extension(kernel_fn, ref_domain; rule = reference_rule))
 
-    return (unit=ue, counit=ce, lambda_kernel=λ_kernel, lambda_matrix=λ_matrix, rule=rule)
+    return (unit = ue, counit = ce, lambda_kernel = λ_kernel, lambda_matrix = λ_matrix, rule = rule)
 end
 
 """
@@ -97,16 +103,18 @@ Returns a NamedTuple with fields:
 - `estimated_order`: slope of log(error) vs log(h)
 - `reference_lambda`: λ computed at high resolution
 """
-function convergence_analysis(kernel_fn, domain_template::ContinuousProjectionDomain,
-                              mesh_sizes::AbstractVector{Int};
-                              rule::Symbol=:midpoint,
-                              reference_rule::Symbol=:simpson,
-                              reference_n::Int=500)
+function convergence_analysis(
+        kernel_fn, domain_template::ContinuousProjectionDomain,
+        mesh_sizes::AbstractVector{Int};
+        rule::Symbol = :midpoint,
+        reference_rule::Symbol = :simpson,
+        reference_n::Int = 500
+    )
     lo, hi = domain_template.lower, domain_template.upper
 
     # Reference solution at high resolution
     ref_domain = ContinuousProjectionDomain(lo, hi, reference_n)
-    A_ref = left_kan_extension(kernel_fn, ref_domain; rule=reference_rule)
+    A_ref = left_kan_extension(kernel_fn, ref_domain; rule = reference_rule)
     λ_ref = lambda(A_ref)
 
     lambdas = Float64[]
@@ -114,7 +122,7 @@ function convergence_analysis(kernel_fn, domain_template::ContinuousProjectionDo
     hs = Float64[]
     for n in mesh_sizes
         d = ContinuousProjectionDomain(lo, hi, n)
-        A = left_kan_extension(kernel_fn, d; rule=rule)
+        A = left_kan_extension(kernel_fn, d; rule = rule)
         λ = lambda(A)
         push!(lambdas, λ)
         push!(errors, abs(λ - λ_ref))
@@ -128,11 +136,13 @@ function convergence_analysis(kernel_fn, domain_template::ContinuousProjectionDo
         log_e = log.(errors[valid])
         n_v = length(log_h)
         slope = (n_v * sum(log_h .* log_e) - sum(log_h) * sum(log_e)) /
-                (n_v * sum(log_h .^ 2) - sum(log_h)^2)
+            (n_v * sum(log_h .^ 2) - sum(log_h)^2)
     else
         slope = NaN
     end
 
-    return (mesh_sizes=mesh_sizes, lambdas=lambdas, errors=errors,
-            step_sizes=hs, estimated_order=slope, reference_lambda=λ_ref)
+    return (
+        mesh_sizes = mesh_sizes, lambdas = lambdas, errors = errors,
+        step_sizes = hs, estimated_order = slope, reference_lambda = λ_ref,
+    )
 end
