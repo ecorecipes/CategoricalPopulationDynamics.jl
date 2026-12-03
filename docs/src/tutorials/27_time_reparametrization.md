@@ -20,21 +20,21 @@ Concretely, if *G* is a continuous-time rate matrix (generator) for a
 stage-structured population measured in degree-days, then:
 
 - **Physiological-time** dynamics:
-  **n**(*s*) = *e*<sup>*s* *G*</sup> **n**(0), where *s* counts
+  $\mathbf{n}(s) = e^{s G}\,\mathbf{n}(0)$, where *s* counts
   degree-days.
 - **Calendar-time** dynamics:
-  **n**(*t*) = *e*<sup>*τ*(*t*) *G*</sup> **n**(0), where
+  $\mathbf{n}(t) = e^{\tau(t)\,G}\,\mathbf{n}(0)$, where
   $\tau(t) = \sum\_{d=0}^{t-1} \Delta\tau(d)$ is cumulative degree-day
   accumulation.
 
 These are **exactly the same** trajectory, viewed through different
-clocks. The map *τ*: (ℕ,  ≤ ) → (ℝ<sub> ≥ 0</sub>,  ≤ ) is a monotone
+clocks. The map $\tau: (\mathbb{N}, \le) \to (\mathbb{R}_{\ge 0}, \le)$ is a monotone
 function (order-preserving, not necessarily additive) from calendar days
 to degree-days. In a category-theoretic reading:
 
-*F*<sub>cal</sub> = *F*<sub>phys</sub> ∘ *τ*
+$F_{\mathrm{cal}} = F_{\mathrm{phys}} \circ \tau$
 
-where *F*<sub>phys</sub> is the physiological-time dynamics functor. The
+where $F_{\mathrm{phys}}$ is the physiological-time dynamics functor. The
 degree-day map *τ* is an **endomorphism of the time poset**, and
 reparametrization is **precomposition** — the most basic functorial
 operation.
@@ -87,6 +87,7 @@ each represented by **3 Erlang substages** to produce realistic
 driven by a shared thermal clock with a lower threshold of 10 °C (linear
 degree-day model).
 
+```@raw html
 <table>
 <thead>
 <tr>
@@ -123,6 +124,7 @@ degree-day model).
 </tr>
 </tbody>
 </table>
+```
 
 The key assumption for an exact time-change equivalence: **all vital
 rates are measured per degree-day**, including adult fecundity and
@@ -233,7 +235,7 @@ T(t) = \bar{T} + A \sin\,\Bigl(\frac{2\pi(t - t_0)}{365}\Bigr)
 ```
 
 where *T̄* = 18 °C is the annual mean, *A* = 12 °C is the amplitude, and
-*t*<sub>0</sub> = 80 (late March) is the phase shift so that the warmest
+$t_0 = 80$ (late March) is the phase shift so that the warmest
 day is in July.
 
 ``` julia
@@ -289,27 +291,27 @@ annotate!([(180, τ_total*0.5, text("Steep = fast development\n(warm days)", 9, 
 
 ### *τ* is a monotone reindexing, not a monoid homomorphism
 
-The map *τ* preserves order: if *t*<sub>1</sub> ≤ *t*<sub>2</sub>, then
-*τ*(*t*<sub>1</sub>) ≤ *τ*(*t*<sub>2</sub>). But it is **not additive**:
-*τ*(*t*<sub>1</sub> + *t*<sub>2</sub>) ≠ *τ*(*t*<sub>1</sub>) + *τ*(*t*<sub>2</sub>)
+The map *τ* preserves order: if $t_1 \le t_2$, then
+$\tau(t_1) \le \tau(t_2)$. But it is **not additive**:
+$\tau(t_1 + t_2) \neq \tau(t_1) + \tau(t_2)$
 because degree-day accumulation depends on which calendar days are
 traversed. In categorical language, *τ* is a **morphism of posets**
-(ℕ,  ≤ ) → (ℝ<sub> ≥ 0</sub>,  ≤ ), not an endomorphism of the monoid
+$(\mathbb{N}, \le) \to (\mathbb{R}_{\ge 0}, \le)$, not an endomorphism of the monoid
 (ℕ, +).
 
 The only case where *τ* is a monoid homomorphism is **constant
-temperature**: *T*(*t*) = *T*<sub>0</sub> for all *t*, giving
-*τ*(*t*) = *Δ**τ*<sub>0</sub> ⋅ *t* (linear). This is the special case
+temperature**: $T(t) = T_0$ for all *t*, giving
+$\tau(t) = \Delta\tau_0 \cdot t$ (linear). This is the special case
 captured by the fixed-step `TimescaleEmbedding` in
 CategoricalPopulationDynamics.jl.
 
 ## Dynamics in Physiological Time
 
 In degree-day time, the dynamics are **time-homogeneous**. The matrix
-exponential *e*<sup>*G*</sup> is the one-DD-step projection operator,
+exponential $e^G$ is the one-DD-step projection operator,
 and the population at DD-time *s* is:
 
-**n**(*s*) = *e*<sup>*s* *G*</sup> **n**(0)
+$\mathbf{n}(s) = e^{s G}\,\mathbf{n}(0)$
 
 ``` julia
 # Initial population: 100 adults
@@ -353,7 +355,7 @@ In calendar time, the same generator *G* drives the dynamics, but scaled
 by the daily degree-day accumulation. On day *t*, the population
 advances by *Δ**τ*(*t*) degree-days:
 
-**n**(*t* + 1) = *e*<sup>*Δ**τ*(*t*) *G*</sup> **n**(*t*)
+$\mathbf{n}(t+1) = e^{\Delta\tau(t)\,G}\,\mathbf{n}(t)$
 
 ``` julia
 # Calendar-time simulation
@@ -387,7 +389,7 @@ Now the dynamics are **compressed in summer** (rapid development) and
 **frozen in winter** (no degree-day accumulation). The seasonal forcing
 creates asymmetric generation timing.
 
-## Verifying the Morphism: *F*<sub>cal</sub>(*t*) = *F*<sub>phys</sub>(*τ*(*t*))
+## Verifying the Morphism: $F_{\mathrm{cal}}(t) = F_{\mathrm{phys}}(\tau(t))$
 
 The key claim: both representations produce **exactly the same**
 population trajectory, related by the time-change map *τ*. Let’s verify
@@ -438,7 +440,7 @@ literally physiological-time dynamics composed with the time-change map.
               ↓                       ↓
          (State, ·)              (State, ·)
 
-*F*<sub>cal</sub> = *F*<sub>phys</sub> ∘ *τ*: the calendar-time functor
+$F_{\mathrm{cal}} = F_{\mathrm{phys}} \circ \tau$: the calendar-time functor
 **is** the physiological-time functor precomposed with the monotone
 time-change map.
 
@@ -480,7 +482,7 @@ println("DD-step λ (generator): ", round(lambda(exp(G)), digits=6))
 
 With constant temperature, `TimescaleEmbedding` with
 `steps = round(Int, Δτ_const)` inner DD-steps per calendar day produces
-the same scaling as the exponential *e*<sup>*Δ**τ* ⋅ *G*</sup>:
+the same scaling as the exponential $e^{\Delta\tau \cdot G}$:
 
 ``` julia
 # Embed DD-step model into a daily outer model
@@ -628,6 +630,7 @@ the **expected kernel** `E[K]`.
 
 ## Summary
 
+```@raw html
 <table>
 <colgroup>
 <col style="width: 20%" />
@@ -685,6 +688,7 @@ class="math inline"><em>τ</em>(<em>t</em>) = <em>c</em><em>t</em></span></t
 </tr>
 </tbody>
 </table>
+```
 
 The degree-day transformation is the simplest instance of a
 **time-change morphism**: a monotone reindexing of the time axis that
@@ -697,7 +701,7 @@ until temperature is itself random.
 This same structure appears in:
 
 - **PDMP simulation** (Veltz 2015): the compensator
-  *Λ*(*t*) = ∫<sub>0</sub><sup>*t*</sup>*λ*(*X*<sub>*s*</sub>)*d**s*
+  $\Lambda(t) = \int_0^t \lambda(X_s)\,ds$
   reparametrizes a state-dependent process into a unit-rate Poisson
   process.
 - **Erlang substage splitting**: discrete-time substages approximate

@@ -16,7 +16,9 @@ Multi-trophic food webs — plants, herbivores, and natural enemies — are the 
 
 This vignette shows how CategoricalPopulationDynamics.jl’s **undirected wiring diagram (UWD)** composition formalises this tritrophic system. Each species is an independent lifecycle (`ValuedProjectionNet`), and trophic interactions are **coupling transitions** assembled via `oapply`. The full 5×5 model (2 aphid stages + 3 parasitoid stages) decomposes as:
 
-<span class="math display">\\ \mathbf{A}\_{\text{full}} = \mathbf{A}\_{\text{aphid\\surv}} + \mathbf{A}\_{\text{aphid\\fec}} + \mathbf{A}\_{\text{para\\surv}} + \mathbf{A}\_{\text{para\\fec}} + \Delta\mathbf{A}\_{\text{parasitism}} \\</span>
+```math
+\mathbf{A}_{\text{full}} = \mathbf{A}_{\text{aphid surv}} + \mathbf{A}_{\text{aphid fec}} + \mathbf{A}_{\text{para surv}} + \mathbf{A}_{\text{para fec}} + \Delta\mathbf{A}_{\text{parasitism}}
+```
 
 where each component is a sparse 5×5 matrix and the parasitism term provides the cross-trophic coupling: it *reduces* aphid nymphal survival while *increasing* parasitoid larval recruitment.
 
@@ -240,8 +242,9 @@ uwd = @relation (state,) begin
 end
 ```
 
-<span class="c-set-summary">Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:5, Port:5, OuterPort:1, Junction:1, Name:0, VarName:0}</span>
+`Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:5, Port:5, OuterPort:1, Junction:1, Name:0, VarName:0}`
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -272,7 +275,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -309,7 +314,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -324,7 +331,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -339,6 +348,7 @@ end
 </tr>
 </tbody>
 </table>
+```
 
 Each box in the UWD is a demographic process contributing to the same 5-dimensional state vector: `[nymph, adult, larva, mummy, adult_p]`. The junction `state` identifies that all processes share these same state variables.
 

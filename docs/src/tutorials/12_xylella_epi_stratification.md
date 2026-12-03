@@ -107,9 +107,11 @@ heatmap(["egg", "nymph", "adult"], ["egg", "nymph", "adult"],
 
 *Xylella fastidiosa* is transmitted in a **persistent, non-circulative** manner: bacteria colonize the vector’s foregut and persist through the adult stage (but are lost at moult, so only adults transmit). Once an adult vector acquires the pathogen by feeding on an infected tree, it remains infective for life.
 
-For a given tree infection prevalence <span class="math inline">\\\pi\\</span> (fraction of trees that are infectious), the 2×2 infection transition matrix for adult vectors is:
+For a given tree infection prevalence $\pi$ (fraction of trees that are infectious), the 2×2 infection transition matrix for adult vectors is:
 
-<span class="math display">\\ \mathbf{T}\_{\text{inf}} = \begin{pmatrix} 1 - \beta\_{VP} \pi & 0 \\ \beta\_{VP} \pi & 1 \end{pmatrix} \\</span>
+```math
+\mathbf{T}_{\text{inf}} = \begin{pmatrix} 1 - \beta_{VP} \pi & 0 \\ \beta_{VP} \pi & 1 \end{pmatrix}
+```
 
 where columns are \[S, I\] (from) and rows are \[S, I\] (to). The zero in position (1,2) reflects persistent infection: once infective, a vector cannot return to susceptible.
 
@@ -146,11 +148,13 @@ println("I → I: ", round(T_inf[2,2], digits=4), "  (persistent infection)")
 
 The full vector model, tracking both lifecycle stage *and* infection status, is the **categorical product** of the base lifecycle with the infection coupling. This is implemented by `stratify` — the same function used for spatial metapopulations in vignette 04, but now applied to epidemiological states instead of spatial patches.
 
-The stratified matrix has dimension <span class="math inline">\\n\_{\text{stages}} \times n\_{\text{infection}} = 3 \times 2 = 6\\</span>, with block structure:
+The stratified matrix has dimension $n_{\text{stages}} \times n_{\text{infection}} = 3 \times 2 = 6$, with block structure:
 
-<span class="math display">\\ \mathbf{A}\_{\text{strat}}\[(s\_{\text{to}}, i), (s\_{\text{from}}, j)\] = \mathbf{T}\_{\text{inf}}\[s\_{\text{to}}, s\_{\text{from}}\] \cdot \mathbf{A}\_{\text{demo}}\[i, j\] \\</span>
+```math
+\mathbf{A}_{\text{strat}}[(s_{\text{to}}, i), (s_{\text{from}}, j)] = \mathbf{T}_{\text{inf}}[s_{\text{to}}, s_{\text{from}}] \cdot \mathbf{A}_{\text{demo}}[i, j]
+```
 
-where <span class="math inline">\\s\\</span> indexes infection status (S, I) and <span class="math inline">\\i,j\\</span> index lifecycle stages (egg, nymph, adult).
+where $s$ indexes infection status (S, I) and $i,j$ index lifecycle stages (egg, nymph, adult).
 
 ``` julia
 A_stratified = stratify(A_vector, T_inf)
@@ -283,13 +287,13 @@ println("Tree λ (disease):      ", round(lambda(A_tree), digits=6))
     Vector λ (stratified): 0.9887
     Tree λ (disease):      0.999
 
-The tree transition matrix has <span class="math inline">\\\lambda \approx 1\\</span> because trees neither reproduce nor die rapidly at these parameter values — the dominant eigenvalue deviates from 1 only through disease-induced mortality.
+The tree transition matrix has $\lambda \approx 1$ because trees neither reproduce nor die rapidly at these parameter values — the dominant eigenvalue deviates from 1 only through disease-induced mortality.
 
 ## Basic Reproduction Number
 
-The basic reproduction number <span class="math inline">\\R_0\\</span> quantifies whether the pathogen can invade a fully susceptible population. We compute it using the **next-generation matrix** (NGM) approach. For the vector-tree system, the infected compartments are: infective vectors and infected trees (latent + symptomatic).
+The basic reproduction number $R_0$ quantifies whether the pathogen can invade a fully susceptible population. We compute it using the **next-generation matrix** (NGM) approach. For the vector-tree system, the infected compartments are: infective vectors and infected trees (latent + symptomatic).
 
-The NGM decomposes the infection dynamics into a **transmission matrix** <span class="math inline">\\\mathbf{F}\\</span> (new infections) and a **transition matrix** <span class="math inline">\\\mathbf{V}\\</span> (changes in state among infected compartments). Then <span class="math inline">\\R_0 = \rho(\mathbf{F}\mathbf{V}^{-1})\\</span>.
+The NGM decomposes the infection dynamics into a **transmission matrix** $\mathbf{F}$ (new infections) and a **transition matrix** $\mathbf{V}$ (changes in state among infected compartments). Then $R_0 = \rho(\mathbf{F}\mathbf{V}^{-1})$.
 
 ``` julia
 function compute_R0(β_VP, β_PV, σ, r_recovery, d_disease, μ_adult)
@@ -338,7 +342,7 @@ println("Pathogen can ", R0 > 1.0 ? "INVADE" : "NOT invade", " the disease-free 
 
 ## Prevalence Sweep
 
-A key advantage of the product structure is that we can efficiently sweep epidemiological parameters while keeping the demographic model fixed. Here we vary tree prevalence <span class="math inline">\\\pi\\</span> from 0 to 1 and examine how the dominant eigenvalue of the stratified vector model changes:
+A key advantage of the product structure is that we can efficiently sweep epidemiological parameters while keeping the demographic model fixed. Here we vary tree prevalence $\pi$ from 0 to 1 and examine how the dominant eigenvalue of the stratified vector model changes:
 
 ``` julia
 π_range = 0.0:0.01:1.0
@@ -362,7 +366,7 @@ The growth rate of the overall vector+infection system remains essentially uncha
 
 ## Disease-Free vs Endemic Equilibrium
 
-Let us compare the eigenstructure at the disease-free equilibrium (<span class="math inline">\\\pi = 0\\</span>) and at an endemic level (<span class="math inline">\\\pi = 0.5\\</span>):
+Let us compare the eigenstructure at the disease-free equilibrium ($\pi = 0$) and at an endemic level ($\pi = 0.5$):
 
 ``` julia
 A_dfe = stratify(A_vector, infection_matrix(0.0))
@@ -420,7 +424,7 @@ In the endemic scenario, a fraction of each stage shifts from the susceptible to
 
 ## Sensitivity: Transmission Rate Sweep
 
-We can also sweep the transmission rate <span class="math inline">\\\beta\_{VP}\\</span> to find how it influences <span class="math inline">\\R_0\\</span>:
+We can also sweep the transmission rate $\beta_{VP}$ to find how it influences $R_0$:
 
 ``` julia
 β_range = 0.001:0.002:0.1
@@ -456,6 +460,6 @@ The key insight is that `stratify` is agnostic to the *interpretation* of its se
 - **Modular model building**: change the vector lifecycle without touching the epidemiology, and vice versa
 - **Efficient parameter sweeps**: the product structure avoids rebuilding the full model for each parameter combination
 - **Transparent block structure**: the stratified matrix clearly shows which transitions couple demography with disease
-- **Next-generation matrix**: <span class="math inline">\\R_0\\</span> follows naturally from the product decomposition into transmission and transition components
+- **Next-generation matrix**: $R_0$ follows naturally from the product decomposition into transmission and transition components
 
 The categorical framework makes explicit what is often implicit in eco-epidemiological models: the full system is not a monolithic coupled ODE, but a structured product of simpler subsystems connected through well-defined interfaces.

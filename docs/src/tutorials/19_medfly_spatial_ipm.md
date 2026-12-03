@@ -35,7 +35,7 @@ const IPM = IntegralProjectionModels
 
 ## Vital Rate Functions
 
-Medfly adult body mass (<span class="math inline">\\z\\</span>, in mg) ranges from roughly 3 to 15 mg. Larger flies have higher fecundity and better survival, while offspring are typically smaller than their parents. All vital rates are temperature-modulated.
+Medfly adult body mass ($z$, in mg) ranges from roughly 3 to 15 mg. Larger flies have higher fecundity and better survival, while offspring are typically smaller than their parents. All vital rates are temperature-modulated.
 
 ### Survival
 
@@ -76,7 +76,7 @@ end
 
 ### Fecundity
 
-Egg production follows a Brière-type temperature response bounded by lower (<span class="math inline">\\T_L = 10.5\degree\\</span>C) and upper (<span class="math inline">\\T_U = 35.5\degree\\</span>C) thresholds, scaled by maternal body mass:
+Egg production follows a Brière-type temperature response bounded by lower ($T_L = 10.5\degree$C) and upper ($T_U = 35.5\degree$C) thresholds, scaled by maternal body mass:
 
 ``` julia
 function fecundity_rate(z, T)
@@ -96,7 +96,7 @@ offspring_dist(z_new) = exp(-0.5 * ((z_new - offspring_mean) / offspring_sd)^2) 
 
 ### Composite Kernels
 
-The survival-growth kernel <span class="math inline">\\P(z', z; T)\\</span> and fecundity kernel <span class="math inline">\\F(z', z; T)\\</span> together define the full projection kernel <span class="math inline">\\K = P + F\\</span>:
+The survival-growth kernel $P(z', z; T)$ and fecundity kernel $F(z', z; T)$ together define the full projection kernel $K = P + F$:
 
 ``` julia
 P_kernel(z_new, z, T) = survival(z, T) * growth_kernel(z_new, z, T)
@@ -127,7 +127,7 @@ plot(p1, p2, layout=(1, 2), size=(700, 280))
 
 ## IPM at Reference Temperature
 
-Before spatial analysis, we build a single-patch IPM at the thermal optimum (<span class="math inline">\\T = 25\degree\\</span>C) using the categorical lowering pipeline: `LabelledProjectionNet` → `IPMTarget` → `lower` → `solve`.
+Before spatial analysis, we build a single-patch IPM at the thermal optimum ($T = 25\degree$C) using the categorical lowering pipeline: `LabelledProjectionNet` → `IPMTarget` → `lower` → `solve`.
 
 ### Domain
 
@@ -179,7 +179,7 @@ plot(z_mesh, w_ipm,
 
 ## Direct Matrix via Left Kan Extension
 
-The left Kan extension discretises the continuous kernel directly into a matrix. At the same resolution, <span class="math inline">\\\lambda\\</span> must match the IPM solve result exactly:
+The left Kan extension discretises the continuous kernel directly into a matrix. At the same resolution, $\lambda$ must match the IPM solve result exactly:
 
 ``` julia
 full_kernel_ref(z_new, z) = full_kernel(z_new, z, T_ref)
@@ -286,7 +286,7 @@ plot(ps..., layout=(1, 3), size=(900, 280))
 
 ## Heterogeneous Spatial Stratification
 
-Now we couple the three climate zones using **heterogeneous stratification**. Each zone retains its own IPM-derived dynamics; the dispersal matrix <span class="math inline">\\D\\</span> controls how individuals redistribute among zones each time step.
+Now we couple the three climate zones using **heterogeneous stratification**. Each zone retains its own IPM-derived dynamics; the dispersal matrix $D$ controls how individuals redistribute among zones each time step.
 
 Medfly dispersal is predominantly local, with occasional longer-range movement (e.g. fruit transport):
 
@@ -507,9 +507,9 @@ hline!([1.0], linestyle=:dash, color=:black, linewidth=1)
 
 ## Coarsening
 
-An IPM with 50 mesh points per zone yields a <span class="math inline">\\150 \times 150\\</span> metapopulation matrix. For rapid screening across many scenarios, we can **coarsen** each zone’s matrix from 50 to 10 bins while approximately preserving <span class="math inline">\\\lambda\\</span>.
+An IPM with 50 mesh points per zone yields a $150 \times 150$ metapopulation matrix. For rapid screening across many scenarios, we can **coarsen** each zone’s matrix from 50 to 10 bins while approximately preserving $\lambda$.
 
-The coarsening is a pushforward along a `FinFunction`, implemented via Catlab. Because <span class="math inline">\\50\\</span> is a multiple of <span class="math inline">\\10\\</span>, every 5 fine bins map to a single coarse bin.
+The coarsening is a pushforward along a `FinFunction`, implemented via Catlab. Because $50$ is a multiple of $10$, every 5 fine bins map to a single coarse bin.
 
 ``` julia
 domain_fine = domain  # 50 bins
@@ -537,7 +537,7 @@ end
 
 ### Coarsened Stratification
 
-We can stratify the coarsened matrices and compare the metapopulation <span class="math inline">\\\lambda\\</span> against the fine-resolution version:
+We can stratify the coarsened matrices and compare the metapopulation $\lambda$ against the fine-resolution version:
 
 ``` julia
 A_meta_coarse = stratify(A_coarse_zones, D)
@@ -557,7 +557,7 @@ println("Matrix size: fine = ", size(A_meta), ", coarse = ", size(A_meta_coarse)
 
 ## Convergence Analysis
 
-The left Kan extension converges as mesh resolution increases (midpoint rule is <span class="math inline">\\O(h^2)\\</span>). We verify this for each zone and for the stratified metapopulation:
+The left Kan extension converges as mesh resolution increases (midpoint rule is $O(h^2)$). We verify this for each zone and for the stratified metapopulation:
 
 ``` julia
 mesh_sizes = [10, 15, 20, 30, 50, 75, 100, 150, 200]
@@ -637,6 +637,7 @@ end
 
 This vignette demonstrated that IPM-derived matrices compose seamlessly with the categorical operations in CategoricalPopulationDynamics.jl:
 
+```@raw html
 <table class="caption-top table" style="width:99%;">
 <colgroup>
 <col style="width: 25%" />
@@ -673,10 +674,11 @@ This vignette demonstrated that IPM-derived matrices compose seamlessly with the
 </tr>
 </tbody>
 </table>
+```
 
 The medfly model reveals:
 
-- **Temperature sensitivity**: the Desert zone (Imperial Valley) operates closest to the medfly thermal optimum, producing the highest local <span class="math inline">\\\lambda\\</span>
+- **Temperature sensitivity**: the Desert zone (Imperial Valley) operates closest to the medfly thermal optimum, producing the highest local $\lambda$
 - **Source-sink structure**: the Desert zone acts as a demographic source, subsidising Coastal and Inland zones
 - **Warming effects**: even modest warming (+1–3 °C) can tip marginal zones from sinks to sources, expanding the invasive range
 - **Efficient screening**: coarsening to 10 bins enables rapid scenario exploration with minimal accuracy loss

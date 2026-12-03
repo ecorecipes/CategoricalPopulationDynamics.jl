@@ -18,8 +18,8 @@ We showcase the complete toolkit:
 4.  **Organ allocation as composition** — further decompose the growth kernel into four organ-specific contributions (leaf, stem, root, fruit), each as an independent sub-kernel composed via UWD
 5.  **Sensitivity to allocation strategy** — selectively remove or re-weight organ contributions to explore growth-survival-reproduction trade-offs
 6.  **Temperature stratification** — express temperature as a discrete stratum with heterogeneous dynamics
-7.  **Coarsening** — reduce resolution from 80 to 20 bins and verify <span class="math inline">\\\lambda\\</span> preservation
-8.  **Convergence analysis** — <span class="math inline">\\\lambda\\</span> vs mesh resolution under left Kan extension
+7.  **Coarsening** — reduce resolution from 80 to 20 bins and verify $\lambda$ preservation
+8.  **Convergence analysis** — $\lambda$ vs mesh resolution under left Kan extension
 
 ## Setup
 
@@ -41,11 +41,11 @@ const IPM = IntegralProjectionModels
 
 ## Vital Rate Functions
 
-Cotton plant growth is modelled as a supply-demand process. Photosynthetic supply (proportional to leaf area, scaling as <span class="math inline">\\z^{0.67}\\</span>) is allocated across four organs. We define the vital rates at the reference temperature of 27 °C.
+Cotton plant growth is modelled as a supply-demand process. Photosynthetic supply (proportional to leaf area, scaling as $z^{0.67}$) is allocated across four organs. We define the vital rates at the reference temperature of 27 °C.
 
 ### Survival
 
-Larger plants are more robust. Survival is a logistic function of plant dry mass <span class="math inline">\\z\\</span>:
+Larger plants are more robust. Survival is a logistic function of plant dry mass $z$:
 
 ``` julia
 s(z) = 1.0 / (1.0 + exp(-(0.5 + 0.02 * z)))
@@ -66,7 +66,7 @@ g(z_new, z) = exp(-0.5 * ((z_new - growth_mean(z)) / growth_sd(z))^2) / (growth_
 
     g (generic function with 1 method)
 
-### Survival-growth kernel <span class="math inline">\\P(z', z)\\</span>
+### Survival-growth kernel $P(z', z)$
 
 ``` julia
 P_kernel(z_new, z) = s(z) * g(z_new, z)
@@ -74,7 +74,7 @@ P_kernel(z_new, z) = s(z) * g(z_new, z)
 
     P_kernel (generic function with 1 method)
 
-### Fecundity kernel <span class="math inline">\\F(z', z)\\</span>
+### Fecundity kernel $F(z', z)$
 
 Plants above a fruiting threshold produce seeds. Flowering probability is sigmoidal, seed count is proportional to size above threshold, and seedlings enter the population at small sizes:
 
@@ -164,7 +164,7 @@ plot(z_mesh, w_ipm,
 
 ## Direct Matrix via Left Kan Extension
 
-The left Kan extension <span class="math inline">\\\mathrm{Lan}\_D\\</span> discretises each continuous kernel to a matrix. We verify that this gives the same <span class="math inline">\\\lambda\\</span> as the lowered IPM:
+The left Kan extension $\mathrm{Lan}_D$ discretises each continuous kernel to a matrix. We verify that this gives the same $\lambda$ as the lowered IPM:
 
 ``` julia
 A_P = left_kan_extension(P_kernel, domain)
@@ -367,7 +367,7 @@ println("λ (full P + F)         = ", round(λ_kan, digits=8))
     λ (organ-decomposed)   = 0.86058597
     λ (full P + F)         = 0.86058597
 
-At the reference allocation, the organ decomposition matches the full model because the stem and root deltas are zero when <span class="math inline">\\\alpha\\</span> equals the reference value, and the leaf growth kernel reduces to the standard <span class="math inline">\\P\\</span> kernel.
+At the reference allocation, the organ decomposition matches the full model because the stem and root deltas are zero when $\alpha$ equals the reference value, and the leaf growth kernel reduces to the standard $P$ kernel.
 
 ### Compose organ sub-kernels via UWD
 
@@ -416,7 +416,7 @@ plot(p1, p2, p3, p4, layout=(2, 2), size=(800, 700))
 
 ## Sensitivity: Organ-Specific Allocation
 
-We now explore how reallocating photosynthate across organs affects the population growth rate <span class="math inline">\\\lambda\\</span>.
+We now explore how reallocating photosynthate across organs affects the population growth rate $\lambda$.
 
 ### Scenario 1: Remove each organ’s contribution
 
@@ -621,7 +621,7 @@ end
 
 ## Coarsening
 
-We coarsen the 80-bin projection matrix to 20 bins and verify that <span class="math inline">\\\lambda\\</span> is preserved:
+We coarsen the 80-bin projection matrix to 20 bins and verify that $\lambda$ is preserved:
 
 ``` julia
 coarse_domain = ContinuousProjectionDomain(0.5, 100.0, 20)
@@ -659,7 +659,7 @@ plot(p1, p2, layout=(1, 2), size=(800, 350))
 
 ## Convergence
 
-We verify that <span class="math inline">\\\lambda\\</span> converges as the mesh resolution increases, confirming that the left Kan extension is well-behaved:
+We verify that $\lambda$ converges as the mesh resolution increases, confirming that the left Kan extension is well-behaved:
 
 ``` julia
 full_K(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
@@ -724,12 +724,12 @@ end
 This vignette applied the **full categorical projection model toolkit** to a single continuous-state model of cotton growth:
 
 1.  **IPM lowering** — `lower(net, IPMTarget(...), kernels)` produced an `IPMProblem` solved via eigenanalysis
-2.  **Left Kan extension** — `left_kan_extension(K, domain)` discretised continuous kernels to matrices; <span class="math inline">\\\lambda\\</span> **exactly** matches the lowered IPM
+2.  **Left Kan extension** — `left_kan_extension(K, domain)` discretised continuous kernels to matrices; $\lambda$ **exactly** matches the lowered IPM
 3.  **Compositional construction** — `compose_transitions`, `oapply`, and `compose_from_uwd` all produce identical results
 4.  **Organ allocation as composition** — the growth kernel decomposes into leaf, stem, root, and fruit sub-kernels, each independently contributing to demography; UWD composition recovers the full kernel
-5.  **Organ sensitivity** — reallocating photosynthate reveals growth-reproduction trade-offs: more leaf allocation increases growth rate, more fruit allocation increases reproduction, but the optimal <span class="math inline">\\\lambda\\</span> reflects a balance
+5.  **Organ sensitivity** — reallocating photosynthate reveals growth-reproduction trade-offs: more leaf allocation increases growth rate, more fruit allocation increases reproduction, but the optimal $\lambda$ reflects a balance
 6.  **Temperature stratification** — `stratify(A_locals, D)` builds a heterogeneous spatial-thermal model from per-temperature kernels
-7.  **Coarsening** — `coarsen(A, domain, coarse_domain)` reduces resolution while preserving <span class="math inline">\\\lambda\\</span> to within a few percent
-8.  **Convergence** — <span class="math inline">\\\lambda\\</span> converges monotonically as mesh resolution increases, with the adjunction unit error vanishing identically and the counit error decreasing
+7.  **Coarsening** — `coarsen(A, domain, coarse_domain)` reduces resolution while preserving $\lambda$ to within a few percent
+8.  **Convergence** — $\lambda$ converges monotonically as mesh resolution increases, with the adjunction unit error vanishing identically and the counit error decreasing
 
 This demonstrates that the categorical framework — lower, compose, stratify, coarsen, and Kan extension — provides a principled, modular approach to building and analysing continuous-state population models.

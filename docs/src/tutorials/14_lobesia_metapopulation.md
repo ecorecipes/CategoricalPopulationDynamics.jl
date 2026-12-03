@@ -340,9 +340,11 @@ In reality, each latitude has **different** vital rates. The `stratify` function
 
 The convention is:
 
-<span class="math display">\\A\_{\text{full}}\[(i, s\_{\text{to}}),\\ (j, s\_{\text{from}})\] = D\[i,j\] \cdot A_j\[s\_{\text{to}}, s\_{\text{from}}\]\\</span>
+```math
+A_{\text{full}}[(i, s_{\text{to}}), (j, s_{\text{from}})] = D[i,j] \cdot A_j[s_{\text{to}}, s_{\text{from}}]
+```
 
-Individuals develop at the rates of their **source patch** <span class="math inline">\\j\\</span>, then a fraction <span class="math inline">\\D\[i,j\]\\</span> disperses to patch <span class="math inline">\\i\\</span>.
+Individuals develop at the rates of their **source patch** $j$, then a fraction $D[i,j]$ disperses to patch $i$.
 
 ``` julia
 # Build 16×16 heterogeneous block matrix

@@ -216,17 +216,21 @@ This decomposition is essential for management analysis: Bt toxin affects only t
 
 ### Hardy-Weinberg Mating Matrix
 
-Under random mating with resistance allele frequency <span class="math inline">\\p\\</span> and <span class="math inline">\\q = 1 - p\\</span>, offspring genotype frequencies depend on parental genotype through Mendelian segregation. The **mating matrix** <span class="math inline">\\M\\</span> has entries <span class="math inline">\\M\[\text{offspring}, \text{parent}\]\\</span> giving the probability that an offspring of a given genotype arises from a parent of a given genotype (weighted by allele contributions under random mating at the population level).
+Under random mating with resistance allele frequency $p$ and $q = 1 - p$, offspring genotype frequencies depend on parental genotype through Mendelian segregation. The **mating matrix** $M$ has entries $M[\text{offspring}, \text{parent}]$ giving the probability that an offspring of a given genotype arises from a parent of a given genotype (weighted by allele contributions under random mating at the population level).
 
 For a single diallelic locus:
 
-<span class="math display">\\ M = \begin{pmatrix} q & q/2 & 0 \\ p & 1/2 & q \\ 0 & p/2 & p \end{pmatrix} \\</span>
+```math
+M = \begin{pmatrix} q & q/2 & 0 \\ p & 1/2 & q \\ 0 & p/2 & p \end{pmatrix}
+```
 
 ### Heterogeneous Stratification
 
 Each genotype has a *different* local transition matrix (different Bt mortality, fitness costs). CategoricalPopulationDynamics.jl provides a **heterogeneous** variant of `stratify` that accepts a vector of stratum-specific matrices:
 
-<span class="math display">\\A\_{\text{strat}}\[(s\_{\text{to}}, i),\\ (s\_{\text{from}}, j)\] = D\[s\_{\text{to}}, s\_{\text{from}}\] \cdot A\_{s\_{\text{from}}}\[i, j\]\\</span>
+```math
+A_{\text{strat}}[(s_{\text{to}}, i), (s_{\text{from}}, j)] = D[s_{\text{to}}, s_{\text{from}}] \cdot A_{s_{\text{from}}}[i, j]
+```
 
 The two demographic processes require *different* coupling structures:
 
@@ -312,7 +316,7 @@ println("  λ (no Bt):             ", round(λ_base, digits=4))
 
 ## Resistance Evolution Analysis
 
-As resistance allele frequency increases (through selection by Bt), the population growth rate changes. We sweep <span class="math inline">\\p\\</span> from 0.01 to 0.99:
+As resistance allele frequency increases (through selection by Bt), the population growth rate changes. We sweep $p$ from 0.01 to 0.99:
 
 ``` julia
 p_range = 0.01:0.01:0.99

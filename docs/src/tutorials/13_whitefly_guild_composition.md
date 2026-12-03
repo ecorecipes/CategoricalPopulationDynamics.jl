@@ -14,9 +14,11 @@ This vignette demonstrates how CategoricalPopulationDynamics.jl’s additive com
 
 The categorical insight is that the full model decomposes as:
 
-<span class="math display">\\ \mathbf{A}\_{\text{full}} = \mathbf{A}\_{\text{whitefly}} + \Delta\mathbf{A}\_{P_1} + \Delta\mathbf{A}\_{P_2} + \Delta\mathbf{A}\_{P_3} \\</span>
+```math
+\mathbf{A}_{\text{full}} = \mathbf{A}_{\text{whitefly}} + \Delta\mathbf{A}_{P_1} + \Delta\mathbf{A}_{P_2} + \Delta\mathbf{A}_{P_3}
+```
 
-where each <span class="math inline">\\\Delta\mathbf{A}\_{P_i}\\</span> is a **sparse, negative** perturbation capturing the mortality imposed by parasitoid <span class="math inline">\\i\\</span> on specific whitefly stages. This is exactly the additive kernel composition that `compose_transitions` and `oapply` implement.
+where each $\Delta\mathbf{A}_{P_i}$ is a **sparse, negative** perturbation capturing the mortality imposed by parasitoid $i$ on specific whitefly stages. This is exactly the additive kernel composition that `compose_transitions` and `oapply` implement.
 
 ## Setup
 
@@ -156,6 +158,7 @@ heatmap(stages, stages, A_base,
 
 Three parasitoid species attack the whitefly, each with a different host-stage preference and parasitism rate:
 
+```@raw html
 <table class="caption-top table" style="width:97%;">
 <colgroup>
 <col style="width: 16%" />
@@ -197,8 +200,9 @@ Three parasitoid species attack the whitefly, each with a different host-stage p
 </tr>
 </tbody>
 </table>
+```
 
-Each parasitoid imposes **additional daily mortality** on the stages it attacks, reducing the stasis (within-stage survival) entries. We model each as a sparse matrix <span class="math inline">\\\Delta\mathbf{A}\_{P_i}\\</span> with negative entries only at the attacked stages:
+Each parasitoid imposes **additional daily mortality** on the stages it attacks, reducing the stasis (within-stage survival) entries. We model each as a sparse matrix $\Delta\mathbf{A}_{P_i}$ with negative entries only at the attacked stages:
 
 ``` julia
 α₁ = 0.03   # P₁ parasitism rate
@@ -283,8 +287,9 @@ uwd = @relation (stage,) begin
 end
 ```
 
-<span class="c-set-summary">Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:4, Port:4, OuterPort:1, Junction:1, Name:0, VarName:0}</span>
+`Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:4, Port:4, OuterPort:1, Junction:1, Name:0, VarName:0}`
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -311,7 +316,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -343,7 +350,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -358,7 +367,9 @@ end
 </tr>
 </tbody>
 </table>
+```
 
+```@raw html
 <table class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header headerLastRow">
@@ -373,6 +384,7 @@ end
 </tr>
 </tbody>
 </table>
+```
 
 Wrap each matrix as a `ProjectionSharer` and compose via `oapply`:
 
@@ -479,7 +491,7 @@ annotate!(4.5, 1.001, text("λ = 1 (replacement)", :red, 8, :bottom))
 
 ## Parasitism Intensity Sweep
 
-How sensitive is whitefly control to parasitism intensity? We sweep the parasitism rates of P₁ and P₂ (keeping P₃ at its baseline) and plot the resulting <span class="math inline">\\\lambda\\</span> surface:
+How sensitive is whitefly control to parasitism intensity? We sweep the parasitism rates of P₁ and P₂ (keeping P₃ at its baseline) and plot the resulting $\lambda$ surface:
 
 ``` julia
 α₁_range = range(0.0, 0.10, length=40)
@@ -515,7 +527,7 @@ scatter!([α₂], [α₁], markersize=8, color=:white, markerstrokecolor=:black,
 
 ![](13_whitefly_guild_composition_files/embedded-4.png)
 
-The black contour line shows the **critical parasitism boundary** where <span class="math inline">\\\lambda = 1\\</span>. Combinations above and to the right of this line achieve pest suppression.
+The black contour line shows the **critical parasitism boundary** where $\lambda = 1$. Combinations above and to the right of this line achieve pest suppression.
 
 ## Is the Guild More Than the Sum of Its Parts?
 
@@ -638,7 +650,7 @@ This vignette demonstrated how CategoricalPopulationDynamics.jl’s compositiona
 2.  **Parasitoid effects** — each natural enemy is a sparse negative matrix reducing survival in attacked stages
 3.  **Additive composition** — `compose_transitions` and `oapply` combine base + parasitoid effects, giving identical results
 4.  **Guild contribution** — freely adding/removing parasitoid components reveals each species’ contribution to pest suppression
-5.  **Intensity sweeps** — the <span class="math inline">\\\lambda\\</span> surface shows critical parasitism boundaries for pest control
+5.  **Intensity sweeps** — the $\lambda$ surface shows critical parasitism boundaries for pest control
 6.  **Nonlinear interactions** — even though matrices add linearly, the dominant eigenvalue responds nonlinearly, so guild effects are not simply additive
 
 The categorical framework turns a complex multi-species model into a **modular assembly problem**: define each component once, then compose in any combination to explore guild dynamics, species redundancy, and biocontrol thresholds.

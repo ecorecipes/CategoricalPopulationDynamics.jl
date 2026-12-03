@@ -91,8 +91,7 @@ net = LabelledProjectionNet([:size],
     :fecundity => (:size => :size))
 ```
 
-<div class="c-set">
-<span class="c-set-summary">CategoricalPopulationDynamics.LabelledProjectionNet {S:1, T:2, Src:2, Tgt:2, Name:0}</span>
+**`CategoricalPopulationDynamics.LabelledProjectionNet {S:1, T:2, Src:2, Tgt:2, Name:0}`**
 
 |   S | sname |
 |----:|------:|
@@ -112,8 +111,6 @@ net = LabelledProjectionNet([:size],
 |----:|------:|------:|
 |   1 |     1 |     1 |
 |   2 |     2 |     1 |
-
-</div>
 
 ## Domain and lowering target
 

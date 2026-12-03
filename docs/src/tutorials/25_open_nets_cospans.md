@@ -136,8 +136,7 @@ end
 uwd
 ```
 
-<div class="c-set">
-<span class="c-set-summary">Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:2, Port:2, OuterPort:1, Junction:1, Name:0, VarName:0}</span>
+**`Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:2, Port:2, OuterPort:1, Junction:1, Name:0, VarName:0}`**
 
 | Box | name |
 |----:|-----:|
@@ -156,8 +155,6 @@ uwd
 | Junction | variable |
 |---------:|---------:|
 |        1 |   middle |
-
-</div>
 
 ``` julia
 composed = oapply(uwd, [left, right])

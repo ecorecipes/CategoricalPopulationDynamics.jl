@@ -16,6 +16,7 @@ Simon Frost
 
 This vignette demonstrates how **timescale nesting** with `⋉` maps directly onto the PBDM supply–demand framework. We build a simplified cotton–bollworm system where:
 
+```@raw html
 <table class="caption-top table" style="width:98%;">
 <colgroup>
 <col style="width: 20%" />
@@ -52,6 +53,7 @@ This vignette demonstrates how **timescale nesting** with `⋉` maps directly on
 </tr>
 </tbody>
 </table>
+```
 
 Changes in radiation or temperature at Level 1 cascade through carbon supply → plant growth → pest carrying capacity, providing an integrated physiologically grounded demographic projection.
 
@@ -499,6 +501,7 @@ The flat and nested approaches agree exactly, confirming that nesting faithfully
 
 This vignette demonstrated how the PBDM supply–demand paradigm maps to **timescale nesting** in CategoricalPopulationDynamics.jl:
 
+```@raw html
 <table class="caption-top table" style="width:99%;">
 <colgroup>
 <col style="width: 28%" />
@@ -540,5 +543,6 @@ This vignette demonstrated how the PBDM supply–demand paradigm maps to **times
 </tr>
 </tbody>
 </table>
+```
 
 The key insight: **fast-timescale physiology** (hourly photosynthesis) and **slow-timescale demography** (seasonal crop/pest dynamics) compose cleanly when each level is a self-contained projection model embedded via `⋉`.

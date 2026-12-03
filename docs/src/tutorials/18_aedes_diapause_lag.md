@@ -169,7 +169,9 @@ println("Reduction:       Δλ = ", round(λ_base - λ_lag1, digits=4))
 
 The augmented matrix has the expected block form:
 
-<span class="math display">\\ \mathbf{A}\_{\text{aug}} = \begin{bmatrix} \mathbf{U} & \mathbf{F} \\ \mathbf{I} & \mathbf{0} \end{bmatrix} \\</span>
+```math
+\mathbf{A}_{\text{aug}} = \begin{bmatrix} \mathbf{U} & \mathbf{F} \\ \mathbf{I} & \mathbf{0} \end{bmatrix}
+```
 
 ``` julia
 n = 5  # number of original stages
