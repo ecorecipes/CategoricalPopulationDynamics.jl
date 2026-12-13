@@ -83,37 +83,9 @@ function dominant_eigenvalue(
         maxiter::Int = 5000,
         tol::Real = 1.0e-13
     ) where {T}
-    size(A, 1) == size(A, 2) || throw(
-        DimensionMismatch(
-            "dominant_eigenvalue requires a square matrix, got size $(size(A))"
-        )
+    return StructuredPopulationCore.EcologicalInterfaces.dominant_eigenvalue(
+        A; maxiter = maxiter, tol = tol
     )
-    n = size(A, 1)
-    n > 0 || throw(ArgumentError("dominant_eigenvalue requires a non-empty matrix"))
-    if T <: LinearAlgebra.BlasFloat
-        return maximum(real.(eigvals(A)))
-    elseif T <: Union{Integer, Rational}
-        return maximum(real.(eigvals(Matrix{Float64}(A))))
-    elseif T <: Real
-        Te = float(T)
-        n == 1 && return Te(A[1, 1])
-        α = _pure_scale_shift(A)
-        B = Matrix{Te}(A)
-        for i in 1:n
-            B[i, i] += α
-        end
-        w = _shifted_power_eigenvector(B, maxiter, tol)
-        v = _shifted_power_eigenvector(Matrix{Te}(transpose(B)), maxiter, tol)
-        vw = dot(v, w)
-        if abs(vw) > 1.0e-15
-            return dot(v, B * w) / vw - α
-        else
-            ww = dot(w, w)
-            return dot(w, B * w) / ww - α
-        end
-    else
-        return maximum(real.(eigvals(A)))
-    end
 end
 
 """
