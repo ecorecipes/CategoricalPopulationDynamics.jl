@@ -14,7 +14,7 @@ has_commit = success(
 spc_dir = pkgdir(StructuredPopulationCore)
 remote_kw = if has_commit
     extra_remotes = spc_dir === nothing ? Dict{String, Any}() :
-        Dict{String, Any}(spc_dir => (Remotes.GitHub("ecorecipes", "ProjectionModels.jl"), "main"))
+        Dict{String, Any}(spc_dir => (Remotes.GitHub("ecorecipes", "StructuredPopulationCore.jl"), "main"))
     (;
         repo = Remotes.GitHub("ecorecipes", "CategoricalPopulationDynamics.jl"),
         remotes = extra_remotes,

@@ -22,4 +22,4 @@ FiniteStatePopulationDynamics = {rev = "main", url = "https://github.com/ecoreci
 IndividualBasedPopulationDynamics = {rev = "main", url = "https://github.com/ecorecipes/IndividualBasedPopulationDynamics.jl"}
 IntegralProjectionModels = {rev = "main", url = "https://github.com/ecorecipes/IntegralProjectionModels.jl"}
 MatrixProjectionModels = {rev = "main", url = "https://github.com/ecorecipes/MatrixProjectionModels.jl"}
-StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+StructuredPopulationCore = {rev = "main", url = "https://github.com/ecorecipes/StructuredPopulationCore.jl"}

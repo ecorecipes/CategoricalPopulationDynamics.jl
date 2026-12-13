@@ -24,7 +24,7 @@ IndividualBasedPopulationDynamics = {url = "https://github.com/ecorecipes/Indivi
 IntegralProjectionModels = {url = "https://github.com/ecorecipes/IntegralProjectionModels.jl"}
 MatrixProjectionModels = {url = "https://github.com/ecorecipes/MatrixProjectionModels.jl"}
 ResilienceCore = {url = "https://github.com/ecorecipes/ResilienceCore.jl"}
-StructuredPopulationCore = {url = "https://github.com/ecorecipes/ProjectionModels.jl"}
+StructuredPopulationCore = {url = "https://github.com/ecorecipes/StructuredPopulationCore.jl"}
 
 [extensions]
 CategoricalPopulationDynamicsContinuousStatePopulationDynamicsExt = "ContinuousStatePopulationDynamics"
