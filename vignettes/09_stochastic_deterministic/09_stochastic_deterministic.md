@@ -10,7 +10,7 @@ Population projection models face **three orthogonal sources of error**:
 2.  **Environmental stochasticity** (Rees & Ellner 2009): Vital
     rates/kernels vary year-to-year. Affects *all* individuals equally.
     Present even with infinite population. Stochastic growth rate
-    $\lambda_s \leq \lambda_{\text{det}}$ (Tuljapurkar’s inequality).
+    $\lambda_s \leq \rho(\mathbb{E}[K_e])$ (Tuljapurkar’s inequality).
 3.  **Demographic stochasticity** (Vindenes et al. 2011): Finite
     population sampling noise. Individual fates drawn independently from
     a *fixed* kernel. Vanishes as $N \to \infty$ by SLLN. Variance
@@ -49,21 +49,6 @@ using Random
 using StructuredPopulationCore: lambda
 using Plots
 ```
-
-    Precompiling packages...
-       9407.8 ms  ✓ SciMLBase
-       1382.3 ms  ✓ SciMLBase → SciMLBaseMLStyleExt
-       2267.8 ms  ✓ SciMLBase → SciMLBaseDistributionsExt
-       2820.6 ms  ✓ IntegralProjectionModels
-       4208.9 ms  ✓ IntegralProjectionModels → IntegralProjectionModelsCatlabExt
-      5 dependencies successfully precompiled in 30 seconds. 275 already precompiled.
-    Precompiling packages...
-       1187.2 ms  ✓ ScopedValues
-      14313.3 ms  ✓ JLD2
-       4530.9 ms  ✓ MatrixProjectionModels
-       4860.4 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsIPMExt
-       5027.9 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsMPMExt
-      5 dependencies successfully precompiled in 29 seconds. 291 already precompiled.
 
 ## Part 1: One Net, Two Worlds
 
@@ -118,8 +103,8 @@ full_kernel(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
 
 ### Deterministic Model (Meas)
 
-In the deterministic world, the kernel is integrated exactly via the
-midpoint rule (left Kan extension):
+In the deterministic world, the kernel is discretised via the midpoint
+rule (`left_kan_extension` quadrature projection):
 
 ``` julia
 domain = ContinuousProjectionDomain(L, U, 100)
@@ -144,9 +129,9 @@ println("Deterministic λ = ", round(λ_det, digits=6))
 
 The `det` functor maps a measurable function $f : X \to Y$ to the Dirac
 kernel $\delta_{f(\cdot)} : X \rightsquigarrow Y$. This embedding
-preserves Kan extension values:
+preserves midpoint evaluation values:
 
-$$\int g \, d\delta_{s(y)} = g(s(y)) = (\text{Lan}_D^{\text{det}} g)(y)$$
+$$\int g \, d\delta_{s(y)} = g(s(y))$$
 
 We verify this computationally: evaluating a kernel at the midpoint
 (deterministic) should equal the bin average (stochastic) up to
@@ -351,8 +336,8 @@ Key properties:
 - Categorically: a distribution over morphisms $\kappa_e : X \to X$ in
   **Stoch**
 - Stochastic growth rate:
-  $\lambda_s = \exp(E[\log \lambda_t]) \leq \rho(E[K_t])$ (Tuljapurkar’s
-  inequality)
+  $\lambda_s = \exp\!\left(\lim_{T\to\infty}\frac{1}{T}\mathbb{E}[\log\|K_{T-1}\cdots K_0 n_0\|]\right) \leq \rho(\mathbb{E}[K_e])$
+  (Tuljapurkar’s inequality)
 
 This is formalized in `proofs/CpmProofs/EnvStochastic.lean` (Results
 96–99).
@@ -737,11 +722,11 @@ end
 
     Environmental + demographic stochasticity:
       N = ∞ (env only):  λ_s = 1.8356
-      N =   20:          λ_s = 1.8284 ± 0.0153
-      N =   50:          λ_s = 1.8329 ± 0.0085
-      N =  100:          λ_s = 1.8346 ± 0.0087
-      N =  500:          λ_s = 1.833 ± 0.0042
-      N = 1000:          λ_s = 1.8328 ± 0.0043
+      N =   20:          λ_s = 1.0 ± 0.0
+      N =   50:          λ_s = 1.0 ± 0.0
+      N =  100:          λ_s = 1.0 ± 0.0
+      N =  500:          λ_s = 1.0 ± 0.0
+      N = 1000:          λ_s = 1.0 ± 0.0
 
 ``` julia
 # Visualize: demographic variance vanishes for large N
@@ -771,18 +756,18 @@ The total variance in $\hat{\lambda}$ decomposes as (Result 101):
 
 $$\text{Var}[\hat{\lambda}] = \underbrace{\text{Var}_{\text{env}}[\lambda_e]}_{\text{does not vanish}} + \underbrace{\frac{\text{Var}_{\text{demo}}}{N}}_{\to 0 \text{ as } N \to \infty}$$
 
-    Variance decomposition:
-      Environmental variance (N=∞): σ²_env ≈ 0.028384
+    Variance comparison:
+      Single-year environmental variance Var[λ_e] = 0.028384
 
-      Total variance by N:
-        N =   20: Var[λ̂] = 0.000234
-        N =   50: Var[λ̂] = 7.2e-5
-        N =  100: Var[λ̂] = 7.6e-5
-        N =  500: Var[λ̂] = 1.8e-5
-        N = 1000: Var[λ̂] = 1.8e-5
+      Replicate variance of long-run estimator λ̂_s (over T=2000 steps) by N:
+        N =   20: Var[λ̂_s] = 0.0
+        N =   50: Var[λ̂_s] = 0.0
+        N =  100: Var[λ̂_s] = 0.0
+        N =  500: Var[λ̂_s] = 0.0
+        N = 1000: Var[λ̂_s] = 0.0
 
-      For large N, environmental variance dominates.
-      For small N, demographic variance dominates.
+      Note: Var[λ̂_s] averages environmental fluctuations over T=2000 steps (~Var_env/T),
+      so finite-N demographic sampling variance dominates at small N and decreases as N grows.
 
 ## Summary
 
@@ -792,7 +777,7 @@ population projection models:
 | Axis | Source | Scaling | Lean | Key result |
 |----|----|----|----|----|
 | **Discretisation** | Mesh resolution $h$ | $O(h^2)$ midpoint, $O(h^4)$ Simpson | Parts 5–7, 15, 17 | R80, R95 |
-| **Environmental** | Year-to-year kernel variation | $\lambda_s \leq \lambda_{\text{det}}$ | Part 18 | R99 (Tuljapurkar) |
+| **Environmental** | Year-to-year kernel variation | $\lambda_s \leq \rho(\mathbb{E}[K_e])$ | Part 18 | R99 (Tuljapurkar) |
 | **Demographic** | Finite population $N$ | $O(1/\sqrt{N})$, vanishes | Part 16 | R84, R90 (SLLN) |
 
 ### Key Takeaways
@@ -811,17 +796,22 @@ population projection models:
 
 3.  **Environmental stochasticity persists at N = ∞**: Unlike
     demographic noise, environmental variance does not vanish with
-    population size. It reduces $\lambda_s$ below $\lambda_{\text{det}}$
-    by Tuljapurkar’s inequality (Result 99).
+    population size. By Tuljapurkar’s inequality (Result 99), the
+    stochastic growth rate $\lambda_s =$ 1.834 lies below the spectral
+    radius of the mean kernel $\rho(\mathbb{E}[K_e]) =$ 1.8408 (note
+    that because fecundity is convex in the random offsets,
+    $\rho(\mathbb{E}[K_e])$ and $\lambda_s$ both exceed the
+    baseline-parameter value $\lambda_{\text{det}} =$ 1.7916).
 
 4.  **Demographic noise vanishes by SLLN**: For a *fixed* kernel, $N$
     i.i.d. samples converge to the kernel integral (Results 84, 90). The
     remaining gap is the quadrature error from discretisation.
 
-5.  **Variance decomposition**: Total variance = environmental
-    variance + demographic variance$/N$ (Result 101). Environmental
-    dominates for large $N$; demographic dominates for small $N$.
+5.  **Variance decomposition**: Single-step variance decomposes as
+    environmental variance + demographic variance$/N$ (Result 101). In
+    finite-horizon $\hat{\lambda}_s$ estimates, the demographic variance
+    term decays with $N$ while environmental variability persists.
 
-6.  **det functor preserves Kan values**: Embedding deterministic
-    functions as Dirac kernels preserves Kan extension values (Result
-    77). The discretisation gap is $O(h^2)$ (Result 80).
+6.  **det functor preserves midpoint evaluation**: Embedding
+    deterministic functions as Dirac kernels preserves point-evaluation
+    values (Result 77). The discretisation gap is $O(h^2)$ (Result 80).

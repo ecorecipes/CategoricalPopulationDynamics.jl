@@ -1,26 +1,35 @@
 # Tritrophic Composition via Wiring Diagrams
-
-Categorical Assembly of Plant–Aphid–Parasitoid Food Webs
-
-Author
-
 Simon Frost
 
 ## Overview
 
-Multi-trophic food webs — plants, herbivores, and natural enemies — are the ecological stage on which **physiologically based demographic models** (PBDMs) play out. The foundational PBDM of Gilbert & Gutierrez (1973) studied the **thimbleberry–aphid–parasitoid** system in the Berkeley Hills, where:
+Multi-trophic food webs — plants, herbivores, and natural enemies — are
+the ecological stage on which **physiologically based demographic
+models** (PBDMs) play out. The foundational PBDM of Gilbert & Gutierrez
+(1973) studied the **thimbleberry–aphid–parasitoid** system in the
+Berkeley Hills, where:
 
-- **Thimbleberry** (*Rubus parviflorus*) provides a seasonally varying resource base,
-- **Aphids** (*Masonaphis maxima*) feed on the plant and reproduce parthenogenetically,
-- **Parasitoids** (*Praon* sp.) attack aphid nymphs, imposing top-down control.
+- **Thimbleberry** (*Rubus parviflorus*) provides a seasonally varying
+  resource base,
+- **Aphids** (*Masonaphis maxima*) feed on the plant and reproduce
+  parthenogenetically,
+- **Parasitoids** (*Praon* sp.) attack aphid nymphs, imposing top-down
+  control.
 
-This vignette shows how CategoricalPopulationDynamics.jl’s **undirected wiring diagram (UWD)** composition formalises this tritrophic system. Each species is an independent lifecycle (`ValuedProjectionNet`), and trophic interactions are **coupling transitions** assembled via `oapply`. The full 5×5 model (2 aphid stages + 3 parasitoid stages) decomposes as:
+This vignette shows how CategoricalPopulationDynamics.jl’s **undirected
+wiring diagram (UWD)** composition formalises this tritrophic system.
+Each species is an independent lifecycle (`ValuedProjectionNet`), and
+trophic interactions are **coupling transitions** assembled via
+`oapply`. The full 5×5 model (2 aphid stages + 3 parasitoid stages)
+decomposes as:
 
-```math
-\mathbf{A}_{\text{full}} = \mathbf{A}_{\text{aphid surv}} + \mathbf{A}_{\text{aphid fec}} + \mathbf{A}_{\text{para surv}} + \mathbf{A}_{\text{para fec}} + \Delta\mathbf{A}_{\text{parasitism}}
-```
+$$
+\mathbf{A}_{\text{full}} = \mathbf{A}_{\text{aphid\_surv}} + \mathbf{A}_{\text{aphid\_fec}} + \mathbf{A}_{\text{para\_surv}} + \mathbf{A}_{\text{para\_fec}} + \Delta\mathbf{A}_{\text{parasitism}}
+$$
 
-where each component is a sparse 5×5 matrix and the parasitism term provides the cross-trophic coupling: it *reduces* aphid nymphal survival while *increasing* parasitoid larval recruitment.
+where each component is a sparse 5×5 matrix and the parasitism term
+provides the cross-trophic coupling: it *reduces* aphid nymphal survival
+while *increasing* parasitoid larval recruitment.
 
 ## Setup
 
@@ -37,7 +46,10 @@ using Plots
 
 ## Aphid Lifecycle
 
-The aphid *Masonaphis maxima* has two discrete stages — **nymph** and **adult** — with parthenogenetic reproduction. At a summer temperature of approximately 18 °C (Berkeley Hills mean), daily demographic rates are:
+The aphid *Masonaphis maxima* has two discrete stages — **nymph** and
+**adult** — with parthenogenetic reproduction. At a summer temperature
+of approximately 18 °C (Berkeley Hills mean), daily demographic rates
+are:
 
 ``` julia
 # Aphid lifecycle parameters (~18°C)
@@ -50,7 +62,8 @@ fecundity  = 3.0     # nymphs per adult per day (parthenogenetic)
 
     3.0
 
-From these rates we compute daily survival probabilities and transition rates:
+From these rates we compute daily survival probabilities and transition
+rates:
 
 ``` julia
 σ_nymph = 1 - μ_nymph   # nymphal survival
@@ -126,11 +139,13 @@ heatmap(aphid_labels, aphid_labels, A_aphid,
     color=:viridis, aspect_ratio=1, size=(400, 350))
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-1.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-7-output-1.svg)
 
 ## Parasitoid Lifecycle
 
-The parasitoid *Praon* sp. has three stages — **larva** (developing inside the aphid host), **mummy** (post-host, pre-emergence), and **adult**:
+The parasitoid *Praon* sp. has three stages — **larva** (developing
+inside the aphid host), **mummy** (post-host, pre-emergence), and
+**adult**:
 
 ``` julia
 # Parasitoid lifecycle parameters (~18°C)
@@ -226,137 +241,98 @@ heatmap(para_labels, para_labels, A_parasitoid,
     color=:viridis, aspect_ratio=1, size=(400, 350))
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-2.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-12-output-1.svg)
 
 ## UWD Specification
 
-The tritrophic system has five demographic processes — aphid survival, aphid fecundity, parasitoid survival, parasitoid fecundity, and the parasitism coupling — all acting on a shared state space of 5 stages. The **undirected wiring diagram** formalises this:
+The tritrophic system has five demographic processes — aphid survival,
+aphid fecundity, parasitoid survival, parasitoid fecundity, and the
+parasitism coupling — all acting on a shared state space of 5 stages.
+The **undirected wiring diagram** formalises this:
 
 ``` julia
-uwd = @relation (state,) begin
-    aphid_survival(state,)
-    aphid_fecundity(state,)
-    parasitoid_survival(state,)
-    parasitoid_fecundity(state,)
-    parasitism_coupling(state,)
+uwd = @relation (nymph, adult, larva, mummy, adult_p) begin
+    aphid_survival(nymph, adult, larva, mummy, adult_p)
+    aphid_fecundity(nymph, adult, larva, mummy, adult_p)
+    parasitoid_survival(nymph, adult, larva, mummy, adult_p)
+    parasitoid_fecundity(nymph, adult, larva, mummy, adult_p)
+    parasitism_coupling(nymph, adult, larva, mummy, adult_p)
 end
 ```
 
-`Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:5, Port:5, OuterPort:1, Junction:1, Name:0, VarName:0}`
+```@raw html
+<div class="c-set">
+```
+Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:5, Port:25, OuterPort:5, Junction:5, Name:0, VarName:0}
+
+| Box |                 name |
+|----:|---------------------:|
+|   1 |       aphid_survival |
+|   2 |      aphid_fecundity |
+|   3 |  parasitoid_survival |
+|   4 | parasitoid_fecundity |
+|   5 |  parasitism_coupling |
+
+| Port | box | junction |
+|-----:|----:|---------:|
+|    1 |   1 |        1 |
+|    2 |   1 |        2 |
+|    3 |   1 |        3 |
+|    4 |   1 |        4 |
+|    5 |   1 |        5 |
+|    6 |   2 |        1 |
+|    7 |   2 |        2 |
+|    8 |   2 |        3 |
+|    9 |   2 |        4 |
+|   10 |   2 |        5 |
+|   11 |   3 |        1 |
+|   12 |   3 |        2 |
+|   13 |   3 |        3 |
+|   14 |   3 |        4 |
+|   15 |   3 |        5 |
+|   16 |   4 |        1 |
+|   17 |   4 |        2 |
+|   18 |   4 |        3 |
+|   19 |   4 |        4 |
+|   20 |   4 |        5 |
+|   21 |   5 |        1 |
+|   22 |   5 |        2 |
+|   23 |   5 |        3 |
+|   24 |   5 |        4 |
+|   25 |   5 |        5 |
+
+| OuterPort | outer_junction |
+|----------:|---------------:|
+|         1 |              1 |
+|         2 |              2 |
+|         3 |              3 |
+|         4 |              4 |
+|         5 |              5 |
+
+| Junction | variable |
+|---------:|---------:|
+|        1 |    nymph |
+|        2 |    adult |
+|        3 |    larva |
+|        4 |    mummy |
+|        5 |  adult_p |
 
 ```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Box</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">name</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">aphid_survival</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
-<td style="text-align: right;">aphid_fecundity</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
-<td style="text-align: right;">parasitoid_survival</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">4</td>
-<td style="text-align: right;">parasitoid_fecundity</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">5</td>
-<td style="text-align: right;">parasitism_coupling</td>
-</tr>
-</tbody>
-</table>
+</div>
 ```
 
-```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Port</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">box</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">junction</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
-<td style="text-align: right;">3</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">4</td>
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">5</td>
-<td style="text-align: right;">5</td>
-<td style="text-align: right;">1</td>
-</tr>
-</tbody>
-</table>
-```
-
-```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">OuterPort</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">outer_junction</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">1</td>
-</tr>
-</tbody>
-</table>
-```
-
-```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Junction</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">variable</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">state</td>
-</tr>
-</tbody>
-</table>
-```
-
-Each box in the UWD is a demographic process contributing to the same 5-dimensional state vector: `[nymph, adult, larva, mummy, adult_p]`. The junction `state` identifies that all processes share these same state variables.
+Each box in the UWD is a demographic process contributing to the same
+5-dimensional state vector: `[nymph, adult, larva, mummy, adult_p]`. The
+junction `state` identifies that all processes share these same state
+variables.
 
 ## Compositional Assembly
 
 ### Embedding sub-matrices in the 5×5 space
 
-Since `oapply` requires all sharers to have the same state dimension, we embed each 2×2 (aphid) or 3×3 (parasitoid) sub-matrix into the full 5×5 space:
+Since `oapply` requires all sharers to have the same state dimension, we
+embed each 2×2 (aphid) or 3×3 (parasitoid) sub-matrix into the full 5×5
+space:
 
 ``` julia
 # Full state ordering: nymph(1), adult(2), larva(3), mummy(4), adult_p(5)
@@ -414,7 +390,8 @@ println("  Parasitism coupling: nnz = ", count(!iszero, A_parasitism))
 
 ### Composing via `oapply`
 
-Wrap each 5×5 sub-matrix as a `ProjectionSharer` and compose according to the UWD:
+Wrap each 5×5 sub-matrix as a `ProjectionSharer` and compose according
+to the UWD:
 
 ``` julia
 sharers = Dict(
@@ -454,9 +431,11 @@ vline!([2.5], color=:white, linewidth=2, label=false)
 hline!([2.5], color=:white, linewidth=2, label=false)
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-3.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-17-output-1.svg)
 
-The white lines separate the aphid block (top-left 2×2) from the parasitoid block (bottom-right 3×3). The off-diagonal entry at `[larva, nymph]` is the parasitism coupling that links the two species.
+The white lines separate the aphid block (top-left 2×2) from the
+parasitoid block (bottom-right 3×3). The off-diagonal entry at
+`[larva, nymph]` is the parasitism coupling that links the two species.
 
 ## Direct Construction
 
@@ -484,11 +463,14 @@ println("λ (oapply)  = ", round(lambda(A_full), digits=8))
     λ (direct)  = 1.38284869
     λ (oapply)  = 1.38284869
 
-Both methods produce identical results — the UWD provides a formal, auditable specification of the food web structure while the direct construction provides a sanity check.
+Both methods produce identical results — the UWD provides a formal,
+auditable specification of the food web structure while the direct
+construction provides a sanity check.
 
 ## Trophic Cascade Analysis
 
-The compositional framework makes it straightforward to analyse trophic cascades by adding or removing species:
+The compositional framework makes it straightforward to analyse trophic
+cascades by adding or removing species:
 
 ``` julia
 # Aphid alone (no parasitoid): only aphid sub-matrices
@@ -497,10 +479,9 @@ A_aphid_only = compose_transitions(Dict(
     :aphid_fecundity => A_aphid_fec))
 λ_aphid_only = lambda(A_aphid_only)
 
-# Parasitoid alone (no host): only parasitoid sub-matrices
-A_para_only = compose_transitions(Dict(
-    :parasitoid_survival  => A_para_surv,
-    :parasitoid_fecundity => A_para_fec))
+# Parasitoid alone (no host): obligate parasitoid cannot reproduce without aphid hosts,
+# so only survival/development transitions remain
+A_para_only = A_para_surv
 λ_para_only = lambda(A_para_only)
 
 # Full tritrophic (already computed)
@@ -515,6 +496,7 @@ for (name, λ) in [
     status = λ > 1 ? "↑ growing" : "↓ declining"
     println(rpad(name, 30), rpad(round(λ, digits=6), 12), status)
 end
+@assert λ_para_only < 1.0 < λ_full < λ_aphid_only
 ```
 
     Trophic cascade analysis:
@@ -522,7 +504,7 @@ end
     Scenario                      λ           Status
     ───────────────────────────────────────────────────────
     Aphid alone (no parasitoid)   1.406455    ↑ growing
-    Parasitoid alone (no host)    1.132667    ↑ growing
+    Parasitoid alone (no host)    0.9024      ↓ declining
     Full tritrophic               1.382849    ↑ growing
 
 ``` julia
@@ -539,13 +521,17 @@ hline!([1.0], linestyle=:dash, color=:red, linewidth=2, label="λ = 1")
 annotate!(2.0, 1.01, text("λ = 1 (replacement)", :red, 8, :bottom))
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-4.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-20-output-1.svg)
 
-The parasitoid cannot persist without hosts (λ \< 1), while the aphid grows rapidly without natural enemies. The coupled system has intermediate growth — the parasitoid depresses aphid growth via top-down control.
+The parasitoid cannot persist without hosts ($\lambda =$ 0.9024 $< 1$),
+while the aphid grows rapidly without natural enemies ($\lambda =$
+1.4065). The coupled system has lower growth ($\lambda =$ 1.3828) — the
+parasitoid depresses aphid growth via top-down control.
 
 ## Parasitism Rate Sweep
 
-How sensitive is the system to parasitism intensity? We sweep the attack rate from 0 to 0.15 and track the dominant eigenvalue:
+How sensitive is the system to parasitism intensity? We sweep the attack
+rate from 0 to 0.15 and track the dominant eigenvalue:
 
 ``` julia
 α_range = range(0.0, 0.15, length=60)
@@ -573,7 +559,7 @@ vline!([parasitism], linestyle=:dot, color=:gray, linewidth=1.5,
     label="baseline α = $parasitism")
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-5.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-22-output-1.svg)
 
 ``` julia
 # Find critical parasitism rate where λ = 1
@@ -593,7 +579,10 @@ end
 
 ## Plant Phenology as Stratification
 
-The thimbleberry’s seasonal leaf phenology creates a time-varying resource base. We model three seasonal periods — **spring flush**, **summer peak**, and **autumn senescence** — each with different effective aphid fecundity (reflecting bottom-up resource limitation):
+The thimbleberry’s seasonal leaf phenology creates a time-varying
+resource base. We model three seasonal periods — **spring flush**,
+**summer peak**, and **autumn senescence** — each with different
+effective aphid fecundity (reflecting bottom-up resource limitation):
 
 ``` julia
 # Seasonal fecundity multipliers (plant quality effect on aphid reproduction)
@@ -644,7 +633,9 @@ end
 
 ### Stratification across seasons
 
-We use **heterogeneous stratification** with a seasonal transition matrix. Assuming a simple cyclic progression (spring → summer → autumn → spring):
+We use **heterogeneous stratification** with a seasonal transition
+matrix. Assuming a simple cyclic progression (spring → summer → autumn →
+spring):
 
 ``` julia
 # Seasonal coupling: deterministic progression through seasons
@@ -692,13 +683,17 @@ hline!([λ_strat], linewidth=2, color=:teal, linestyle=:dash,
 hline!([1.0], linewidth=1.5, color=:red, linestyle=:dot, label="λ = 1")
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-6.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-28-output-1.svg)
 
-The annual growth rate (from the stratified model) integrates across the seasonal cycle — it is not the geometric mean of within-season rates, because the stage structure carries over between seasons.
+The annual growth rate (from the stratified model) integrates across the
+seasonal cycle — it is not the geometric mean of within-season rates,
+because the stage structure carries over between seasons.
 
 ## Component Sensitivity
 
-The compositional framework enables systematic sensitivity analysis: remove each sub-transition from the `oapply` composition and measure the change in λ:
+The compositional framework enables systematic sensitivity analysis:
+remove each sub-transition from the `oapply` composition and measure the
+change in λ:
 
 ``` julia
 component_names = [:aphid_survival, :aphid_fecundity,
@@ -746,27 +741,49 @@ bar(labels_sens, Δλ_vals,
 hline!([0.0], linestyle=:dash, color=:gray, linewidth=1)
 ```
 
-![](17_tritrophic_aphid_parasitoid_files/embedded-7.png)
+![](17_tritrophic_aphid_parasitoid_files/figure-commonmark/cell-30-output-1.svg)
 
-Removing aphid fecundity has the largest (negative) impact — without reproduction, the aphid population cannot sustain itself. Removing the parasitism coupling increases λ (releases the aphid from top-down control). These sensitivities provide a principled basis for identifying key processes in the tritrophic interaction.
+Removing aphid fecundity has the largest (negative) impact — without
+reproduction, the aphid population cannot sustain itself. Removing the
+parasitism coupling increases λ (releases the aphid from top-down
+control). These sensitivities provide a principled basis for identifying
+key processes in the tritrophic interaction.
 
 ## Summary
 
-This vignette demonstrated how **UWD composition** enables formal specification and analysis of multi-trophic food webs:
+This vignette demonstrated how **UWD composition** enables formal
+specification and analysis of multi-trophic food webs:
 
-1.  **Independent lifecycles** — aphid and parasitoid are each defined as `ValuedProjectionNet` objects with named survival and fecundity transitions.
-2.  **Embedding** — 2×2 and 3×3 sub-matrices are embedded in the full 5×5 space, with the parasitism coupling as a cross-block term.
-3.  **UWD composition** — `oapply` assembles the five 5×5 components according to a wiring diagram, producing the coupled tritrophic matrix.
-4.  **Direct verification** — manual construction confirms exact agreement with the compositional result.
-5.  **Trophic cascades** — freely adding/removing species reveals top-down and bottom-up control.
-6.  **Parameter sweeps** — the parasitism rate sweep identifies critical biocontrol thresholds.
-7.  **Seasonal stratification** — `stratify` replicates the tritrophic system across seasonal periods with plant-mediated fecundity variation.
-8.  **Component sensitivity** — systematic removal of each sub-transition quantifies its contribution to system growth.
+1.  **Independent lifecycles** — aphid and parasitoid are each defined
+    as `ValuedProjectionNet` objects with named survival and fecundity
+    transitions.
+2.  **Embedding** — 2×2 and 3×3 sub-matrices are embedded in the full
+    5×5 space, with the parasitism coupling as a cross-block term.
+3.  **UWD composition** — `oapply` assembles the five 5×5 components
+    according to a wiring diagram, producing the coupled tritrophic
+    matrix.
+4.  **Direct verification** — manual construction confirms exact
+    agreement with the compositional result.
+5.  **Trophic cascades** — freely adding/removing species reveals
+    top-down and bottom-up control.
+6.  **Parameter sweeps** — the parasitism rate sweep identifies critical
+    biocontrol thresholds.
+7.  **Seasonal stratification** — `stratify` replicates the tritrophic
+    system across seasonal periods with plant-mediated fecundity
+    variation.
+8.  **Component sensitivity** — systematic removal of each
+    sub-transition quantifies its contribution to system growth.
 
-The categorical framework turns a complex food web into a **modular assembly problem**: define each species lifecycle once, specify trophic couplings as sparse perturbation matrices, and compose via a formal wiring diagram. This makes the model structure explicit, auditable, and easy to modify for exploring alternative food web configurations.
+The categorical framework turns a complex food web into a **modular
+assembly problem**: define each species lifecycle once, specify trophic
+couplings as sparse perturbation matrices, and compose via a formal
+wiring diagram. This makes the model structure explicit, auditable, and
+easy to modify for exploring alternative food web configurations.
 
 ### References
 
-Gilbert, N., & Gutierrez, A.P. (1973). A plant-aphid-parasite relationship. *Journal of Animal Ecology*, 42(2), 323–340.
+Gilbert, N., & Gutierrez, A.P. (1973). A plant-aphid-parasite
+relationship. *Journal of Animal Ecology*, 42(2), 323–340.
 
-Gutierrez, A.P. (1996). *Applied Population Ecology: A Supply-Demand Approach*. John Wiley & Sons.
+Gutierrez, A.P. (1996). *Applied Population Ecology: A Supply-Demand
+Approach*. John Wiley & Sons.

@@ -18,6 +18,7 @@ to concrete `MatrixProjectionModel` objects for analysis.
 
 ``` julia
 using CategoricalPopulationDynamics
+using CategoricalPopulationDynamics: ⊕, ⊘
 import MatrixProjectionModels
 using Catlab
 using Catlab.CategoricalAlgebra
@@ -27,41 +28,6 @@ using Plots
 
 const MPM = MatrixProjectionModels
 ```
-
-    Precompiling packages...
-       2941.0 ms  ✓ ArrayInterface
-        663.8 ms  ✓ ArrayInterface → ArrayInterfaceStaticArraysCoreExt
-        833.8 ms  ✓ ArrayInterface → ArrayInterfaceGPUArraysCoreExt
-        899.9 ms  ✓ ArrayInterface → ArrayInterfaceSparseArraysExt
-       1056.7 ms  ✓ PreallocationTools
-       1307.6 ms  ✓ SciMLStructures
-       2079.1 ms  ✓ SciMLOperators
-       1774.7 ms  ✓ SymbolicIndexingInterface
-        698.7 ms  ✓ SciMLOperators → SciMLOperatorsStaticArraysCoreExt
-        861.3 ms  ✓ SciMLOperators → SciMLOperatorsSparseArraysExt
-       4909.2 ms  ✓ Plots → FileIOExt
-       3337.3 ms  ✓ RecursiveArrayTools
-       1117.0 ms  ✓ RecursiveArrayTools → RecursiveArrayToolsSparseArraysExt
-       1186.9 ms  ✓ RecursiveArrayTools → RecursiveArrayToolsStatisticsExt
-       9285.2 ms  ✓ SciMLBase
-       3210.2 ms  ✓ SciMLBase → SciMLBaseDistributionsExt
-       3497.3 ms  ✓ MatrixProjectionModels
-      17 dependencies successfully precompiled in 35 seconds. 239 already precompiled.
-    Precompiling packages...
-        701.5 ms  ✓ SymbolicIndexingInterface → SymbolicIndexingInterfacePrettyTablesExt
-      1 dependency successfully precompiled in 2 seconds. 40 already precompiled.
-    Precompiling packages...
-        538.6 ms  ✓ RecursiveArrayTools → RecursiveArrayToolsTablesExt
-      1 dependency successfully precompiled in 1 seconds. 36 already precompiled.
-    Precompiling packages...
-       1118.6 ms  ✓ SciMLBase → SciMLBaseMLStyleExt
-      1 dependency successfully precompiled in 2 seconds. 58 already precompiled.
-    Precompiling packages...
-       2760.6 ms  ✓ IntegralProjectionModels
-       5905.0 ms  ✓ IntegralProjectionModels → IntegralProjectionModelsCatlabExt
-       3794.1 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsIPMExt
-       3800.8 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsMPMExt
-      4 dependencies successfully precompiled in 21 seconds. 292 already precompiled.
 
     MatrixProjectionModels
 
@@ -86,11 +52,16 @@ grouped, so you can extract or modify individual processes.
 ### Pitcher’s Thistle
 
 The pitcher’s thistle (*Cirsium pitcheri*) model from COMPADRE has 6
-stages and two demographic processes — survival/growth and fecundity.
+stages and two demographic processes — survival/growth and fecundity. We
+build each process as its own `ValuedProjectionNet` and then combine
+them with the `⊕` (merge) operator, which joins nets that share the same
+stages but have disjoint transition names:
 
 ``` julia
-thistle = ValuedProjectionNet(
-    [:seed_bank, :seedling, :small, :medium, :large, :flowering],
+stages = [:seed_bank, :seedling, :small, :medium, :large, :flowering]
+
+thistle_survival = ValuedProjectionNet(
+    stages,
     :survival => [
         (:seed_bank => :seedling)  => 0.05,
         (:seedling  => :small)     => 0.30,
@@ -101,23 +72,28 @@ thistle = ValuedProjectionNet(
         (:medium    => :large)     => 0.20,
         (:large     => :medium)    => 0.15,   # retrogression
         (:large     => :large)     => 0.55,
-        (:large     => :flowering) => 0.20],
+        (:large     => :flowering) => 0.20])
+
+thistle_fecundity = ValuedProjectionNet(
+    stages,
     :fecundity => [
         (:flowering => :seed_bank) => 350.0])
+
+thistle = thistle_survival ⊕ thistle_fecundity
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:2
-      Src = 1:2
-      Tgt = 1:2
+      S = 1:6
+      T = 1:11
+      Src = 1:11
+      Tgt = 1:11
       Name = 1:0
-      src_t : Src → T = [1, 2]
-      src_s : Src → S = [1, 1]
-      tgt_t : Tgt → T = [1, 2]
-      tgt_s : Tgt → S = [1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:survival, :fecundity], [:seed_bank, :seedling, :small, :medium, :large, :flowering], Dict(:survival => [(:seed_bank => :seedling) => 0.05, (:seedling => :small) => 0.3, (:small => :small) => 0.45, (:small => :medium) => 0.25, (:medium => :small) => 0.08, (:medium => :medium) => 0.52, (:medium => :large) => 0.2, (:large => :medium) => 0.15, (:large => :large) => 0.55, (:large => :flowering) => 0.2], :fecundity => [(:flowering => :seed_bank) => 350.0]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      src_s : Src → S = [6, 1, 2, 3, 3, 4, 4, 4, 5, 5, 5]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      tgt_s : Tgt → S = [1, 2, 3, 3, 4, 3, 4, 5, 4, 5, 6]
+      sname : S → Name = [:seed_bank, :seedling, :small, :medium, :large, :flowering]
+      tname : T → Name = [:fecundity, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival], [:seed_bank, :seedling, :small, :medium, :large, :flowering], Dict(:survival => [(:seed_bank => :seedling) => 0.05, (:seedling => :small) => 0.3, (:small => :small) => 0.45, (:small => :medium) => 0.25, (:medium => :small) => 0.08, (:medium => :medium) => 0.52, (:medium => :large) => 0.2, (:large => :medium) => 0.15, (:large => :large) => 0.55, (:large => :flowering) => 0.2], :fecundity => [(:flowering => :seed_bank) => 350.0]))
 
 ### Inspecting the Net
 
@@ -130,7 +106,7 @@ println("Underlying net:   ", n_states(thistle.net), " state(s), ",
 
     Stage names:      [:seed_bank, :seedling, :small, :medium, :large, :flowering]
     Transition names: [:survival, :fecundity]
-    Underlying net:   1 state(s), 2 transition(s)
+    Underlying net:   6 state(s), 11 transition(s)
 
 The underlying `LabelledProjectionNet` has a single abstract state
 `:stage` (all stages are bins within one state dimension) and two
@@ -203,8 +179,8 @@ println("Generation time: ", round(MPM.gen_time(U, F), digits=2))
 ```
 
     Damping ratio:  1.2721
-    Net repro rate: 0.0
-    Generation time: Inf
+    Net repro rate: 0.56
+    Generation time: 10.68
 
 Note that the U/F decomposition is not preserved through lowering (the
 lowered MPM sets U=A), so we extract the survival and fecundity matrices
@@ -234,17 +210,17 @@ turtle = ValuedProjectionNet(
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:3
-      Src = 1:3
-      Tgt = 1:3
+      S = 1:5
+      T = 1:9
+      Src = 1:9
+      Tgt = 1:9
       Name = 1:0
-      src_t : Src → T = [1, 2, 3]
-      src_s : Src → S = [1, 1, 1]
-      tgt_t : Tgt → T = [1, 2, 3]
-      tgt_s : Tgt → S = [1, 1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:stasis, :progression, :reproduction], [:egg_hatch, :sm_juv, :lg_juv, :subadult, :adult], Dict(:progression => [(:egg_hatch => :sm_juv) => 0.6747, (:sm_juv => :lg_juv) => 0.0486, (:lg_juv => :subadult) => 0.0147, (:subadult => :adult) => 0.0518], :stasis => [(:sm_juv => :sm_juv) => 0.737, (:lg_juv => :lg_juv) => 0.661, (:subadult => :subadult) => 0.6907, (:adult => :adult) => 0.8091], :reproduction => [(:adult => :egg_hatch) => 127.0]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+      src_s : Src → S = [1, 2, 3, 4, 5, 2, 3, 4, 5]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+      tgt_s : Tgt → S = [2, 3, 4, 5, 1, 2, 3, 4, 5]
+      sname : S → Name = [:egg_hatch, :sm_juv, :lg_juv, :subadult, :adult]
+      tname : T → Name = [:progression, :progression, :progression, :progression, :reproduction, :stasis, :stasis, :stasis, :stasis], [:egg_hatch, :sm_juv, :lg_juv, :subadult, :adult], Dict(:progression => [(:egg_hatch => :sm_juv) => 0.6747, (:sm_juv => :lg_juv) => 0.0486, (:lg_juv => :subadult) => 0.0147, (:subadult => :adult) => 0.0518], :stasis => [(:sm_juv => :sm_juv) => 0.737, (:lg_juv => :lg_juv) => 0.661, (:subadult => :subadult) => 0.6907, (:adult => :adult) => 0.8091], :reproduction => [(:adult => :egg_hatch) => 127.0]))
 
 With three named transitions, we can examine each process separately:
 
@@ -417,7 +393,7 @@ heatmap(String.(stage_names(plant)), String.(stage_names(plant)),
     λ = 1.3448
     Population GROWING
 
-    Life expectancy (reproductive): 1.25 years
+    Life expectancy (reproductive): 1.76 years
 
 ![](08_valued_nets_files/figure-commonmark/cell-14-output-2.svg)
 
@@ -429,13 +405,16 @@ numeric data:
 1.  **`ValuedProjectionNet`** — bundles a `LabelledProjectionNet` with
     stage names and sparse `(from => to) => value` entries per named
     transition
-2.  **`transition_matrix(vnet, name)`** — materializes a single
+2.  **`⊕` (merge)** — composes two `ValuedProjectionNet`s that share the
+    same stages but have disjoint transition names, enabling modular
+    model construction
+3.  **`transition_matrix(vnet, name)`** — materializes a single
     transition to a dense matrix
-3.  **`to_matrix(vnet)`** — sums all transitions into the full
+4.  **`to_matrix(vnet)`** — sums all transitions into the full
     projection matrix $\mathbf{A}$
-4.  **`lower(vnet, MPMTarget())`** — converts to a
+5.  **`lower(vnet, MPMTarget())`** — converts to a
     `MatrixProjectionModel` for downstream analysis
-5.  **Named transitions** — enable process-level decomposition (stasis
+6.  **Named transitions** — enable process-level decomposition (stasis
     vs progression vs reproduction) while maintaining full compatibility
     with matrix-based analyses
 

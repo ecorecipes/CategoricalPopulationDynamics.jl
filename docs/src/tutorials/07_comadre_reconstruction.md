@@ -184,9 +184,9 @@ println("  Transitions: ", tname(net))
 ### Compose via UWD
 
 ``` julia
-uwd = @relation (s, s_new) begin
-    survival_growth(s, s_new)
-    fecundity(s, s_new)
+uwd = @relation (hatch, sm_juv, lg_juv, subad, novice, remig, mature) begin
+    survival_growth(hatch, sm_juv, lg_juv, subad, novice, remig, mature)
+    fecundity(hatch, sm_juv, lg_juv, subad, novice, remig, mature)
 end
 
 # Compose from pre-computed matrices
@@ -347,30 +347,42 @@ plot(p, size=(700, 350), xrotation=45)
 
 ![](07_comadre_reconstruction_files/figure-commonmark/cell-17-output-1.svg)
 
-### The Key Insight: Large Juvenile Survival
+### The Key Insight: Survival Dominates Over Fecundity
 
-The largest elasticity is for **large juvenile stasis** — the
-probability that a large juvenile at sea survives and remains a large
-juvenile. This means:
+Summing across all stages, survival (stasis 0.667 plus growth 0.282)
+accounts for 94.9% of total elasticity, while fecundity accounts for
+only 5.1%. Looking at individual entries and stage totals:
 
 ``` julia
 max_idx = argmax(E)
-println("Most elastic transition: A[$(max_idx[1]), $(max_idx[2])]")
+e_stage = vec(sum(E; dims=1))
+e_juv_total = sum(e_stage[2:4])  # small_juveniles + large_juveniles + subadults
+println("Most elastic single entry: A[$(max_idx[1]), $(max_idx[2])]")
 println("  = ", stage_names[max_idx[2]], " → ", stage_names[max_idx[1]])
 println("  Elasticity = ", round(E[max_idx], digits=4))
+println("Combined juvenile/subadult survival elasticity (stages 2–4): ",
+    round(e_juv_total, digits=4))
+println("Stage-3 (large_juveniles) stasis elasticity: ", round(E[3, 3], digits=4))
 println()
 println("Conservation implication:")
-println("  Protecting juveniles at sea (TEDs in shrimp nets)")
-println("  is more effective than protecting eggs on the beach")
+println("  Protecting juveniles and adults at sea (e.g., TEDs in shrimp nets)")
+println("  is far more effective than protecting eggs on the beach")
 ```
 
-    Most elastic transition: A[7, 7]
+    Most elastic single entry: A[7, 7]
       = mature_breeders → mature_breeders
       Elasticity = 0.2295
+    Combined juvenile/subadult survival elasticity (stages 2–4): 0.5909
+    Stage-3 (large_juveniles) stasis elasticity: 0.1187
 
     Conservation implication:
-      Protecting juveniles at sea (TEDs in shrimp nets)
-      is more effective than protecting eggs on the beach
+      Protecting juveniles and adults at sea (e.g., TEDs in shrimp nets)
+      is far more effective than protecting eggs on the beach
+
+The single largest entry in $\mathbf{E}$ is **mature_breeders →
+mature_breeders** (0.2295), while combined juvenile and subadult
+survival across stages 2–4 totals 0.5909 — far exceeding the 0.051
+elasticity of fecundity.
 
 ## Step 6: Sensitivity to Component Scaling
 
@@ -385,9 +397,11 @@ components = [
     ("Growth", U_growth, U_stasis + F),
 ]
 
+scale_needed = Dict{String, Float64}()
 for (name, target, rest) in components
     for s in range(1.0, 5.0; length=2000)
         if lambda(s .* target + rest) >= 1.0
+            scale_needed[name] = s
             println(rpad(name, 25), "scale by ", round(s, digits=3), "× → λ = 1")
             break
         end
@@ -680,9 +694,9 @@ COMADRE and demonstrated the full categorical analysis pipeline:
 |----|----|----|
 | 1 | Reconstruct from COMADRE | 7-stage model, λ = 0.945 (declining) |
 | 2 | Categorical composition | A = stasis + growth + fecundity via UWD |
-| 3 | Elasticity decomposition | Stasis dominates (especially large juveniles) |
-| 4 | Conservation insight | TEDs more effective than egg protection |
-| 5 | Component scaling | Survival needs 6% boost; fecundity needs 180% |
+| 3 | Elasticity decomposition | Stasis (0.667) and growth (0.282) dominate over fecundity (0.051) |
+| 4 | Conservation insight | TEDs protecting juveniles/adults at sea far outperform egg protection |
+| 5 | Component scaling | Survival-growth needs 6.2% boost (1.062×); fecundity needs 173.3% boost (2.733×) |
 | 6 | Stage coarsening | 7→4 stages preserves key dynamics |
 | 7 | Spatial extension | Source-sink dynamics with TEDs in one region |
 | 8 | Dispersal sweep | Moderate dispersal links protected and unprotected regions |

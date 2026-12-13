@@ -180,15 +180,19 @@ println("Matches Kan extension: ", isapprox(λ_ct, λ_kan; atol=1e-10))
 ### Method 2: `oapply` with ProjectionSharers
 
 ```{julia}
-uwd = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
+n_bins = n_meshpoints(domain)
+uwd_bins = RelationDiagram(n_bins)
+js = add_junctions!(uwd_bins, n_bins)
+for nm in (:survive_grow, :reproduce)
+    b = add_box!(uwd_bins, n_bins; name = nm)
+    set_junction!(uwd_bins, ports(uwd_bins, b), js)
 end
+set_junction!(uwd_bins, js; outer = true)
 
 sharers = Dict(
     :survive_grow => ProjectionSharer(A_P),
     :reproduce => ProjectionSharer(A_F))
-result = oapply(uwd, sharers)
+result = oapply(uwd_bins, sharers)
 λ_oapply = lambda(result.matrix)
 println("λ (oapply)              = ", round(λ_oapply, digits=8))
 println("Matches Kan extension: ", isapprox(λ_oapply, λ_kan; atol=1e-10))
@@ -197,6 +201,11 @@ println("Matches Kan extension: ", isapprox(λ_oapply, λ_kan; atol=1e-10))
 ### Method 3: `compose_from_uwd` with kernel functions
 
 ```{julia}
+uwd = @relation (z,) begin
+    survive_grow(z)
+    reproduce(z)
+end
+
 sub_kernels = Dict(
     :survive_grow => P_kernel,
     :reproduce => F_kernel)
@@ -319,11 +328,11 @@ At the reference allocation, the organ decomposition matches the full model beca
 ### Compose organ sub-kernels via UWD
 
 ```{julia}
-uwd_organ = @relation (z, z_new) begin
-    leaf_growth(z, z_new)
-    stem_support(z, z_new)
-    root_uptake(z, z_new)
-    fruit_reproduction(z, z_new)
+uwd_organ = @relation (z,) begin
+    leaf_growth(z)
+    stem_support(z)
+    root_uptake(z)
+    fruit_reproduction(z)
 end
 
 organ_kernels = Dict(
@@ -631,6 +640,6 @@ This vignette applied the **full categorical projection model toolkit** to a sin
 5. **Organ sensitivity** — reallocating photosynthate reveals growth-reproduction trade-offs: more leaf allocation increases growth rate, more fruit allocation increases reproduction, but the optimal $\lambda$ reflects a balance
 6. **Temperature stratification** — `stratify(A_locals, D)` builds a heterogeneous spatial-thermal model from per-temperature kernels
 7. **Coarsening** — `coarsen(A, domain, coarse_domain)` reduces resolution while preserving $\lambda$ to within a few percent
-8. **Convergence** — $\lambda$ converges monotonically as mesh resolution increases, with the adjunction unit error vanishing identically and the counit error decreasing
+8. **Convergence** — after severe under-resolution bias at coarse meshes ($n = 10$–$40$, where $\lambda$ jumps from `{julia} round(λ_conv[1], digits=3)` to `{julia} round(λ_conv[3], digits=3)`), $\lambda$ stabilizes between $n = 80$ (`{julia} round(λ_conv[4], digits=4)`) and $n = 160$ (`{julia} round(λ_conv[5], digits=4)`), while the matrix retraction error (`unit_error`) vanishes identically and the kernel reconstruction error (`counit_error`) decreases at high resolution
 
 This demonstrates that the categorical framework — lower, compose, stratify, coarsen, and Kan extension — provides a principled, modular approach to building and analysing continuous-state population models.

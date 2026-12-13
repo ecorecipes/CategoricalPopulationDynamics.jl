@@ -1,25 +1,36 @@
 # Continuous-State Organ Allocation
-
-IPM Lowering and Compositional Construction for Cotton Plant Growth
-
-Author
-
 Simon Frost
 
 ## Overview
 
-This vignette demonstrates the **full categorical-to-IPM pipeline** applied to a continuous plant-size model of cotton (*Gossypium hirsutum*) growth. The model tracks a single continuous state — total plant dry mass — with size-dependent vital rates driven by photosynthetic supply allocation across four organs (leaves, stems, roots, fruit).
+This vignette demonstrates the **full categorical-to-IPM pipeline**
+applied to a continuous plant-size model of cotton (*Gossypium
+hirsutum*) growth. The model tracks a single continuous state — total
+plant dry mass — with size-dependent vital rates driven by
+photosynthetic supply allocation across four organs (leaves, stems,
+roots, fruit).
 
 We showcase the complete toolkit:
 
-1.  **IPM lowering** — abstract projection net lowered to an `IPMProblem` via the `lower()` functor
-2.  **Left Kan extension** — discretise continuous kernels to matrices; verify exact agreement with the lowered IPM
-3.  **Compositional construction** — decompose the full kernel into survival-growth and fecundity sub-kernels, compose via `compose_transitions` and `compose_from_uwd`
-4.  **Organ allocation as composition** — further decompose the growth kernel into four organ-specific contributions (leaf, stem, root, fruit), each as an independent sub-kernel composed via UWD
-5.  **Sensitivity to allocation strategy** — selectively remove or re-weight organ contributions to explore growth-survival-reproduction trade-offs
-6.  **Temperature stratification** — express temperature as a discrete stratum with heterogeneous dynamics
-7.  **Coarsening** — reduce resolution from 80 to 20 bins and verify $\lambda$ preservation
-8.  **Convergence analysis** — $\lambda$ vs mesh resolution under left Kan extension
+1.  **IPM lowering** — abstract projection net lowered to an
+    `IPMProblem` via the `lower()` functor
+2.  **Left Kan extension** — discretise continuous kernels to matrices;
+    verify exact agreement with the lowered IPM
+3.  **Compositional construction** — decompose the full kernel into
+    survival-growth and fecundity sub-kernels, compose via
+    `compose_transitions` and `compose_from_uwd`
+4.  **Organ allocation as composition** — further decompose the growth
+    kernel into four organ-specific contributions (leaf, stem, root,
+    fruit), each as an independent sub-kernel composed via UWD
+5.  **Sensitivity to allocation strategy** — selectively remove or
+    re-weight organ contributions to explore
+    growth-survival-reproduction trade-offs
+6.  **Temperature stratification** — express temperature as a discrete
+    stratum with heterogeneous dynamics
+7.  **Coarsening** — reduce resolution from 80 to 20 bins and verify
+    $\lambda$ preservation
+8.  **Convergence analysis** — $\lambda$ vs mesh resolution under left
+    Kan extension
 
 ## Setup
 
@@ -41,11 +52,15 @@ const IPM = IntegralProjectionModels
 
 ## Vital Rate Functions
 
-Cotton plant growth is modelled as a supply-demand process. Photosynthetic supply (proportional to leaf area, scaling as $z^{0.67}$) is allocated across four organs. We define the vital rates at the reference temperature of 27 °C.
+Cotton plant growth is modelled as a supply-demand process.
+Photosynthetic supply (proportional to leaf area, scaling as $z^{0.67}$)
+is allocated across four organs. We define the vital rates at the
+reference temperature of 27 °C.
 
 ### Survival
 
-Larger plants are more robust. Survival is a logistic function of plant dry mass $z$:
+Larger plants are more robust. Survival is a logistic function of plant
+dry mass $z$:
 
 ``` julia
 s(z) = 1.0 / (1.0 + exp(-(0.5 + 0.02 * z)))
@@ -55,7 +70,8 @@ s(z) = 1.0 / (1.0 + exp(-(0.5 + 0.02 * z)))
 
 ### Growth kernel
 
-The mean new size depends on the current size plus a daily photosynthetic increment that saturates at large sizes:
+The mean new size depends on the current size plus a daily
+photosynthetic increment that saturates at large sizes:
 
 ``` julia
 growth_mean(z) = z + 0.8 * z^0.67 / (1.0 + 0.01 * z)
@@ -76,7 +92,9 @@ P_kernel(z_new, z) = s(z) * g(z_new, z)
 
 ### Fecundity kernel $F(z', z)$
 
-Plants above a fruiting threshold produce seeds. Flowering probability is sigmoidal, seed count is proportional to size above threshold, and seedlings enter the population at small sizes:
+Plants above a fruiting threshold produce seeds. Flowering probability
+is sigmoidal, seed count is proportional to size above threshold, and
+seedlings enter the population at small sizes:
 
 ``` julia
 flower_prob(z) = 1.0 / (1.0 + exp(-(z - 30.0) / 5.0))
@@ -91,7 +109,8 @@ F_kernel(z_new, z) = flower_prob(z) * seed_count(z) * germination * seedling_dis
 
 ### Domain
 
-Plant dry mass ranges from 0.5 g (seedling) to 100 g (mature), discretised into 80 bins:
+Plant dry mass ranges from 0.5 g (seedling) to 100 g (mature),
+discretised into 80 bins:
 
 ``` julia
 domain = ContinuousProjectionDomain(0.5, 100.0, 80)
@@ -104,7 +123,8 @@ println("Step size h = ", round(step_size(domain), digits=4))
 
 ## Abstract Specification
 
-We define the model as a `LabelledProjectionNet` with a single continuous state and two transitions:
+We define the model as a `LabelledProjectionNet` with a single
+continuous state and two transitions:
 
 ``` julia
 net = LabelledProjectionNet([:plant_mass],
@@ -129,7 +149,9 @@ end
 
 ## Lower to IPM
 
-The `lower()` functor maps the abstract specification and kernel functions to an `IPMProblem` object, which can be solved via eigenanalysis:
+The `lower()` functor maps the abstract specification and kernel
+functions to an `IPMProblem` object, which can be solved via
+eigenanalysis:
 
 ``` julia
 transition_kernels = Dict(
@@ -141,7 +163,7 @@ ipm_prob = lower(net, target_ipm, transition_kernels)
 println("IPM Problem type: ", typeof(ipm_prob))
 ```
 
-    IPM Problem type: IntegralProjectionModels.IPMProblem{IntegralProjectionModels.SimpleIPM, ProjectionModels.DensityIndependent, ProjectionModels.Deterministic, IntegralProjectionModels.CustomKernel{CategoricalPopulationDynamicsIPMExt.var"#composed_kernel#composed_kernel##0"{Dict{Symbol, Function}, Vector{Symbol}}, IntegralProjectionModels.ContinuousDomain{Float64}}, IntegralProjectionModels.ContinuousDomain{Float64}, Vector{Float64}, Nothing, Nothing}
+    IPM Problem type: IntegralProjectionModels.IPMProblem{StructuredPopulationCore.SimpleIPM, StructuredPopulationCore.DensityIndependent, StructuredPopulationCore.Deterministic, IntegralProjectionModels.CustomKernel{CategoricalPopulationDynamicsIPMExt.var"#composed_kernel#composed_kernel##0"{Dict{Symbol, Function}, Vector{Symbol}}, StructuredPopulationCore.ContinuousDomain{Float64}}, StructuredPopulationCore.ContinuousDomain{Float64}, Vector{Float64}, Nothing, Nothing}
 
 ``` julia
 ipm_sol = IPM.solve(ipm_prob, IPM.EigenAnalysis())
@@ -160,11 +182,13 @@ plot(z_mesh, w_ipm,
     label="w(z)", linewidth=2, color=:green, fill=true, alpha=0.3)
 ```
 
-![](16_cotton_organ_allocation_files/embedded-1.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-11-output-1.svg)
 
 ## Direct Matrix via Left Kan Extension
 
-The left Kan extension $\mathrm{Lan}_D$ discretises each continuous kernel to a matrix. We verify that this gives the same $\lambda$ as the lowered IPM:
+The left Kan extension $\mathrm{Lan}_D$ discretises each continuous
+kernel to a matrix. We verify that this gives the same $\lambda$ as the
+lowered IPM:
 
 ``` julia
 A_P = left_kan_extension(P_kernel, domain)
@@ -181,7 +205,9 @@ println("Exact match: ", isapprox(λ_ipm, λ_kan; atol=1e-10))
     λ (IPM lowering)       = 0.86058597
     Exact match: true
 
-The left Kan extension and the IPM lowering produce **identical** matrices (both use the midpoint rule at the same resolution), so the dominant eigenvalues agree exactly.
+The left Kan extension and the IPM lowering produce **identical**
+matrices (both use the midpoint rule at the same resolution), so the
+dominant eigenvalues agree exactly.
 
 ``` julia
 heatmap(z_mesh, z_mesh, A_full,
@@ -190,11 +216,12 @@ heatmap(z_mesh, z_mesh, A_full,
     color=:viridis, clims=(0, maximum(A_full)))
 ```
 
-![](16_cotton_organ_allocation_files/embedded-2.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-13-output-1.svg)
 
 ## Compositional Construction
 
-We now show that the same matrix can be built compositionally via three equivalent methods.
+We now show that the same matrix can be built compositionally via three
+equivalent methods.
 
 ### Method 1: `compose_transitions`
 
@@ -211,15 +238,19 @@ println("Matches Kan extension: ", isapprox(λ_ct, λ_kan; atol=1e-10))
 ### Method 2: `oapply` with ProjectionSharers
 
 ``` julia
-uwd = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
+n_bins = n_meshpoints(domain)
+uwd_bins = RelationDiagram(n_bins)
+js = add_junctions!(uwd_bins, n_bins)
+for nm in (:survive_grow, :reproduce)
+    b = add_box!(uwd_bins, n_bins; name = nm)
+    set_junction!(uwd_bins, ports(uwd_bins, b), js)
 end
+set_junction!(uwd_bins, js; outer = true)
 
 sharers = Dict(
     :survive_grow => ProjectionSharer(A_P),
     :reproduce => ProjectionSharer(A_F))
-result = oapply(uwd, sharers)
+result = oapply(uwd_bins, sharers)
 λ_oapply = lambda(result.matrix)
 println("λ (oapply)              = ", round(λ_oapply, digits=8))
 println("Matches Kan extension: ", isapprox(λ_oapply, λ_kan; atol=1e-10))
@@ -231,6 +262,11 @@ println("Matches Kan extension: ", isapprox(λ_oapply, λ_kan; atol=1e-10))
 ### Method 3: `compose_from_uwd` with kernel functions
 
 ``` julia
+uwd = @relation (z,) begin
+    survive_grow(z)
+    reproduce(z)
+end
+
 sub_kernels = Dict(
     :survive_grow => P_kernel,
     :reproduce => F_kernel)
@@ -244,15 +280,19 @@ println("Matches Kan extension: ", isapprox(λ_uwd, λ_kan; atol=1e-10))
     λ (compose_from_uwd)    = 0.86058597
     Matches Kan extension: true
 
-All three compositional methods and the IPM lowering give **identical** results.
+All three compositional methods and the IPM lowering give **identical**
+results.
 
 ## Organ Allocation as Composition
 
-The key innovation: we decompose the growth kernel into four organ-specific sub-kernels that capture how photosynthetic supply is partitioned among organs, and how each organ contributes to demography.
+The key innovation: we decompose the growth kernel into four
+organ-specific sub-kernels that capture how photosynthetic supply is
+partitioned among organs, and how each organ contributes to demography.
 
 ### Allocation fractions
 
-At reference temperature (27 °C), cotton allocates photosynthate as follows:
+At reference temperature (27 °C), cotton allocates photosynthate as
+follows:
 
 ``` julia
 α_leaf = 0.35   # leaf allocation → photosynthesis → growth rate
@@ -270,7 +310,8 @@ println("Sum = ", α_leaf + α_stem + α_root + α_fruit)
 
 Each organ’s contribution modifies a specific demographic pathway:
 
-**Leaf allocation** — drives photosynthetic growth. The leaf fraction sets the growth increment:
+**Leaf allocation** — drives photosynthetic growth. The leaf fraction
+sets the growth increment:
 
 ``` julia
 function growth_mean_leaf(z, α_l)
@@ -288,7 +329,8 @@ end
 
     P_leaf (generic function with 1 method)
 
-**Stem allocation** — enhances survival via structural support. More stem allocation increases survival:
+**Stem allocation** — enhances survival via structural support. More
+stem allocation increases survival:
 
 ``` julia
 function s_stem(z; α_s=α_stem)
@@ -307,7 +349,8 @@ end
 
     P_stem_delta (generic function with 1 method)
 
-**Root allocation** — enhances baseline survival via nutrient uptake. Similar mechanism to stem:
+**Root allocation** — enhances baseline survival via nutrient uptake.
+Similar mechanism to stem:
 
 ``` julia
 function s_root(z; α_r=α_root)
@@ -326,7 +369,8 @@ end
 
     P_root_delta (generic function with 1 method)
 
-**Fruit allocation** — scales the fecundity pathway. More fruit allocation means more seeds:
+**Fruit allocation** — scales the fecundity pathway. More fruit
+allocation means more seeds:
 
 ``` julia
 function F_fruit(z_new, z; α_f=α_fruit)
@@ -339,7 +383,8 @@ end
 
 ### Verify additive decomposition
 
-The organ-specific sub-kernels must sum to the full kernel. We define the decomposed full kernel:
+The organ-specific sub-kernels must sum to the full kernel. We define
+the decomposed full kernel:
 
 ``` julia
 K_leaf(z_new, z) = P_leaf(z_new, z)
@@ -367,16 +412,19 @@ println("λ (full P + F)         = ", round(λ_kan, digits=8))
     λ (organ-decomposed)   = 0.86058597
     λ (full P + F)         = 0.86058597
 
-At the reference allocation, the organ decomposition matches the full model because the stem and root deltas are zero when $\alpha$ equals the reference value, and the leaf growth kernel reduces to the standard $P$ kernel.
+At the reference allocation, the organ decomposition matches the full
+model because the stem and root deltas are zero when $\alpha$ equals the
+reference value, and the leaf growth kernel reduces to the standard $P$
+kernel.
 
 ### Compose organ sub-kernels via UWD
 
 ``` julia
-uwd_organ = @relation (z, z_new) begin
-    leaf_growth(z, z_new)
-    stem_support(z, z_new)
-    root_uptake(z, z_new)
-    fruit_reproduction(z, z_new)
+uwd_organ = @relation (z,) begin
+    leaf_growth(z)
+    stem_support(z)
+    root_uptake(z)
+    fruit_reproduction(z)
 end
 
 organ_kernels = Dict(
@@ -412,11 +460,12 @@ p4 = heatmap(z_mesh, z_mesh, A_fruit,
 plot(p1, p2, p3, p4, layout=(2, 2), size=(800, 700))
 ```
 
-![](16_cotton_organ_allocation_files/embedded-3.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-25-output-1.svg)
 
 ## Sensitivity: Organ-Specific Allocation
 
-We now explore how reallocating photosynthate across organs affects the population growth rate $\lambda$.
+We now explore how reallocating photosynthate across organs affects the
+population growth rate $\lambda$.
 
 ### Scenario 1: Remove each organ’s contribution
 
@@ -457,11 +506,12 @@ bar(scenario_order, λ_values,
 hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 ```
 
-![](16_cotton_organ_allocation_files/embedded-4.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-26-output-1.svg)
 
 ### Scenario 2: Reallocation sweep
 
-We sweep the leaf allocation fraction from 0.1 to 0.7, redistributing the remainder equally among the other three organs:
+We sweep the leaf allocation fraction from 0.1 to 0.7, redistributing
+the remainder equally among the other three organs:
 
 ``` julia
 α_leaf_range = range(0.10, 0.70, length=50)
@@ -490,11 +540,12 @@ hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 vline!([α_leaf], linestyle=:dot, color=:gray, label="Reference αₗ = $α_leaf")
 ```
 
-![](16_cotton_organ_allocation_files/embedded-5.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-27-output-1.svg)
 
 ### Scenario 3: Fruit vs leaf trade-off
 
-We fix stem + root allocation at 0.40 and vary the split between leaf and fruit:
+We fix stem + root allocation at 0.40 and vary the split between leaf
+and fruit:
 
 ``` julia
 α_fruit_range = range(0.05, 0.55, length=50)
@@ -519,11 +570,12 @@ hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 vline!([α_fruit], linestyle=:dot, color=:gray, label="Reference αf = $α_fruit")
 ```
 
-![](16_cotton_organ_allocation_files/embedded-6.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-28-output-1.svg)
 
 ## Temperature Stratification
 
-Temperature alters vital rates. We define three thermal environments (20 °C, 27 °C, 34 °C) and stratify the IPM.
+Temperature alters vital rates. We define three thermal environments (20
+°C, 27 °C, 34 °C) and stratify the IPM.
 
 ### Temperature-dependent vital rates
 
@@ -590,7 +642,9 @@ end
 
 ### Heterogeneous stratification
 
-Plants at different temperatures experience different dynamics but can be connected via a coupling matrix (e.g. seed dispersal between thermal micro-environments):
+Plants at different temperatures experience different dynamics but can
+be connected via a coupling matrix (e.g. seed dispersal between thermal
+micro-environments):
 
 ``` julia
 D_temp = [0.80 0.15 0.05;
@@ -621,7 +675,8 @@ end
 
 ## Coarsening
 
-We coarsen the 80-bin projection matrix to 20 bins and verify that $\lambda$ is preserved:
+We coarsen the 80-bin projection matrix to 20 bins and verify that
+$\lambda$ is preserved:
 
 ``` julia
 coarse_domain = ContinuousProjectionDomain(0.5, 100.0, 20)
@@ -655,11 +710,12 @@ p2 = heatmap(z_coarse, z_coarse, A_coarse,
 plot(p1, p2, layout=(1, 2), size=(800, 350))
 ```
 
-![](16_cotton_organ_allocation_files/embedded-7.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-34-output-1.svg)
 
 ## Convergence
 
-We verify that $\lambda$ converges as the mesh resolution increases, confirming that the left Kan extension is well-behaved:
+We verify that $\lambda$ converges as the mesh resolution increases,
+confirming that the left Kan extension is well-behaved:
 
 ``` julia
 full_K(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
@@ -696,7 +752,7 @@ plot(resolutions, λ_conv,
 hline!([λ_conv[end]], linestyle=:dash, color=:red, label="λ (n=160)")
 ```
 
-![](16_cotton_organ_allocation_files/embedded-8.png)
+![](16_cotton_organ_allocation_files/figure-commonmark/cell-36-output-1.svg)
 
 ### Adjunction diagnostics at each resolution
 
@@ -721,15 +777,34 @@ end
 
 ## Summary
 
-This vignette applied the **full categorical projection model toolkit** to a single continuous-state model of cotton growth:
+This vignette applied the **full categorical projection model toolkit**
+to a single continuous-state model of cotton growth:
 
-1.  **IPM lowering** — `lower(net, IPMTarget(...), kernels)` produced an `IPMProblem` solved via eigenanalysis
-2.  **Left Kan extension** — `left_kan_extension(K, domain)` discretised continuous kernels to matrices; $\lambda$ **exactly** matches the lowered IPM
-3.  **Compositional construction** — `compose_transitions`, `oapply`, and `compose_from_uwd` all produce identical results
-4.  **Organ allocation as composition** — the growth kernel decomposes into leaf, stem, root, and fruit sub-kernels, each independently contributing to demography; UWD composition recovers the full kernel
-5.  **Organ sensitivity** — reallocating photosynthate reveals growth-reproduction trade-offs: more leaf allocation increases growth rate, more fruit allocation increases reproduction, but the optimal $\lambda$ reflects a balance
-6.  **Temperature stratification** — `stratify(A_locals, D)` builds a heterogeneous spatial-thermal model from per-temperature kernels
-7.  **Coarsening** — `coarsen(A, domain, coarse_domain)` reduces resolution while preserving $\lambda$ to within a few percent
-8.  **Convergence** — $\lambda$ converges monotonically as mesh resolution increases, with the adjunction unit error vanishing identically and the counit error decreasing
+1.  **IPM lowering** — `lower(net, IPMTarget(...), kernels)` produced an
+    `IPMProblem` solved via eigenanalysis
+2.  **Left Kan extension** — `left_kan_extension(K, domain)` discretised
+    continuous kernels to matrices; $\lambda$ **exactly** matches the
+    lowered IPM
+3.  **Compositional construction** — `compose_transitions`, `oapply`,
+    and `compose_from_uwd` all produce identical results
+4.  **Organ allocation as composition** — the growth kernel decomposes
+    into leaf, stem, root, and fruit sub-kernels, each independently
+    contributing to demography; UWD composition recovers the full kernel
+5.  **Organ sensitivity** — reallocating photosynthate reveals
+    growth-reproduction trade-offs: more leaf allocation increases
+    growth rate, more fruit allocation increases reproduction, but the
+    optimal $\lambda$ reflects a balance
+6.  **Temperature stratification** — `stratify(A_locals, D)` builds a
+    heterogeneous spatial-thermal model from per-temperature kernels
+7.  **Coarsening** — `coarsen(A, domain, coarse_domain)` reduces
+    resolution while preserving $\lambda$ to within a few percent
+8.  **Convergence** — after severe under-resolution bias at coarse
+    meshes ($n = 10$–$40$, where $\lambda$ jumps from 0.18 to 0.67),
+    $\lambda$ stabilizes between $n = 80$ (0.8606) and $n = 160$
+    (0.8592), while the matrix retraction error (`unit_error`) vanishes
+    identically and the kernel reconstruction error (`counit_error`)
+    decreases at high resolution
 
-This demonstrates that the categorical framework — lower, compose, stratify, coarsen, and Kan extension — provides a principled, modular approach to building and analysing continuous-state population models.
+This demonstrates that the categorical framework — lower, compose,
+stratify, coarsen, and Kan extension — provides a principled, modular
+approach to building and analysing continuous-state population models.

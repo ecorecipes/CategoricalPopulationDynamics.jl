@@ -43,7 +43,7 @@ using Plots
 We model wild (`:wild`) and sterile (`:sterile`) mosquitoes on a common
 juvenile/adult stage decomposition. Survival numbers are illustrative
 and on the same order used in the SIT modelling literature for *Aedes
-aegypti* (Dumont & Tchuenche, 2012).
+albopictus* (Dumont & Tchuenche, 2012).
 
 ``` julia
 wild = ValuedProjectionNet([:juvenile, :adult],
@@ -60,7 +60,7 @@ stage_names(wild), stage_names(sterile)
 
     ([:juvenile, :adult], [:juvenile, :adult])
 
-Each component is a standalone matrix under its own right Kan extension:
+Each component materializes as a standalone matrix via `to_matrix`:
 
 ``` julia
 A_wild_iso = to_matrix(wild)
@@ -117,35 +117,56 @@ arguments describe:
 
 - `initial_populations`: stage vectors for each component, keyed by
   component name
-- `state`: a `NamedTuple` of auxiliary mutable quantities shared across
-  rules, events, and observables (here, a fertility dilution factor)
-- `rules`: per-step transitions that mutate stages (here, a wild
-  reproduction rule that consults the fertility scale)
-- `events`: scheduled perturbations (here, a single-day sterile male
+- `state`: a `NamedTuple` of auxiliary shared parameters (here, sterile
+  mating competitiveness $\gamma$)
+- `component_transforms`: state-dependent matrix transforms applied each
+  day (here, diluting wild fecundity by the SIT mating fraction
+  $\phi = W / (W + \gamma S)$ where $W$ and $S$ are live wild and
+  sterile adult abundances)
+- `events`: scheduled perturbations (here, a single-day sterile adult
   release)
-- `observables`: per-day scalar summaries of the whole system
+- `observables`: per-day scalar summaries of the whole system (total
+  population and the live fertility dilution factor $\phi$)
 - `metadata`: per-component species/type/patch tags that survive into
   the lowered `PopulationComponent`
 
 ``` julia
-target = StateDependentMPMTarget(
-    Dict(:wild => [10.0, 2.0], :sterile => [0.0, 0.0]),
-    (0, 20);
-    state = (fertility_scale = 0.5,),
-    rules = [ReproductionRule(:wild,
-        (sys, day, p) -> get_state(sys, :fertility_scale) *
-                         sys[:wild].population[2];
-        name = :wild_births)],
-    events = [SingleDayRelease(:sterile, 4.0, 5; stage_idx = 2)],
-    observables = [Observable(:total,
-                              (sys, day, p) -> total_population(sys))],
-    metadata = Dict(
-        :wild    => (species = :fly, type = :wild,    patch = :north),
-        :sterile => (species = :fly, type = :sterile, patch = :north)),
-)
+function sit_dilution(sys)
+    W = sys[:wild].population[2]
+    S = sys[:sterile].population[2]
+    γ = get_state(sys, :competitiveness)
+    return (W + γ * S) > 0 ? W / (W + γ * S) : 1.0
+end
+
+function build_sit_target(release_amount::Real; release_day::Int = 5, tspan = (0, 20))
+    return StateDependentMPMTarget(
+        Dict(:wild => [10.0, 2.0], :sterile => [0.0, 0.0]),
+        tspan;
+        state = (competitiveness = 1.0,),
+        component_transforms = Dict(
+            :wild => (base_mpm, sys, day, p) -> begin
+                A = copy(Matrix(base_mpm.A))
+                A[1, 2] *= sit_dilution(sys)  # sterile adults dilute wild fertility
+                MatrixProjectionModel(A; stage_names = base_mpm.stage_names)
+            end,
+        ),
+        events = release_amount > 0 ?
+            [SingleDayRelease(:sterile, float(release_amount), release_day; stage_idx = 2)] :
+            Any[],
+        observables = [
+            Observable(:total, (sys, day, p) -> total_population(sys)),
+            Observable(:dilution, (sys, day, p) -> sit_dilution(sys)),
+        ],
+        metadata = Dict(
+            :wild    => (species = :fly, type = :wild,    patch = :north),
+            :sterile => (species = :fly, type = :sterile, patch = :north)),
+    )
+end
+
+target = build_sit_target(50.0)
 ```
 
-    StateDependentMPMTarget{Dict{Symbol, AbstractVector}, Nothing, Vector{Union{}}, Vector{ReproductionRule{var"#3#4"}}, Vector{SingleDayRelease{Float64}}, Vector{Observable{var"#5#6"}}, Dict{Symbol, @NamedTuple{species::Symbol, type::Symbol, patch::Symbol}}, @NamedTuple{fertility_scale::Float64}, Dict{Symbol, Function}}(Dict{Symbol, AbstractVector}(:wild => [10.0, 2.0], :sterile => [0.0, 0.0]), (0, 20), nothing, Union{}[], ReproductionRule{var"#3#4"}[ReproductionRule{var"#3#4"}(:wild_births, :wild, 1, var"#3#4"())], SingleDayRelease{Float64}[SingleDayRelease{Float64}(:release_sterile, :sterile, 2, 4.0, 5)], Observable{var"#5#6"}[Observable{var"#5#6"}(:total, var"#5#6"())], Dict(:wild => (species = :fly, type = :wild, patch = :north), :sterile => (species = :fly, type = :sterile, patch = :north)), (fertility_scale = 0.5,), Dict{Symbol, Function}(), false)
+    StateDependentMPMTarget{Dict{Symbol, AbstractVector}, Nothing, Vector{Union{}}, Vector{Union{}}, Vector{SingleDayRelease{Float64}}, Vector{Observable}, Dict{Symbol, @NamedTuple{species::Symbol, type::Symbol, patch::Symbol}}, @NamedTuple{competitiveness::Float64}, Dict{Symbol, var"#5#6"}}(Dict{Symbol, AbstractVector}(:wild => [10.0, 2.0], :sterile => [0.0, 0.0]), (0, 20), nothing, Union{}[], Union{}[], SingleDayRelease{Float64}[SingleDayRelease{Float64}(:release_sterile, :sterile, 2, 50.0, 5)], Observable[Observable{var"#7#8"}(:total, var"#7#8"()), Observable{var"#9#10"}(:dilution, var"#9#10"())], Dict(:wild => (species = :fly, type = :wild, patch = :north), :sterile => (species = :fly, type = :sterile, patch = :north)), (competitiveness = 1.0,), Dict(:wild => var"#5#6"()), false)
 
 The categorical step is a single `lower` call. No hand-rolled matrix
 bookkeeping is needed: the extension threads the ordered components into
@@ -159,16 +180,16 @@ prob isa CoupledMPMProblem
 
     true
 
-The lowered system carries the metadata we attached:
+The lowered system carries the metadata and shared state we attached:
 
 ``` julia
 (prob.system[:wild].species,
  prob.system[:wild].type,
  prob.system[:sterile].type,
- get_state(prob.system, :fertility_scale))
+ get_state(prob.system, :competitiveness))
 ```
 
-    (:fly, :wild, :sterile, 0.5)
+    (:fly, :wild, :sterile, 1.0)
 
 ## Solving
 
@@ -183,67 +204,84 @@ sol.retcode, length(sol[:wild]), length(sol[:sterile])
 
     (:Success, 21, 21)
 
-## Trajectories
+## Trajectories and release-size response
 
-Stage totals over the 20-day horizon, with the sterile release on day 5
-clearly visible:
+We compare three sterile release sizes (`0`, `20`, and `50` sterile
+adults released on day 5) to verify that sterile releases genuinely
+dilute wild fertility and suppress the wild trajectory:
+
+``` julia
+sol_0  = solve(lower(system, build_sit_target(0.0)),  DirectIteration())
+sol_20 = solve(lower(system, build_sit_target(20.0)), DirectIteration())
+sol_50 = sol
+
+wild_end_0  = sum(sol_0[:wild][end])
+wild_end_20 = sum(sol_20[:wild][end])
+wild_end_50 = sum(sol_50[:wild][end])
+
+println("Final wild population (day 20):")
+println("  No release (S =  0): ", round(wild_end_0; digits = 2))
+println("  Release    (S = 20): ", round(wild_end_20; digits = 2))
+println("  Release    (S = 50): ", round(wild_end_50; digits = 2))
+println("Minimum fertility dilution factor (S = 50): ",
+        round(minimum(sol_50.observables[:dilution]); digits = 4))
+@assert wild_end_50 < wild_end_20 < wild_end_0
+```
+
+    Final wild population (day 20):
+      No release (S =  0): 324.74
+      Release    (S = 20): 59.65
+      Release    (S = 50): 4.26
+    Minimum fertility dilution factor (S = 50): 0.2147
 
 ``` julia
 days = 0:length(sol[:wild]) - 1
-wild_total    = [sum(v) for v in sol[:wild]]
-sterile_total = [sum(v) for v in sol[:sterile]]
+wild_0  = [sum(v) for v in sol_0[:wild]]
+wild_20 = [sum(v) for v in sol_20[:wild]]
+wild_50 = [sum(v) for v in sol_50[:wild]]
+sterile_50 = [sum(v) for v in sol_50[:sterile]]
 
-plot(days, wild_total;
-     label = "wild", lw = 2, marker = :circle,
-     xlabel = "day", ylabel = "population size",
-     title = "SIT-coupled demography")
-plot!(days, sterile_total;
-      label = "sterile", lw = 2, marker = :square)
-vline!([5]; label = "release", lw = 1, ls = :dash, color = :grey)
+p1 = plot(days, wild_0;  label = "wild (no release)", lw = 2, ls = :dash, color = :gray)
+plot!(p1, days, wild_20; label = "wild (S = 20)",     lw = 2, color = :darkorange)
+plot!(p1, days, wild_50; label = "wild (S = 50)",     lw = 2, marker = :circle, color = :steelblue)
+plot!(p1, days, sterile_50; label = "sterile (S = 50)", lw = 2, ls = :dot, color = :firebrick)
+vline!(p1, [5]; label = "release", lw = 1, ls = :dash, color = :black)
+xlabel!(p1, "day"); ylabel!(p1, "population size"); title!(p1, "SIT-coupled demography")
+
+p2 = plot(days, sol_50.observables[:dilution];
+          label = "φ = W / (W + γS)", lw = 2, color = :purple,
+          xlabel = "day", ylabel = "fertility dilution", ylims = (0, 1.05),
+          title = "Wild fertility dilution (S = 50)")
+vline!(p2, [5]; label = false, lw = 1, ls = :dash, color = :black)
+plot(p1, p2; layout = (1, 2), size = (900, 380))
 ```
 
-![](24_coupled_sit_system_files/figure-commonmark/cell-13-output-1.svg)
+![](24_coupled_sit_system_files/figure-commonmark/cell-14-output-1.svg)
 
-The `:total` observable collects the system-wide sum *after* each day’s
-update, including the release:
+Releasing 50 sterile adults on day 5 drops the wild fertility factor to
+0.215 and reduces the day-20 wild population from 324.7 (no release) to
+4.3 (a 98.7% reduction).
+
+## Inspecting the effective wild matrix
+
+Because `:wild` uses a `component_transform`, its lowered model is a
+function of the live system state. Evaluating it on day 0 (before
+release) recovers the base matrix (`λ = 1.2`), while right after release
+its fecundity entry is scaled by the live mating-dilution factor:
 
 ``` julia
-sol.observables[:total]
+prob_inspect = lower(system, build_sit_target(50.0))
+m_before = prob_inspect.system[:wild].model(prob_inspect.system, 0, nothing)
+println("Before release (S = 0): A = ", Matrix(m_before.A), ", λ = ", round(lambda(m_before); digits = 4))
+prob_inspect.system[:sterile].population[2] = 50.0
+m_after = prob_inspect.system[:wild].model(prob_inspect.system, 5, nothing)
+println("After release (S = 50): A = ", round.(Matrix(m_after.A); digits = 4),
+        ", λ = ", round(lambda(m_after); digits = 4))
+@assert lambda(m_after) < 1.0 < lambda(m_before)
 ```
 
-    21-element Vector{Any}:
-       12.0
-       11.100000000000001
-       17.190000000000005
-       22.131
-       30.231900000000003
-       40.48731000000001
-       57.777719000000005
-       75.97233310000001
-      100.86573119000002
-      134.621757931
-        ⋮
-      325.00555588391904
-      436.94197993071305
-      587.6806901239933
-      790.6214687948218
-     1063.8026637695752
-     1431.5032208933833
-     1926.4008508448876
-     2592.475781319707
-     3488.9191801132906
-
-## Lifting a single component back to a matrix
-
-Each component of the coupled problem still carries its base MPM, which
-can be inspected with familiar matrix tooling:
-
-``` julia
-base_wild = prob.system[:wild].model
-Matrix(base_wild.A), lambda(base_wild)
-```
-
-    ([0.0 1.5; 0.4 0.7], 1.2)
+    Before release (S = 0): A = [0.0 1.5; 0.4 0.7], λ = 1.2
+    After release (S = 50): A = [0.0 0.0577; 0.4 0.7], λ = 0.7315
 
 ## Summary
 
@@ -251,14 +289,14 @@ Matrix(base_wild.A), lambda(base_wild)
 |----|----|
 | `ProjectionSystemNet` | `system = ProjectionSystemNet(:wild => wild, :sterile => sterile)` |
 | `component_names` | iteration / TOC of the bundle |
-| `StateDependentMPMTarget` | target wired with state / rules / events / observables |
+| `StateDependentMPMTarget` | target wired with `state` / `component_transforms` / `events` / `observables` |
 
 Coupling is expressed once, at the lowering step. The individual
 `ValuedProjectionNet`s remain pure categorical specifications — free of
-any runtime, rule, or event semantics — and the coupling logic is
-confined to the target’s keyword arguments. This separation is the same
-Kan-extension discipline used throughout the library: *kernel is
-geometry, scheduling is metadata*.
+any runtime, rule, or event semantics — and the SIT mating-dilution
+logic is confined to the target’s `component_transforms` and `events`.
+This preserves the library’s core separation between demographic
+structure and execution semantics.
 
 ## References
 

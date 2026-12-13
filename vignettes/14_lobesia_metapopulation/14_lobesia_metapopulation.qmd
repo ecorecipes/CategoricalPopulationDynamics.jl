@@ -98,7 +98,7 @@ for loc in latitudes
 end
 ```
 
-For each latitude, we compute effective seasonal vital rates by averaging over the growing season (days when T > T_L), then assemble a 4-stage projection matrix.
+For each latitude, we compute effective annual daily vital rates by averaging over the full year (days when $T \leq T_L$ contribute zero development and fecundity while winter mortality continues), then assemble a 4-stage projection matrix.
 
 ```{julia}
 """
@@ -113,30 +113,26 @@ seasonal_temperature(day, mean_T, amplitude) =
     build_patch_matrix(mean_T, amplitude)
 
 Build a 4×4 daily projection matrix (egg, larva, pupa, adult) by averaging
-temperature-dependent rates over the growing season.
+temperature-dependent rates over the full 365-day annual cycle.
 """
 function build_patch_matrix(mean_T, amplitude)
-    # Average rates over growing season (days when T > T_L)
+    # Average rates over all 365 days (cold days contribute 0 development/fecundity
+    # while mortality continues to act)
     dev_sum = 0.0
     mort_sum = 0.0
     fec_sum = 0.0
-    n_days = 0
 
     for day in 1:365
         T = seasonal_temperature(day, mean_T, amplitude)
-        T <= T_L_lb && continue
         dev_sum += briere_lb(T)
         mort_sum += mortality_lb(T)
         fec_sum += fecundity_lb(T)
-        n_days += 1
     end
 
-    n_days == 0 && return zeros(4, 4)
-
-    # Mean daily rates during growing season
-    dev = dev_sum / n_days     # mean development rate
-    mort = mort_sum / n_days   # mean daily mortality
-    fec = fec_sum / n_days     # mean daily fecundity
+    # Mean daily rates across the annual cycle
+    dev = dev_sum / 365
+    mort = mort_sum / 365
+    fec = fec_sum / 365
 
     surv = 1.0 - mort          # daily survival probability
     stage_dur = dev > 0 ? 1.0 / dev : Inf  # mean days per stage
@@ -217,10 +213,10 @@ names_str = [String(loc.name) for loc in latitudes]
 println(rpad("Location", 12), rpad("λ_local", 10), "Status")
 println("-"^38)
 for (i, loc) in enumerate(latitudes)
-    status = λ_local[i] > 1.01 ? "SOURCE" :
-             λ_local[i] > 0.99 ? "~ stable" : "SINK"
+    status = λ_local[i] > 1.0 ? "SOURCE" : "SINK"
     println(rpad(loc.name, 12), rpad(round(λ_local[i], digits=4), 10), status)
 end
+@assert λ_local[1] > 1.0 && λ_local[4] < 1.0
 ```
 
 ```{julia}
@@ -233,7 +229,7 @@ annotate!([(i, λ_local[i] + 0.02, text(round(λ_local[i], digits=3), 8))
            for i in 1:4])
 ```
 
-Southern patches (Sicily) are demographic **sources** with λ > 1, while northern patches (Mosel) are **sinks** that would decline without immigration.
+Sicily is a demographic **source** ($\lambda =$ `{julia} round(λ_local[1], digits=4)` $> 1$), whereas Bordeaux (`{julia} round(λ_local[2], digits=4)`), Trentino (`{julia} round(λ_local[3], digits=4)`), and Mosel (`{julia} round(λ_local[4], digits=4)`) are **sinks** ($\lambda < 1$) that would decline in isolation without immigration.
 
 ## Dispersal Matrix
 
@@ -241,14 +237,15 @@ Adult grape moths disperse in a stepping-stone pattern: most stay local, some re
 
 ```{julia}
 # Stepping-stone dispersal: probability of an individual from patch j
-# arriving in patch i (columns sum to 1)
-D = [0.90  0.08  0.02  0.00;   # → Sicily
-     0.05  0.85  0.08  0.02;   # → Bordeaux
-     0.01  0.05  0.87  0.07;   # → Trentino
-     0.00  0.02  0.05  0.93]   # → Mosel
+# arriving in patch i (columns sum strictly to 1)
+D = [0.92  0.08  0.02  0.00;   # → Sicily
+     0.06  0.85  0.08  0.02;   # → Bordeaux
+     0.02  0.05  0.85  0.07;   # → Trentino
+     0.00  0.02  0.05  0.91]   # → Mosel
 
-# Verify columns sum to ~1 (conservation of individuals)
+# Verify columns sum to 1 (conservation of individuals)
 println("Column sums: ", round.(sum(D, dims=1), digits=4))
+@assert all(x -> isapprox(x, 1.0; atol=1e-12), sum(D, dims=1))
 ```
 
 ```{julia}
@@ -543,7 +540,7 @@ The coarsened model preserves the metapopulation growth rate well. When two patc
 This vignette demonstrated how categorical stratification and coarsening reveal metapopulation structure that is invisible in independent single-patch models:
 
 1. **Temperature-dependent vital rates** — Brière development, U-shaped mortality, and Gaussian fecundity parameterise the *L. botrana* lifecycle
-2. **Latitude-specific matrices** — a reference `ValuedProjectionNet` is composed via `⊕` (survival ⊕ fecundity), then latitude-specific variants are stamped out with `⊘`, capturing the demographic gradient from Sicily (source, λ > 1) to the Mosel (sink, λ < 1)
+2. **Latitude-specific matrices** — a reference `ValuedProjectionNet` is composed via `⊕` (survival ⊕ fecundity), then latitude-specific variants are stamped out with `⊘`, capturing the demographic gradient from Sicily (source, $\lambda =$ `{julia} round(λ_local[1], digits=4)`) to the Mosel (sink, $\lambda =$ `{julia} round(λ_local[4], digits=4)`)
 3. **Homogeneous `stratify`** — the baseline: identical patches coupled by dispersal preserve λ
 4. **Heterogeneous block matrix** — manually building the 16×16 matrix with latitude-specific rates exposes the full metapopulation dynamics
 5. **Source-sink analysis** — the stable stage distribution reveals that southern patches support northern ones through immigration

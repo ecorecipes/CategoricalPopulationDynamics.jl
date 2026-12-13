@@ -1,23 +1,31 @@
 # Genotype Stratification: Bt Cotton Resistance Evolution
-
-Author
-
 Simon Frost
 
 ## Overview
 
-Insect resistance to Bt (*Bacillus thuringiensis*) toxins in transgenic crops is a classic problem in evolutionary ecology. The cotton bollworm (*Helicoverpa armigera*) has a 4-stage lifecycle (egg → larva → pupa → adult), and a single diallelic gene controls Bt resistance with 3 genotypes (SS, SR, RR).
+Insect resistance to Bt (*Bacillus thuringiensis*) toxins in transgenic
+crops is a classic problem in evolutionary ecology. The cotton bollworm
+(*Helicoverpa armigera*) has a 4-stage lifecycle (egg → larva → pupa →
+adult), and a single diallelic gene controls Bt resistance with 3
+genotypes (SS, SR, RR).
 
-This vignette shows how **genotype stratification** — a discrete categorical stratum over a base lifecycle — enables modular analysis of resistance evolution. We:
+This vignette shows how **genotype stratification** — a discrete
+categorical stratum over a base lifecycle — enables modular analysis of
+resistance evolution. We:
 
 1.  Build the base bollworm lifecycle as a `ValuedProjectionNet`
 2.  Construct genotype-specific matrices with differential Bt mortality
-3.  Show the compositional (P + F = A) structure via `compose_transitions`
-4.  Assemble a 12×12 genotype-stratified model with Hardy-Weinberg mating
-5.  Sweep allele frequency to track how resistance affects population growth
-6.  Add spatial structure (Bt field + non-Bt refuge) as nested stratification
+3.  Show the compositional (P + F = A) structure via
+    `compose_transitions`
+4.  Assemble a 12×12 genotype-stratified model with Hardy-Weinberg
+    mating
+5.  Sweep allele frequency to track how resistance affects population
+    growth
+6.  Add spatial structure (Bt field + non-Bt refuge) as nested
+    stratification
 
-The categorical toolkit makes each layer — lifecycle, genotype, space — independently specified and composable.
+The categorical toolkit makes each layer — lifecycle, genotype, space —
+independently specified and composable.
 
 ## Setup
 
@@ -33,7 +41,11 @@ using Plots
 
 ## Base Bollworm Lifecycle
 
-We model *H. armigera* at a reference temperature of 27 °C, near optimal for development. Daily transition probabilities follow a stage-structured framework where individuals either remain in their current stage (stasis) or advance to the next (progression), subject to stage-specific mortality.
+We model *H. armigera* at a reference temperature of 27 °C, near optimal
+for development. Daily transition probabilities follow a
+stage-structured framework where individuals either remain in their
+current stage (stasis) or advance to the next (progression), subject to
+stage-specific mortality.
 
 ``` julia
 # Daily development rates at 27°C (Brière-type approximation)
@@ -48,13 +60,16 @@ dev_adult = 0.05   # ~20 day adult longevity
 μ_pupa  = 0.03
 μ_adult = 0.06
 
-# Fecundity: ~150 eggs per female over lifetime, sex ratio 0.5
-fecundity = 0.5 * 150 * dev_adult   # daily per-capita egg production by adults
+# Fecundity: ~1.0 female egg per adult per day (~10 female eggs over ~10 day effective adult lifespan)
+fecundity = 1.0   # daily per-capita female egg production by adults
 ```
 
-    3.75
+    1.0
 
-Each stage has two survival fates — stasis (remain) and advancement (progress to next stage) — both conditional on surviving daily mortality. Using the `⊕` operator (`\oplus<TAB>`), we compose the lifecycle from two small, independently readable pieces:
+Each stage has two survival fates — stasis (remain) and advancement
+(progress to next stage) — both conditional on surviving daily
+mortality. Using the `⊕` operator (`\oplus<TAB>`), we compose the
+lifecycle from two small, independently readable pieces:
 
 ``` julia
 bollworm_survival = ValuedProjectionNet(
@@ -77,19 +92,20 @@ bollworm_base = bollworm_survival ⊕ bollworm_fecundity
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:2
-      Src = 1:2
-      Tgt = 1:2
+      S = 1:4
+      T = 1:8
+      Src = 1:8
+      Tgt = 1:8
       Name = 1:0
-      src_t : Src → T = [1, 2]
-      src_s : Src → S = [1, 1]
-      tgt_t : Tgt → T = [1, 2]
-      tgt_s : Tgt → S = [1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:survival, :fecundity], [:egg, :larva, :pupa, :adult], Dict(:survival => [(:egg => :egg) => 0.7124999999999999, (:egg => :larva) => 0.2375, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.873, (:pupa => :adult) => 0.097, (:adult => :adult) => 0.8929999999999999], :fecundity => [(:adult => :egg) => 3.75]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8]
+      src_s : Src → S = [4, 1, 1, 2, 2, 3, 3, 4]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8]
+      tgt_s : Tgt → S = [1, 1, 2, 2, 3, 3, 4, 4]
+      sname : S → Name = [:egg, :larva, :pupa, :adult]
+      tname : T → Name = [:fecundity, :survival, :survival, :survival, :survival, :survival, :survival, :survival], [:egg, :larva, :pupa, :adult], Dict(:survival => [(:egg => :egg) => 0.7124999999999999, (:egg => :larva) => 0.2375, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.873, (:pupa => :adult) => 0.097, (:adult => :adult) => 0.8929999999999999], :fecundity => [(:adult => :egg) => 1.0]))
 
-Materialize the full projection matrix and compute the dominant eigenvalue:
+Materialize the full projection matrix and compute the dominant
+eigenvalue:
 
 ``` julia
 A_base = to_matrix(bollworm_base)
@@ -102,7 +118,7 @@ println("  Population ", λ_base > 1 ? "GROWING" : "DECLINING")
 
     Base bollworm lifecycle (no Bt):
       Matrix size: (4, 4)
-      λ = 1.1274
+      λ = 1.0523
       Population GROWING
 
 ``` julia
@@ -113,16 +129,17 @@ heatmap(stage_labels, stage_labels, A_base,
     color=:viridis, size=(450, 400))
 ```
 
-![](11_bt_resistance_stratification_files/embedded-1.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-6-output-1.svg)
 
 ## Genotype-Specific Matrices
 
-On Bt cotton, larvae experience additional genotype-dependent mortality from the Cry toxin. We convert per-period Bt mortality to daily rates:
+On Bt cotton, larvae experience additional genotype-dependent mortality
+from the Cry toxin. We convert per-period Bt mortality to daily rates:
 
 ``` julia
-# Per-larval-period Bt mortality by genotype
-bt_period_SS = 0.90
-bt_period_SR = 0.50
+# Per-larval-period Bt mortality by genotype (high-dose Cry toxin)
+bt_period_SS = 0.995
+bt_period_SR = 0.80
 bt_period_RR = 0.05
 
 larval_period = 1.0 / dev_larva   # ~14 days
@@ -139,11 +156,15 @@ println("  RR: ", round(μ_bt_RR, digits=4))
 ```
 
     Daily Bt mortality:
-      SS: 0.1489
-      SR: 0.0474
+      SS: 0.3099
+      SR: 0.1065
       RR: 0.0036
 
-The RR genotype also pays a fitness cost on non-Bt cotton: 5% reduced fecundity. Instead of rebuilding each lifecycle from scratch, we use the `⊘` operator (`\oslash<TAB>`) to selectively modify only the affected transitions — Bt mortality hits larval survival, and fitness cost hits fecundity:
+The RR genotype also pays a fitness cost on non-Bt cotton: 5% reduced
+fecundity. Instead of rebuilding each lifecycle from scratch, we use the
+`⊘` operator (`\oslash<TAB>`) to selectively modify only the affected
+transitions — Bt mortality hits larval survival, and fitness cost hits
+fecundity:
 
 ``` julia
 function make_bollworm_bt(base; μ_bt_larva, fecundity_multiplier=1.0)
@@ -164,18 +185,23 @@ A_SS = to_matrix(vnet_SS)
 A_SR = to_matrix(vnet_SR)
 A_RR = to_matrix(vnet_RR)
 
+λ_SS = lambda(A_SS)
+λ_SR = lambda(A_SR)
+λ_RR = lambda(A_RR)
+
 println("λ by genotype on Bt cotton:")
-println("  SS: ", round(lambda(A_SS), digits=4), "  (highly susceptible)")
-println("  SR: ", round(lambda(A_SR), digits=4), "  (heterozygote)")
-println("  RR: ", round(lambda(A_RR), digits=4), "  (resistant)")
+println("  SS: ", round(λ_SS, digits=4), "  (susceptible — suppressed below 1)")
+println("  SR: ", round(λ_SR, digits=4), "  (heterozygote)")
+println("  RR: ", round(λ_RR, digits=4), "  (resistant — escapes Bt control)")
 println("  Base (no Bt): ", round(λ_base, digits=4))
+@assert λ_SS < 1.0 < λ_RR < λ_base
 ```
 
     λ by genotype on Bt cotton:
-      SS: 1.0852  (highly susceptible)
-      SR: 1.1128  (heterozygote)
-      RR: 1.1228  (resistant)
-      Base (no Bt): 1.1274
+      SS: 0.9862  (susceptible — suppressed below 1)
+      SR: 1.0236  (heterozygote)
+      RR: 1.0488  (resistant — escapes Bt control)
+      Base (no Bt): 1.0523
 
 ``` julia
 p1 = heatmap(stage_labels, stage_labels, A_SS,
@@ -190,11 +216,12 @@ p3 = heatmap(stage_labels, stage_labels, A_RR,
 plot(p1, p2, p3, layout=(1, 3), size=(900, 300))
 ```
 
-![](11_bt_resistance_stratification_files/embedded-2.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-9-output-1.svg)
 
 ## Compositional Construction
 
-Each genotype’s matrix is the additive composition of survival and fecundity sub-kernels. We verify this using `compose_transitions`:
+Each genotype’s matrix is the additive composition of survival and
+fecundity sub-kernels. We verify this using `compose_transitions`:
 
 ``` julia
 for (label, vnet) in [("SS", vnet_SS), ("SR", vnet_SR), ("RR", vnet_RR)]
@@ -210,34 +237,50 @@ end
     SR: compose_transitions(P, F) ≈ to_matrix? true
     RR: compose_transitions(P, F) ≈ to_matrix? true
 
-This decomposition is essential for management analysis: Bt toxin affects only the survival sub-kernel (larval mortality), while fitness costs affect only the fecundity sub-kernel.
+This decomposition is essential for management analysis: Bt toxin
+affects only the survival sub-kernel (larval mortality), while fitness
+costs affect only the fecundity sub-kernel.
 
 ## Genotype Stratification
 
 ### Hardy-Weinberg Mating Matrix
 
-Under random mating with resistance allele frequency $p$ and $q = 1 - p$, offspring genotype frequencies depend on parental genotype through Mendelian segregation. The **mating matrix** $M$ has entries $M[\text{offspring}, \text{parent}]$ giving the probability that an offspring of a given genotype arises from a parent of a given genotype (weighted by allele contributions under random mating at the population level).
+Under random mating with resistance allele frequency $p$ and
+$q = 1 - p$, offspring genotype frequencies depend on parental genotype
+through Mendelian segregation. The **mating matrix** $M$ has entries
+$M[\text{offspring}, \text{parent}]$ giving the probability that an
+offspring of a given genotype arises from a parent of a given genotype
+(weighted by allele contributions under random mating at the population
+level).
 
 For a single diallelic locus:
 
-```math
-M = \begin{pmatrix} q & q/2 & 0 \\ p & 1/2 & q \\ 0 & p/2 & p \end{pmatrix}
-```
+$$
+M = \begin{pmatrix}
+q & q/2 & 0 \\
+p & 1/2 & q \\
+0 & p/2 & p
+\end{pmatrix}
+$$
 
 ### Heterogeneous Stratification
 
-Each genotype has a *different* local transition matrix (different Bt mortality, fitness costs). CategoricalPopulationDynamics.jl provides a **heterogeneous** variant of `stratify` that accepts a vector of stratum-specific matrices:
+Each genotype has a *different* local transition matrix (different Bt
+mortality, fitness costs). CategoricalPopulationDynamics.jl provides a
+**heterogeneous** variant of `stratify` that accepts a vector of
+stratum-specific matrices:
 
-```math
-A_{\text{strat}}[(s_{\text{to}}, i), (s_{\text{from}}, j)] = D[s_{\text{to}}, s_{\text{from}}] \cdot A_{s_{\text{from}}}[i, j]
-```
+$$A_{\text{strat}}[(s_{\text{to}}, i),\; (s_{\text{from}}, j)] = D[s_{\text{to}}, s_{\text{from}}] \cdot A_{s_{\text{from}}}[i, j]$$
 
 The two demographic processes require *different* coupling structures:
 
-- **Survival** — genotype is preserved during the lifecycle → identity coupling (block-diagonal)
-- **Fecundity** — offspring genotype depends on parental genotype via mating → Hardy-Weinberg coupling
+- **Survival** — genotype is preserved during the lifecycle → identity
+  coupling (block-diagonal)
+- **Fecundity** — offspring genotype depends on parental genotype via
+  mating → Hardy-Weinberg coupling
 
-We combine these using `compose_transitions`, giving a clean separation of demography from genetics:
+We combine these using `compose_transitions`, giving a clean separation
+of demography from genetics:
 
 ``` julia
 function hw_mating_matrix(p)
@@ -276,7 +319,7 @@ println("  λ = ", round(lambda(A_strat), digits=4))
 
     Genotype-stratified model (p = 0.01):
       Matrix size: (12, 12)
-      λ = 1.0866
+      λ = 0.9974
 
 ``` julia
 # Visualise block structure
@@ -292,9 +335,11 @@ vline!([n + 0.5, 2n + 0.5], color=:white, linewidth=2, label=false)
 hline!([n + 0.5, 2n + 0.5], color=:white, linewidth=2, label=false)
 ```
 
-![](11_bt_resistance_stratification_files/embedded-3.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-13-output-1.svg)
 
-The off-diagonal blocks represent cross-genotype transitions through the Hardy-Weinberg mating system — only fecundity connects different genotypes.
+The off-diagonal blocks represent cross-genotype transitions through the
+Hardy-Weinberg mating system — only fecundity connects different
+genotypes.
 
 ### Comparison: Stratified vs Isolated Genotypes
 
@@ -308,15 +353,16 @@ println("  λ (no Bt):             ", round(λ_base, digits=4))
 ```
 
     Growth rates:
-      λ (stratified, p=0.01): 1.0866
-      λ (SS alone):          1.0852
-      λ (SR alone):          1.1128
-      λ (RR alone):          1.1228
-      λ (no Bt):             1.1274
+      λ (stratified, p=0.01): 0.9974
+      λ (SS alone):          0.9862
+      λ (SR alone):          1.0236
+      λ (RR alone):          1.0488
+      λ (no Bt):             1.0523
 
 ## Resistance Evolution Analysis
 
-As resistance allele frequency increases (through selection by Bt), the population growth rate changes. We sweep $p$ from 0.01 to 0.99:
+As resistance allele frequency increases (through selection by Bt), the
+population growth rate changes. We sweep $p$ from 0.01 to 0.99:
 
 ``` julia
 p_range = 0.01:0.01:0.99
@@ -324,26 +370,26 @@ p_range = 0.01:0.01:0.99
 ```
 
     99-element Vector{Float64}:
-     1.086592648105586
-     1.0878375914999452
-     1.0889503600291084
-     1.0899651463308422
-     1.090903366947175
-     1.091779507052286
-     1.0926039164077168
-     1.0933843015310616
-     1.0941265885472464
-     1.0948354538219116
+     0.9973739759233872
+     0.9992827805589704
+     1.0009036867691286
+     1.0023415530779234
+     1.0036488362878586
+     1.004856396091616
+     1.0059842832527162
+     1.0070464380396082
+     1.008053041701392
+     1.0090118141643634
      ⋮
-     1.1213103937295104
-     1.1214874987881782
-     1.121662625740985
-     1.121835795417962
-     1.1220070279624215
-     1.1221763428507459
-     1.122343758911246
-     1.1225092943419304
-     1.1226729667274842
+     1.0462805347915594
+     1.0465646781912532
+     1.0468468404600701
+     1.0471270532202033
+     1.0474053472838851
+     1.0476817526819653
+     1.0479562986912332
+     1.048229013860492
+     1.0484999260354937
 
 ``` julia
 plot(Base.collect(p_range), λ_sweep,
@@ -358,13 +404,18 @@ hline!([lambda(A_SS)], linestyle=:dot, color=:gray, label="λ (SS only)")
 hline!([lambda(A_RR)], linestyle=:dot, color=:orange, label="λ (RR only)")
 ```
 
-![](11_bt_resistance_stratification_files/embedded-4.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-16-output-1.svg)
 
-At low resistance frequency the population is dominated by susceptible individuals and Bt is effective (low λ). As the resistance allele spreads, λ rises toward the RR value — the population recovers and Bt loses efficacy.
+At low resistance frequency ($p = 0.01$), the population is dominated by
+susceptible individuals and high-dose Bt keeps $\lambda =$ 0.9974
+($< 1$, suppressing the pest). As the resistance allele spreads,
+$\lambda$ crosses 1 and rises toward the resistant RR value (1.0488) —
+the population recovers and Bt loses efficacy.
 
 ### Genotype Composition at Stable Structure
 
-The right eigenvector of the stratified matrix gives the stable genotype-stage distribution:
+The right eigenvector of the stratified matrix gives the stable
+genotype-stage distribution:
 
 ``` julia
 function stable_genotype_freq(A_strat, n_stages)
@@ -396,12 +447,12 @@ end
     Stable genotype frequencies:
     p       SS        SR        RR
     --------------------------------------
-    0.01    0.9502    0.0494    0.0004
-    0.05    0.8019    0.1899    0.0082
-    0.1     0.669     0.3043    0.0267
-    0.3     0.3431    0.5015    0.1554
-    0.5     0.1603    0.4984    0.3413
-    0.9     0.0059    0.148     0.8461
+    0.01    0.6965    0.2987    0.0048
+    0.05    0.5449    0.4229    0.0322
+    0.1     0.4287    0.497     0.0743
+    0.3     0.188     0.5413    0.2707
+    0.5     0.0781    0.4429    0.479
+    0.9     0.0024    0.1011    0.8966
 
 ``` julia
 geno_SS = Float64[]
@@ -424,15 +475,21 @@ plot!(Base.collect(p_range), geno_RR, label="RR", linewidth=2, color=:red,
     size=(600, 400))
 ```
 
-![](11_bt_resistance_stratification_files/embedded-5.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-18-output-1.svg)
 
 ## Refuge Strategy
 
-The insect resistance management (IRM) strategy mandates planting a proportion of non-Bt cotton as a **refuge** to maintain susceptible alleles in the population. This is naturally modeled as **nested stratification**: genotype stratification within each spatial patch.
+The insect resistance management (IRM) strategy mandates planting a
+proportion of non-Bt cotton as a **refuge** to maintain susceptible
+alleles in the population. This is naturally modeled as **nested
+stratification**: genotype stratification within each spatial patch.
 
 ### Two-Patch Model: Bt Field + Refuge
 
-In the Bt field, larvae experience genotype-specific Bt mortality. In the refuge (non-Bt cotton), there is no Bt mortality, but the RR genotype still pays its fitness cost. Using `map_values` on the base lifecycle makes this clean:
+In the Bt field, larvae experience genotype-specific Bt mortality. In
+the refuge (non-Bt cotton), there is no Bt mortality, but the RR
+genotype still pays its fitness cost. Using `map_values` on the base
+lifecycle makes this clean:
 
 ``` julia
 # Refuge genotype matrices (no Bt mortality, but RR still pays fitness cost)
@@ -451,16 +508,19 @@ println("  RR: ", round(lambda(A_RR_ref), digits=4))
 ```
 
     λ in refuge:
-      SS: 1.1274
-      SR: 1.1274
-      RR: 1.124
+      SS: 1.0523
+      SR: 1.0523
+      RR: 1.0499
 
 ### Building the Nested Stratification
 
-The full model has 24 states: 4 stages × 3 genotypes × 2 patches. Using heterogeneous `stratify` at both levels, the construction is clean:
+The full model has 24 states: 4 stages × 3 genotypes × 2 patches. Using
+heterogeneous `stratify` at both levels, the construction is clean:
 
-1.  **Inner level** — genotype stratification within each patch via `stratify([U_SS, U_SR, U_RR], I₃) + stratify([F_SS, F_SR, F_RR], M)`
-2.  **Outer level** — spatial stratification across patches via `stratify([A_bt, A_ref], D_spatial)`
+1.  **Inner level** — genotype stratification within each patch via
+    `stratify([U_SS, U_SR, U_RR], I₃) + stratify([F_SS, F_SR, F_RR], M)`
+2.  **Outer level** — spatial stratification across patches via
+    `stratify([A_bt, A_ref], D_spatial)`
 
 ``` julia
 vnets_ref = [vnet_SS_ref, vnet_SR_ref, vnet_RR_ref]
@@ -501,11 +561,13 @@ plot(Base.collect(refuge_fracs) .* 100, λ_refuge,
 hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 ```
 
-![](11_bt_resistance_stratification_files/embedded-6.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-21-output-1.svg)
 
 ### Refuge Effect Across Resistance Frequencies
 
-The crucial question: does a refuge keep λ below replacement across a range of allele frequencies?
+How does adding a non-Bt refuge change the immediate demographic
+$\lambda$ (at fixed allele frequency $p$) versus the stable genotype
+composition?
 
 ``` julia
 p_range_coarse = 0.01:0.02:0.50
@@ -516,6 +578,8 @@ plot(title="Growth rate vs resistance frequency by refuge size",
     ylabel="λ", size=(650, 400), legend=:topleft)
 
 colors = [:red, :orange, :gold, :green, :blue]
+λ_no_ref_p01 = lambda(build_field_refuge_model(0.01, 0.0, d_rate))
+λ_ref20_p01  = lambda(build_field_refuge_model(0.01, 0.20, d_rate))
 for (i, r) in enumerate(refuge_levels)
     λ_vals = [lambda(build_field_refuge_model(p, r, d_rate)) for p in p_range_coarse]
     plot!(Base.collect(p_range_coarse), λ_vals,
@@ -525,9 +589,16 @@ end
 hline!([1.0], linestyle=:dash, color=:black, label="λ = 1", linewidth=1)
 ```
 
-![](11_bt_resistance_stratification_files/embedded-7.png)
+![](11_bt_resistance_stratification_files/figure-commonmark/cell-22-output-1.svg)
 
-With no refuge, even moderate resistance allele frequencies allow the population to recover. A 20% refuge substantially delays the point at which λ exceeds 1, extending the useful life of Bt technology.
+Notice the classic IRM trade-off revealed by holding $p$ fixed: in the
+Bt field alone (`0%` refuge) at $p = 0.01$, Bt suppresses the pest
+($\lambda =$ 0.9471 $< 1$), whereas adding a non-Bt refuge raises
+immediate $\lambda$ (to 0.9679 at 20% refuge) because susceptible
+bollworms survive and reproduce in the refuge. The evolutionary benefit
+of a refuge is shown next: it maintains a large pool of SS adults that
+mate with rare RR survivors from the Bt field, keeping $p$ low over
+generations rather than reducing $\lambda$ at a fixed $p$.
 
 ### Dominant Genotype by Patch
 
@@ -567,18 +638,40 @@ end
 
     Stable genotype distribution by patch (p=0.01, 20% refuge):
                 SS        SR        RR
-    Bt field    0.9715    0.0283    0.0002
-    Refuge      0.9762    0.0236    0.0001
+    Bt field    0.9623    0.0374    0.0003
+    Refuge      0.9721    0.0277    0.0002
 
 ## Summary
 
-This vignette demonstrated how categorical composition and stratification enable modular analysis of Bt resistance evolution:
+This vignette demonstrated how categorical composition and
+stratification enable modular analysis of Bt resistance evolution:
 
-1.  **`⊕` (merge)** — the base bollworm lifecycle is composed from separate survival and fecundity `ValuedProjectionNet` objects via `survival ⊕ fecundity`, keeping each sub-kernel readable and independently verifiable
-2.  **`⊘` (map_values)** — genotype-specific Bt mortality and fitness costs are applied as targeted modifications via `base ⊘ (:survival => f)`, avoiding redundant specification of unchanged transitions
-3.  **`compose_transitions`** — verifies the additive decomposition A = P + F, clarifying that Bt affects only the survival sub-kernel
-4.  **Heterogeneous stratification** — `stratify([U_SS, U_SR, U_RR], I₃)` for genotype-preserving survival + `stratify([F_SS, F_SR, F_RR], M)` for Hardy-Weinberg mating coupling, combined via `compose_transitions`
-5.  **Nested stratification** — spatial dispersal between Bt field and refuge via `stratify([A_bt, A_ref], D)` yields a 24×24 model from composable building blocks
-6.  **Management insight** — sweeping allele frequency and refuge proportion reveals that a 20% non-Bt refuge substantially delays resistance evolution by maintaining susceptible genotypes in the population
+1.  **`⊕` (merge)** — the base bollworm lifecycle is composed from
+    separate survival and fecundity `ValuedProjectionNet` objects via
+    `survival ⊕ fecundity`, keeping each sub-kernel readable and
+    independently verifiable
+2.  **`⊘` (map_values)** — genotype-specific Bt mortality and fitness
+    costs are applied as targeted modifications via
+    `base ⊘ (:survival => f)`, avoiding redundant specification of
+    unchanged transitions
+3.  **`compose_transitions`** — verifies the additive decomposition A =
+    P + F, clarifying that Bt affects only the survival sub-kernel
+4.  **Heterogeneous stratification** —
+    `stratify([U_SS, U_SR, U_RR], I₃)` for genotype-preserving
+    survival + `stratify([F_SS, F_SR, F_RR], M)` for Hardy-Weinberg
+    mating coupling, combined via `compose_transitions`
+5.  **Nested stratification** — spatial dispersal between Bt field and
+    refuge via `stratify([A_bt, A_ref], D)` yields a 24×24 model from
+    composable building blocks
+6.  **Management insight** — on Bt cotton, susceptible SS larvae are
+    suppressed ($\lambda =$ 0.9862 $< 1$) while resistant RR larvae
+    escape ($\lambda =$ 1.0488 $> 1$); adding a 20% non-Bt refuge trades
+    a modest rise in immediate $\lambda$ at fixed $p$ for maintaining a
+    large reservoir of susceptible SS genotypes in the stable
+    distribution to dilute resistance evolution over time
 
-The categorical framework makes each modelling layer — lifecycle topology, genotype-specific rates, mating system, and spatial structure — independently specified and composable. Adding a new genotype, a fitness cost, or a third patch requires modifying only the relevant layer without rewriting the full model.
+The categorical framework makes each modelling layer — lifecycle
+topology, genotype-specific rates, mating system, and spatial structure
+— independently specified and composable. Adding a new genotype, a
+fitness cost, or a third patch requires modifying only the relevant
+layer without rewriting the full model.

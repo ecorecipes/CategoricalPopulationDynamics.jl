@@ -45,18 +45,14 @@ const FSPD = FiniteStatePopulationDynamics
 const MPM = MatrixProjectionModels
 ```
 
-    Precompiling packages...
-       4035.5 ms  ✓ QuartoNotebookWorkerPlotsExt (serial)
-      1 dependency successfully precompiled in 4 seconds
-
     MatrixProjectionModels
 
 ## Life-cycle rates
 
 Mosquito development and adult survival are often summarised by
-stage-specific daily rates. We adopt a widely-used set of reference
-values for *Ae. aegypti* at 27 °C (Otero et al. 2006; Focks et al. 1993
-— see references.bib):
+stage-specific daily rates. We adopt illustrative reference values for
+*Ae. aegypti* at 27 °C inspired by Focks et al. (1993) and Otero et
+al. (2006):
 
 | Transition      | Rate (day⁻¹) | Symbol            |
 |-----------------|--------------|-------------------|
@@ -99,17 +95,17 @@ vnet = ValuedProjectionNet(stages,
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:3
-      Src = 1:3
-      Tgt = 1:3
+      S = 1:4
+      T = 1:8
+      Src = 1:8
+      Tgt = 1:8
       Name = 1:0
-      src_t : Src → T = [1, 2, 3]
-      src_s : Src → S = [1, 1, 1]
-      tgt_t : Tgt → T = [1, 2, 3]
-      tgt_s : Tgt → S = [1, 1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:progression, :mortality, :reproduction], [:egg, :larva, :pupa, :adult], Dict(:mortality => [(:egg => :egg) => -0.01, (:larva => :larva) => -0.05, (:pupa => :pupa) => -0.05, (:adult => :adult) => -0.08], :progression => [(:egg => :larva) => 0.33, (:larva => :pupa) => 0.15, (:pupa => :adult) => 0.55], :reproduction => [(:adult => :egg) => 5.0]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8]
+      src_s : Src → S = [1, 2, 3, 4, 1, 2, 3, 4]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8]
+      tgt_s : Tgt → S = [1, 2, 3, 4, 2, 3, 4, 1]
+      sname : S → Name = [:egg, :larva, :pupa, :adult]
+      tname : T → Name = [:mortality, :mortality, :mortality, :mortality, :progression, :progression, :progression, :reproduction], [:egg, :larva, :pupa, :adult], Dict(:mortality => [(:egg => :egg) => -0.01, (:larva => :larva) => -0.05, (:pupa => :pupa) => -0.05, (:adult => :adult) => -0.08], :progression => [(:egg => :larva) => 0.33, (:larva => :pupa) => 0.15, (:pupa => :adult) => 0.55], :reproduction => [(:adult => :egg) => 5.0]))
 
 We can inspect the aggregated transition matrix. Each cell records the
 net *rate* at which population leaves the source stage (columns) and
@@ -126,14 +122,33 @@ display(Q_raw)
       0.0    0.15  -0.05   0.0
       0.0    0.0    0.55  -0.08
 
-Because the raw matrix is not a proper generator (columns do not sum to
-zero), we supply a `generator_transform` that enforces column-sum = 0.
-This is the standard way to convert a rate table into a CTMC generator.
+Because the raw matrix `Q_raw` records off-diagonal progression rates
+(`egg → larva`, `larva → pupa`, `pupa → adult`), diagonal mortality
+hazards (`-0.01, -0.05, -0.05, -0.08`), and adult reproduction
+(`adult → egg = 5.0`), forming the true continuous-time **demographic
+generator** requires subtracting only the *progression* outflow from
+each stage’s diagonal:
+
+- **Progression** conserves individuals: leaving stage $j$ at rate $r_j$
+  subtracts $r_j$ from $Q_{jj}$ and adds $r_j$ to $Q_{j+1, j}$.
+- **Mortality** removes individuals: $-\mu_j$ stays on the diagonal
+  $Q_{jj}$ without transferring elsewhere.
+- **Reproduction** creates new eggs without consuming adults: $+b$ sits
+  in $Q_{\text{egg}, \text{adult}}$ with no compensating $-b$ on
+  $Q_{\text{adult}, \text{adult}}$.
+
+Notice that subtracting the *total* column sum
+`G .- Diagonal(vec(sum(G; dims = 1)))` would cancel mortality and turn
+reproduction into a mass-conserving transfer. Using the 3-argument
+`generator_transform(G, domain, spec)` lets us separate the named
+transitions directly from the `ValuedProjectionNet`:
 
 ``` julia
-generator_transform = G -> begin
-    G = Matrix(G)
-    G .- Diagonal(vec(sum(G; dims = 1)))
+generator_transform = (G, domain, spec) -> begin
+    P = transition_matrix(spec, :progression)
+    M = transition_matrix(spec, :mortality)
+    R = transition_matrix(spec, :reproduction)
+    (P .- Diagonal(vec(sum(P; dims = 1)))) .+ M .+ R
 end
 ```
 
@@ -149,7 +164,7 @@ with state metadata.
 target = FiniteStateDynamicsTarget(;
     domain = DiscreteProjectionDomain(stages),
     u0 = [100.0, 0.0, 0.0, 0.0],       # start with 100 eggs
-    tspan = (0.0, 60.0),
+    tspan = (0.0, 20.0),
     generator_transform = generator_transform,
 )
 
@@ -161,69 +176,65 @@ prob = lower(vnet, target)
 
     typeof(prob) = FiniteStatePopulationDynamics.FiniteStateGeneratorProblem{FiniteStatePopulationDynamics.SimpleFiniteStateStructure, Matrix{Float64}, StructuredPopulationCore.DiscreteDomain, Vector{Float64}, Float64, Nothing, Nothing, Nothing}
     prob.domain.labels = [:egg, :larva, :pupa, :adult]
-    prob.tspan = (0.0, 60.0)
+    prob.tspan = (0.0, 20.0)
 
-    (0.0, 60.0)
+    (0.0, 20.0)
 
 ### Inspect the generator
 
 ``` julia
 Q = prob.generator
 display(Q)
-@show round.(sum(Q; dims = 1), digits = 10)  # each column should sum to 0
+col_sums = round.(vec(sum(Q; dims = 1)), digits = 6)
+r_dom = maximum(real.(eigvals(Matrix(Q))))
+println("Column sums (net per-capita production rate): ", col_sums)
+println("Dominant eigenvalue (intrinsic growth rate r): ", round(r_dom, digits = 4), " day⁻¹")
+@assert col_sums[1:3] ≈ [-0.01, -0.05, -0.05]
+@assert col_sums[4] ≈ 5.0 - 0.08
 ```
 
-    round.(sum(Q; dims = 1), digits = 10) = [0.0 0.0 0.0 0.0]
+    Column sums (net per-capita production rate): [-0.01, -0.05, -0.05, 4.92]
+    Dominant eigenvalue (intrinsic growth rate r): 0.3308 day⁻¹
 
     4×4 Matrix{Float64}:
-     -0.33   0.0    0.0    5.0
-      0.33  -0.15   0.0    0.0
-      0.0    0.15  -0.55   0.0
-      0.0    0.0    0.55  -5.0
+     -0.34   0.0    0.0    5.0
+      0.33  -0.2    0.0    0.0
+      0.0    0.15  -0.6    0.0
+      0.0    0.0    0.55  -0.08
 
-    1×4 Matrix{Float64}:
-     0.0  0.0  0.0  0.0
+Immature columns sum to $-\mu_j < 0$ (mortality loss), whereas the adult
+column sums to $b - \mu_{\text{adult}} =$ 4.92 day⁻¹ (net birth rate
+minus adult death), yielding exponential population growth at intrinsic
+rate $r =$ 0.3308 day⁻¹.
 
 ### Simulate the ODE
 
 `FiniteStatePopulationDynamics` exposes the problem via
-`to_ode_problem`.
+`to_ode_problem`. We pass tight solver tolerances
+(`reltol = 1e-10, abstol = 1e-12`) so numerical integration matches the
+exact matrix exponential to high precision:
 
 ``` julia
 using OrdinaryDiffEq
 odeprob = FSPD.to_ode_problem(prob)
-sol = OrdinaryDiffEq.solve(odeprob, Tsit5(); saveat = 0.5)
+sol = OrdinaryDiffEq.solve(odeprob, Tsit5(); saveat = 0.5, reltol = 1e-10, abstol = 1e-12)
 t_grid = sol.t
 u_grid = reduce(hcat, sol.u)'
+total_u = vec(sum(u_grid; dims = 2))
+println("Total abundance: t=0 → ", round(total_u[1], digits = 2),
+        ", t=", t_grid[end], " → ", round(total_u[end], digits = 1))
+@assert total_u[end] > total_u[1]
 ```
 
-    121×4 adjoint(::Matrix{Float64}) with eltype Float64:
-     100.0      0.0      0.0       0.0
-      84.8094  14.6398   0.521593  0.0291927
-      72.0915  26.0088   1.76202   0.137625
-      61.6269  34.7191   3.35543   0.298568
-      53.1562  41.3007   5.06123   0.481916
-      46.4021  46.2019   6.72861   0.667391
-      41.0924  49.7951   8.26979   0.842659
-      36.9751  52.3837   9.64017   1.00098
-      33.8257  54.2115  10.8235    1.13936
-      31.4497  55.4712  11.8218    1.25732
-       ⋮                           
-      25.8672  56.9063  15.5199    1.70661
-      25.8657  56.9064  15.5199    1.70792
-      25.8662  56.9064  15.5199    1.70749
-      25.8676  56.9063  15.5199    1.70622
-      25.8663  56.9064  15.5199    1.70739
-      25.8657  56.9064  15.5199    1.70796
-      25.867   56.9063  15.5199    1.70671
-      25.8671  56.9063  15.5199    1.70665
-      25.8667  56.9064  15.5199    1.70704
+    Total abundance: t=0 → 100.0, t=20.0 → 30011.1
 
 ``` julia
 plot(t_grid, u_grid;
     xlabel = "Time (days)",
-    ylabel = "Abundance",
-    title = "Aedes CTMC lowering from ValuedProjectionNet",
+    ylabel = "Abundance (log scale)",
+    yscale = :log10,
+    ylims = (1e-1, maximum(u_grid) * 2),
+    title = "Aedes continuous-time demographic lowering from ValuedProjectionNet",
     label = reshape(String.(stages), 1, :),
     linewidth = 2)
 ```
@@ -233,75 +244,87 @@ plot(t_grid, u_grid;
 ### Matrix-exponential sanity check
 
 Because the generator is time-homogeneous, `u(t) = exp(Q t) u(0)`. We
-compare the solver trajectory to the exact matrix exponential at a
-selected time point.
+compare the solver trajectory to the exact matrix exponential at
+`t = 10.0` days:
 
 ``` julia
-u_exact_30 = exp(Matrix(Q) .* 30.0) * prob.u0
-u_solver_30 = sol(30.0)
-@show round.(u_exact_30; digits = 6)
-@show round.(u_solver_30; digits = 6)
-@show isapprox(u_exact_30, u_solver_30; atol = 1e-6)
+t_check = 10.0
+u_exact = exp(Matrix(Q) .* t_check) * prob.u0
+u_solver = sol(t_check)
+rel_err = norm(u_exact - u_solver) / norm(u_exact)
+@show round.(u_exact; digits = 6)
+@show round.(u_solver; digits = 6)
+println("Relative error at t = $t_check: ", round(rel_err; sigdigits = 3))
+@assert isapprox(u_exact, u_solver; rtol = 1e-7, atol = 1e-7)
 ```
 
-    round.(u_exact_30; digits = 6) = [25.866543, 56.906357, 15.51991, 1.70719]
-    round.(u_solver_30; digits = 6) = [25.866716, 56.906345, 15.519911, 1.707029]
-    isapprox(u_exact_30, u_solver_30; atol = 1.0e-6) = false
-
-    false
+    round.(u_exact; digits = 6) = [594.19316, 367.045767, 58.946142, 79.536967]
+    round.(u_solver; digits = 6) = [594.19316, 367.045767, 58.946142, 79.536967]
+    Relative error at t = 10.0: 2.05e-12
 
 ## Compare with a discrete-time MPM lowering
 
-To show that the categorical specification travels between backends, we
-lower the *same* `ValuedProjectionNet` to `MPMTarget`. Here the values
-are reinterpreted as per-timestep transitions, so this MPM is *not*
-meant to be numerically identical to the CTMC — it corresponds to a
-coarse Euler step of the same generator.
+To compare continuous-time and discrete-time semantics cleanly, we
+construct a discrete-time `ValuedProjectionNet` for an explicit Euler
+step of width `Δt = 0.1` day (`A_Δt = I + Δt * Q`, whose entries are all
+non-negative transition probabilities/reproduction rates) and lower it
+to `MPMTarget()`:
 
 ``` julia
-mpm = lower(vnet, MPMTarget())
-@show size(mpm)
-@show mpm.stage_names
-@show round(lambda(mpm); digits = 6)
+Δt = 0.1
+A_dt = Matrix(I + Δt * Q)
+@assert all(>=(0.0), A_dt)
+
+disc_entries = [
+    (stages[j] => stages[i]) => A_dt[i, j]
+    for j in 1:4, i in 1:4 if !iszero(A_dt[i, j])
+]
+vnet_disc = ValuedProjectionNet(stages, :step => disc_entries)
+mpm = lower(vnet_disc, MPMTarget())
+
+λ_mpm = lambda(mpm)
+r_from_mpm = log(λ_mpm) / Δt
+println("MPM size: ", size(mpm), ", stages: ", mpm.stage_names)
+println("Discrete step λ(Δt = $Δt):       ", round(λ_mpm; digits = 6))
+println("Implied rate log(λ)/Δt:          ", round(r_from_mpm; digits = 6), " day⁻¹")
+println("Continuous-time generator r:     ", round(r_dom; digits = 6), " day⁻¹")
+@assert isapprox((Matrix(mpm) - I) / Δt, Q; atol = 1e-12)
 ```
 
-    size(mpm) = (4, 4)
-    mpm.stage_names = [:egg, :larva, :pupa, :adult]
-    round(lambda(mpm); digits = 6) = 0.560427
+    MPM size: (4, 4), stages: [:egg, :larva, :pupa, :adult]
+    Discrete step λ(Δt = 0.1):       1.033078
+    Implied rate log(λ)/Δt:          0.325423 day⁻¹
+    Continuous-time generator r:     0.330776 day⁻¹
 
-    0.560427
-
-We recover the generator from the MPM matrix (`A - I` under a unit time
-step) and verify it matches the FSPD generator up to a column-sum
-correction — the categorical framework is backend-agnostic; it is the
-*target* that determines the numerical semantics.
-
-``` julia
-A = Matrix(mpm)
-euler_generator = A - I
-@show round.(euler_generator; digits = 6)
-```
-
-    round.(euler_generator; digits = 6) = [-1.01 0.0 0.0 5.0; 0.33 -1.05 0.0 0.0; 0.0 0.15 -1.05 0.0; 0.0 0.0 0.55 -1.08]
-
-    4×4 Matrix{Float64}:
-     -1.01   0.0    0.0    5.0
-      0.33  -1.05   0.0    0.0
-      0.0    0.15  -1.05   0.0
-      0.0    0.0    0.55  -1.08
+Recovering the generator via `(Matrix(mpm) - I) / Δt` matches `Q` to
+machine precision, and as $\Delta t \to 0$ the implied exponential
+growth rate $\log(\lambda)/\Delta t =$ 0.3254 day⁻¹ approaches the exact
+continuous-time intrinsic growth rate $r =$ 0.3308 day⁻¹.
 
 ## Summary
 
 - `ValuedProjectionNet` + `FiniteStateDynamicsTarget` + `lower` is the
   continuous-time analogue of the `MPMTarget` path already covered by
   vignette 08.
-- The lowering produces a `FiniteStateGeneratorProblem` that plugs
-  directly into `OrdinaryDiffEq` via `to_ode_problem`, enabling adaptive
-  CTMC simulation alongside the matrix-exponential ground truth.
-- The same categorical specification can be lowered to MPM or CTMC, and
-  both interpretations live in a single schema — choosing the target
-  chooses the dynamical semantics.
+- Separating progression, mortality, and reproduction in
+  `generator_transform` produces a genuine demographic generator whose
+  columns sum to $-\mu_j$ for immature stages and
+  $b - \mu_{\text{adult}} =$ 4.92 for adults, so abundance grows
+  exponentially rather than staying fixed.
+- With tight ODE tolerances (`reltol = 1e-10, abstol = 1e-12`), the
+  `Tsit5()` trajectory matches `exp(Q * t) * u0` to relative error
+  2.1e-12.
+- An explicit Euler step `I + Δt * Q` lowered through `MPMTarget()`
+  recovers `Q` exactly via `(A - I) / Δt` and converges to the same
+  intrinsic growth rate as `Δt → 0`.
 
-This vignette exercises the
-`CategoricalPopulationDynamicsFiniteStatePopulationDynamicsExt`
-extension and closes the coverage gap for `FiniteStateDynamicsTarget`.
+## References
+
+- Focks, D. A., Haile, D. G., Daniels, E., and Mount, G. A. (1993).
+  Dynamic life table model for *Aedes aegypti* (Diptera: Culicidae):
+  analysis of the literature and model development. *Journal of Medical
+  Entomology*, 30(6), 1003–1017.
+- Otero, M., Solari, H. G., and Schweigmann, N. (2006). A stochastic
+  population dynamics model for *Aedes aegypti*: formulation and
+  application to a city with temperate climate. *Bulletin of
+  Mathematical Biology*, 68(8), 1945–1974.

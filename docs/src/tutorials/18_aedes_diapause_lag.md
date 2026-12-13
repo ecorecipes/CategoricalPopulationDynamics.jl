@@ -1,23 +1,33 @@
 # Time-Lag Expansion and Diapause Stratification
-
-Categorical Construction of Mosquito Overwintering Models
-
-Author
-
 Simon Frost
 
 ## Overview
 
-*Aedes albopictus* (the Asian tiger mosquito) has a 5-stage lifecycle — egg, larva, pupa, immature adult, reproductive adult — where eggs can enter **diapause** (dormancy) triggered by short photoperiod. Diapause eggs survive winter and hatch in spring, enabling overwintering at temperate latitudes.
+*Aedes albopictus* (the Asian tiger mosquito) has a 5-stage lifecycle —
+egg, larva, pupa, immature adult, reproductive adult — where eggs can
+enter **diapause** (dormancy) triggered by short photoperiod. Diapause
+eggs survive winter and hatch in spring, enabling overwintering at
+temperate latitudes.
 
-This vignette demonstrates how modular categorical operations compose to build complex mosquito population models:
+This vignette demonstrates how modular categorical operations compose to
+build complex mosquito population models:
 
-1.  **`⊕` (merge)** — assembles a lifecycle from independent sub-kernels (survival and fecundity), keeping the additive decomposition explicit
-2.  **`⊘` (map_values) and `map_values`** — reparameterize a reference model for new environmental conditions (temperature, photoperiod) without rebuilding its structure
-3.  **`lag_expand`** — reproductive delay: females must develop through the “immature adult” stage before producing eggs, creating a time lag between eclosion and reproduction
-4.  **`stratify`** with diapause coupling — eggs exist in two states (active vs diapausing), coupled by photoperiod-dependent switching
+1.  **`⊕` (merge)** — assembles a lifecycle from independent sub-kernels
+    (survival and fecundity), keeping the additive decomposition
+    explicit
+2.  **`⊘` (map_values) and `map_values`** — reparameterize a reference
+    model for new environmental conditions (temperature, photoperiod)
+    without rebuilding its structure
+3.  **`lag_expand`** — reproductive delay: females must develop through
+    the “immature adult” stage before producing eggs, creating a time
+    lag between eclosion and reproduction
+4.  **`stratify`** with diapause coupling — eggs exist in two states
+    (active vs diapausing), coupled by photoperiod-dependent switching
 
-These operations are **independent and composable**: `⊕` assembles sub-kernels, `⊘`/`map_values` reparameterize them, `lag_expand` restructures temporal dependence, and `stratify` restructures the state space. All can be applied in any order.
+These operations are **independent and composable**: `⊕` assembles
+sub-kernels, `⊘`/`map_values` reparameterize them, `lag_expand`
+restructures temporal dependence, and `stratify` restructures the state
+space. All can be applied in any order.
 
 ## Setup
 
@@ -33,7 +43,10 @@ using Plots
 
 ## Base Lifecycle
 
-We model *Ae. albopictus* at summer conditions (25 °C). Daily transition probabilities follow a stage-structured framework where individuals either remain in their current stage (stasis) or advance to the next (progression), subject to stage-specific mortality.
+We model *Ae. albopictus* at summer conditions (25 °C). Daily transition
+probabilities follow a stage-structured framework where individuals
+either remain in their current stage (stasis) or advance to the next
+(progression), subject to stage-specific mortality.
 
 ``` julia
 # Development rates (daily) at 25°C
@@ -50,13 +63,15 @@ dev_adult = 0.015   # ~67 day reproductive adult lifespan
 μ_immad = 0.03
 μ_adult = 0.05
 
-# Fecundity: sex ratio × eggs/batch × oviposition rate
-fecundity = 0.5 * 8.0 * dev_adult
+# Fecundity: sex ratio × eggs/batch × daily oviposition rate (0.25 batches/day at 25°C)
+oviposition_rate = 0.25
+fecundity = 0.5 * 8.0 * oviposition_rate
 ```
 
-    0.06
+    1.0
 
-Build the 5-stage lifecycle by assembling survival and fecundity sub-kernels with `⊕`:
+Build the 5-stage lifecycle by assembling survival and fecundity
+sub-kernels with `⊕`:
 
 ``` julia
 stages = [:egg, :larva, :pupa, :immature_adult, :reproductive_adult]
@@ -81,19 +96,20 @@ aedes_base = aedes_survival ⊕ aedes_fecundity
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:2
-      Src = 1:2
-      Tgt = 1:2
+      S = 1:5
+      T = 1:10
+      Src = 1:10
+      Tgt = 1:10
       Name = 1:0
-      src_t : Src → T = [1, 2]
-      src_s : Src → S = [1, 1]
-      tgt_t : Tgt → T = [1, 2]
-      tgt_s : Tgt → S = [1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:survival, :fecundity], [:egg, :larva, :pupa, :immature_adult, :reproductive_adult], Dict(:survival => [(:egg => :egg) => 0.784, (:egg => :larva) => 0.196, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.6566, (:pupa => :immature_adult) => 0.3234, (:immature_adult => :immature_adult) => 0.8341999999999999, (:immature_adult => :reproductive_adult) => 0.1358, (:reproductive_adult => :reproductive_adult) => 0.93575], :fecundity => [(:reproductive_adult => :egg) => 0.06]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      src_s : Src → S = [5, 1, 1, 2, 2, 3, 3, 4, 4, 5]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      tgt_s : Tgt → S = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5]
+      sname : S → Name = [:egg, :larva, :pupa, :immature_adult, :reproductive_adult]
+      tname : T → Name = [:fecundity, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival], [:egg, :larva, :pupa, :immature_adult, :reproductive_adult], Dict(:survival => [(:egg => :egg) => 0.784, (:egg => :larva) => 0.196, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.6566, (:pupa => :immature_adult) => 0.3234, (:immature_adult => :immature_adult) => 0.8341999999999999, (:immature_adult => :reproductive_adult) => 0.1358, (:reproductive_adult => :reproductive_adult) => 0.93575], :fecundity => [(:reproductive_adult => :egg) => 1.0]))
 
-Materialize the full projection matrix and compute the dominant eigenvalue:
+Materialize the full projection matrix and compute the dominant
+eigenvalue:
 
 ``` julia
 A_base = to_matrix(aedes_base)
@@ -108,8 +124,8 @@ println("  Population ", λ_base > 1 ? "GROWING" : "DECLINING")
     Base Ae. albopictus lifecycle (25°C, summer):
       Stages: [:egg, :larva, :pupa, :immature_adult, :reproductive_adult]
       Matrix size: (5, 5)
-      λ = 0.9795
-      Population DECLINING
+      λ = 1.0642
+      Population GROWING
 
 ``` julia
 stage_labels = String.(stage_names(aedes_base))
@@ -119,11 +135,12 @@ heatmap(stage_labels, stage_labels, A_base,
     color=:viridis, size=(550, 500), xrotation=45)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-1.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-6-output-1.svg)
 
 ## Compositional Verification
 
-Each lifecycle matrix is the additive composition of survival and fecundity sub-kernels. We verify this using `compose_transitions`:
+Each lifecycle matrix is the additive composition of survival and
+fecundity sub-kernels. We verify this using `compose_transitions`:
 
 ``` julia
 U_base = transition_matrix(aedes_base, :survival)
@@ -134,11 +151,15 @@ println("compose_transitions(U, F) ≈ to_matrix? ", A_composed ≈ A_base)
 
     compose_transitions(U, F) ≈ to_matrix? true
 
-This decomposition is essential: `lag_expand` acts on the fecundity sub-kernel by shifting it to a lagged state, while `stratify` acts on the survival sub-kernel by splitting egg dynamics.
+This decomposition is essential: `lag_expand` acts on the fecundity
+sub-kernel by shifting it to a lagged state, while `stratify` acts on
+the survival sub-kernel by splitting egg dynamics.
 
 ## Time-Lag Expansion
 
-The maturation delay through the immature adult stage means that fecundity effectively depends on the population state from ~7 days earlier. We model this as a lag-1 expansion of the fecundity transition:
+Reproductive maturation creates a discrete delay between eclosion and
+oviposition. We first model a 1-day reproductive lag (`lag = 1`) on the
+fecundity transition, then compare `lag = 0`, `lag = 1`, and `lag = 2`:
 
 ``` julia
 aedes_lag1 = lag_expand(aedes_base, Dict(:fecundity => 1))
@@ -151,7 +172,9 @@ println("  Matrix size: ", size(to_matrix(aedes_lag1)))
       Stages: [:egg_lag0, :larva_lag0, :pupa_lag0, :immature_adult_lag0, :reproductive_adult_lag0, :egg_lag1, :larva_lag1, :pupa_lag1, :immature_adult_lag1, :reproductive_adult_lag1]
       Matrix size: (10, 10)
 
-The expansion produces 10 states (5 current + 5 lag-1 history), with fecundity drawing from the lag-1 copy and identity shift transitions on the sub-diagonal:
+The expansion produces 10 states (5 current + 5 lag-1 history), with
+fecundity drawing from the lag-1 copy and identity shift transitions on
+the sub-diagonal:
 
 ``` julia
 A_lag1 = to_matrix(aedes_lag1)
@@ -161,17 +184,17 @@ println("Lag-1 model:     λ = ", round(λ_lag1, digits=4))
 println("Reduction:       Δλ = ", round(λ_base - λ_lag1, digits=4))
 ```
 
-    Standard model:  λ = 0.9795
-    Lag-1 model:     λ = 0.9799
-    Reduction:       Δλ = -0.0004
+    Standard model:  λ = 1.0642
+    Lag-1 model:     λ = 1.0617
+    Reduction:       Δλ = 0.0025
 
 ### Verifying Block Structure
 
 The augmented matrix has the expected block form:
 
-```math
+$$
 \mathbf{A}_{\text{aug}} = \begin{bmatrix} \mathbf{U} & \mathbf{F} \\ \mathbf{I} & \mathbf{0} \end{bmatrix}
-```
+$$
 
 ``` julia
 n = 5  # number of original stages
@@ -188,7 +211,9 @@ println("Bottom-right = 0: ", A_lag1[n+1:2n, n+1:2n] ≈ zeros(n, n))
 
 ### Categorical–Numerical Agreement
 
-The categorical expansion via `lag_expand` + `to_matrix` produces the same augmented matrix as the direct numerical `expand_lag_matrix` function:
+The categorical expansion via `lag_expand` + `to_matrix` produces the
+same augmented matrix as the direct numerical `expand_lag_matrix`
+function:
 
 ``` julia
 A_direct = expand_lag_matrix([U_base, F_base], TimeLagStructure(1))
@@ -205,11 +230,12 @@ heatmap(lag1_labels, lag1_labels, A_lag1,
     color=:viridis, size=(600, 550), xrotation=45)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-2.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-12-output-1.svg)
 
 ## Time-Lag Expansion with lag=2
 
-Increasing the lag further delays reproduction. We compare lag-0 (standard), lag-1, and lag-2 models:
+Increasing the lag further delays reproduction. We compare lag-0
+(standard), lag-1, and lag-2 models:
 
 ``` julia
 aedes_lag2 = lag_expand(aedes_base, Dict(:fecundity => 2))
@@ -221,16 +247,16 @@ println("  lag=0: λ = ", round(λ_base, digits=4), "  (", size(A_base, 1), " st
 println("  lag=1: λ = ", round(λ_lag1, digits=4), "  (", size(A_lag1, 1), " states)")
 println("  lag=2: λ = ", round(λ_lag2, digits=4), "  (", size(A_lag2, 1), " states)")
 println()
-println("Increasing delay reduces growth rate: ",
-    λ_base > λ_lag1 > λ_lag2 ? "✓ CONFIRMED" : "✗ UNEXPECTED")
+@assert λ_base > λ_lag1 > λ_lag2 > 1.0
+println("Increasing delay strictly reduces growth rate (λ₀ > λ₁ > λ₂ > 1): ✓ CONFIRMED")
 ```
 
     Lag comparison:
-      lag=0: λ = 0.9795  (5 states)
-      lag=1: λ = 0.9799  (10 states)
-      lag=2: λ = 0.9803  (15 states)
+      lag=0: λ = 1.0642  (5 states)
+      lag=1: λ = 1.0617  (10 states)
+      lag=2: λ = 1.0595  (15 states)
 
-    Increasing delay reduces growth rate: ✗ UNEXPECTED
+    Increasing delay strictly reduces growth rate (λ₀ > λ₁ > λ₂ > 1): ✓ CONFIRMED
 
 ``` julia
 lags = [0, 1, 2]
@@ -249,11 +275,14 @@ annotate!([(l, v + 0.003, text("$(dims[i]) states", 8, :center))
     for (i, (l, v)) in enumerate(zip(lags, λ_vals))])
 ```
 
-![](18_aedes_diapause_lag_files/embedded-3.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-14-output-1.svg)
 
 ## Diapause Model
 
-Under short photoperiod, *Ae. albopictus* females produce diapausing eggs with a thick chorion that withstands desiccation and cold. We expand the egg stage into **active** and **diapausing** sub-states, giving a 6-stage model.
+Under short photoperiod, *Ae. albopictus* females produce diapausing
+eggs with a thick chorion that withstands desiccation and cold. We
+expand the egg stage into **active** and **diapausing** sub-states,
+giving a 6-stage model.
 
 ### Photoperiod-Dependent Diapause Fraction
 
@@ -273,11 +302,18 @@ plot(Base.collect(photoperiods), diapause_fraction.(photoperiods),
 vline!([13.5], linestyle=:dash, color=:gray, label="Critical photoperiod (13.5 h)")
 ```
 
-![](18_aedes_diapause_lag_files/embedded-4.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-15-output-1.svg)
 
 ### Building the 6-Stage Model
 
-Since diapause only affects eggs, we expand the egg stage into `active_egg` and `diapause_egg`, giving 6 stages. We define the *structure* of the 6-stage model once at reference conditions (25 °C), merging survival and fecundity sub-kernels with `⊕`. The `make_aedes_diapause` function then reparameterizes this reference VPN for any `(photoperiod, temperature)` combination using `map_values` for survival and `⊘` for fecundity — without rebuilding the transition structure from scratch.
+Since diapause only affects eggs, we expand the egg stage into
+`active_egg` and `diapause_egg`, giving 6 stages. We define the
+*structure* of the 6-stage model once at reference conditions (25 °C),
+merging survival and fecundity sub-kernels with `⊕`. The
+`make_aedes_diapause` function then reparameterizes this reference VPN
+for any `(photoperiod, temperature)` combination using `map_values` for
+survival and `⊘` for fecundity — without rebuilding the transition
+structure from scratch.
 
 ``` julia
 # Diapause-specific parameters
@@ -313,17 +349,17 @@ aedes_dia_ref = aedes_dia_survival_ref ⊕ aedes_dia_fecundity_ref
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:2
-      Src = 1:2
-      Tgt = 1:2
+      S = 1:6
+      T = 1:13
+      Src = 1:13
+      Tgt = 1:13
       Name = 1:0
-      src_t : Src → T = [1, 2]
-      src_s : Src → S = [1, 1]
-      tgt_t : Tgt → T = [1, 2]
-      tgt_s : Tgt → S = [1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:survival, :fecundity], [:active_egg, :diapause_egg, :larva, :pupa, :immature_adult, :reproductive_adult], Dict(:survival => [(:active_egg => :active_egg) => 0.784, (:active_egg => :larva) => 0.196, (:diapause_egg => :diapause_egg) => 0.78605, (:diapause_egg => :active_egg) => 0.199, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.6566, (:pupa => :immature_adult) => 0.3234, (:immature_adult => :immature_adult) => 0.8341999999999999, (:immature_adult => :reproductive_adult) => 0.1358, (:reproductive_adult => :reproductive_adult) => 0.93575], :fecundity => [(:reproductive_adult => :active_egg) => 0.06, (:reproductive_adult => :diapause_egg) => 0.0]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+      src_s : Src → S = [6, 6, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+      tgt_s : Tgt → S = [1, 2, 1, 3, 2, 1, 3, 4, 4, 5, 5, 6, 6]
+      sname : S → Name = [:active_egg, :diapause_egg, :larva, :pupa, :immature_adult, :reproductive_adult]
+      tname : T → Name = [:fecundity, :fecundity, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival, :survival], [:active_egg, :diapause_egg, :larva, :pupa, :immature_adult, :reproductive_adult], Dict(:survival => [(:active_egg => :active_egg) => 0.784, (:active_egg => :larva) => 0.196, (:diapause_egg => :diapause_egg) => 0.78605, (:diapause_egg => :active_egg) => 0.199, (:larva => :larva) => 0.8927999999999999, (:larva => :pupa) => 0.06720000000000001, (:pupa => :pupa) => 0.6566, (:pupa => :immature_adult) => 0.3234, (:immature_adult => :immature_adult) => 0.8341999999999999, (:immature_adult => :reproductive_adult) => 0.1358, (:reproductive_adult => :reproductive_adult) => 0.93575], :fecundity => [(:reproductive_adult => :active_egg) => 1.0, (:reproductive_adult => :diapause_egg) => 0.0]))
 
 ``` julia
 function make_aedes_diapause(; photoperiod=15.0, temperature=25.0)
@@ -340,7 +376,7 @@ function make_aedes_diapause(; photoperiod=15.0, temperature=25.0)
     d_adult = dev_adult * temp_scale
     d_dia   = dev_dia_egg * temp_scale
     resume  = resume_ref  * temp_scale
-    fec     = 0.5 * 8.0 * d_adult * temp_scale
+    fec     = 0.5 * 8.0 * oviposition_rate * temp_scale
 
     # Rescale survival via map_values (each transition recomputed for temperature)
     surv = Dict(
@@ -384,8 +420,8 @@ println("  Diapause fraction: ", round(diapause_fraction(15.0), digits=4), " (mi
 
     6-stage diapause model (summer: 15h, 25°C):
       Stages: [:active_egg, :diapause_egg, :larva, :pupa, :immature_adult, :reproductive_adult]
-      λ = 0.9795
-      Base 5-stage λ = 0.9795
+      λ = 1.0642
+      Base 5-stage λ = 1.0642
       Diapause fraction: 0.0006 (minimal)
 
 ``` julia
@@ -396,11 +432,13 @@ heatmap(dia_labels, dia_labels, A_summer,
     color=:viridis, size=(550, 500), xrotation=45)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-5.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-19-output-1.svg)
 
 ## Photoperiod Sweep
 
-As day length decreases from summer to autumn, the diapause fraction increases and population dynamics shift. We sweep photoperiod from 10 to 16 hours at constant 25 °C:
+As day length decreases from summer to autumn, the diapause fraction
+increases and population dynamics shift. We sweep photoperiod from 10 to
+16 hours at constant 25 °C:
 
 ``` julia
 photo_range = 10.0:0.25:16.0
@@ -409,26 +447,26 @@ photo_range = 10.0:0.25:16.0
 ```
 
     25-element Vector{Float64}:
-     0.9799743932856834
-     0.979974393256307
-     0.9799743931537785
-     0.979974392795913
-     0.9799743915468513
-     0.9799743871872413
-     0.9799743719712753
-     0.9799743188692759
-     0.9799741336095324
-     0.9799734880165865
+     1.0524496791571964
+     1.052449679877098
+     1.052449682389796
+     1.0524496911599686
+     1.0524497217707678
+     1.0524498286117276
+     1.0524502015083226
+     1.0524515028625288
+     1.052456042809365
+     1.0524718617153481
      ⋮
-     0.9794945977512561
-     0.9794640373618347
-     0.9794545500135411
-     0.9794517664115753
-     0.9794509633874318
-     0.9794507328616436
-     0.9794506667774279
-     0.9794506478409054
-     0.9794506424152475
+     1.0633086092701403
+     1.0639360442511057
+     1.0641292441792631
+     1.0641857870692177
+     1.0642020867896638
+     1.064206764992258
+     1.0642081059985742
+     1.0642084902590674
+     1.0642086003561202
 
 ``` julia
 plot(Base.collect(photo_range), λ_photo,
@@ -442,13 +480,18 @@ hline!([λ_base], linestyle=:dot, color=:gray, label="λ base (no diapause)")
 vline!([13.5], linestyle=:dot, color=:orange, label="Critical photoperiod")
 ```
 
-![](18_aedes_diapause_lag_files/embedded-6.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-21-output-1.svg)
 
-Under long days (\>14 h), very few eggs enter diapause and growth rate tracks the base model. As photoperiod drops below 13 hours, an increasing fraction of eggs are shunted into the slow-developing diapause pool, reducing λ.
+Under long days (\>14 h), very few eggs enter diapause and growth rate
+tracks the base model. As photoperiod drops below 13 hours, an
+increasing fraction of eggs are shunted into the slow-developing
+diapause pool, reducing λ.
 
 ## Seasonal Analysis
 
-Real populations experience both photoperiod and temperature changes across seasons. We define four representative seasonal conditions for a temperate European site (~45°N):
+Real populations experience both photoperiod and temperature changes
+across seasons. We define four representative seasonal conditions for a
+temperate European site (~45°N):
 
 ``` julia
 seasons = [
@@ -474,9 +517,9 @@ end
 
     Season    Photo(h)    Temp(°C)    Diap.frac   λ
     --------------------------------------------------------
-    Spring    13.0        15.0        0.924       0.9634
-    Summer    15.5        25.0        0.0         0.9795
-    Autumn    11.5        15.0        1.0         0.9636
+    Spring    13.0        15.0        0.924       0.9967
+    Summer    15.5        25.0        0.0         1.0642
+    Autumn    11.5        15.0        1.0         0.9966
     Winter    9.5         5.0         1.0         0.995
 
 ``` julia
@@ -495,13 +538,17 @@ bar(season_names, λ_seasons,
 hline!([1.0], linestyle=:dash, color=:red, label="λ = 1", linewidth=2)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-7.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-23-output-1.svg)
 
-The population grows in summer, barely maintains in spring/autumn, and declines in winter — but diapause eggs persist through winter with very low mortality, enabling spring recovery.
+The population grows in summer, barely maintains in spring/autumn, and
+declines in winter — but diapause eggs persist through winter with very
+low mortality, enabling spring recovery.
 
 ## Combined: Lag + Diapause
 
-We now combine both categorical operations. The `lag_expand` function applies to the 6-stage diapause model, expanding it to 12 states (6 current + 6 lag-1 history):
+We now combine both categorical operations. The `lag_expand` function
+applies to the 6-stage diapause model, expanding it to 12 states (6
+current + 6 lag-1 history):
 
 ``` julia
 aedes_dia_lag1 = lag_expand(aedes_summer, Dict(:fecundity => 1))
@@ -523,13 +570,13 @@ println("  Diapause + Lag-1:       λ = ", round(λ_dia_lag1, digits=4))
     Combined lag + diapause model:
       Stages: [:active_egg_lag0, :diapause_egg_lag0, :larva_lag0, :pupa_lag0, :immature_adult_lag0, :reproductive_adult_lag0, :active_egg_lag1, :diapause_egg_lag1, :larva_lag1, :pupa_lag1, :immature_adult_lag1, :reproductive_adult_lag1]
       Matrix size: (12, 12)
-      λ = 0.9799
+      λ = 1.0617
 
     Comparison:
-      Base 5-stage:           λ = 0.9795
-      Lag-1 only (5-stage):   λ = 0.9799
-      Diapause only (6-stage): λ = 0.9795
-      Diapause + Lag-1:       λ = 0.9799
+      Base 5-stage:           λ = 1.0642
+      Lag-1 only (5-stage):   λ = 1.0617
+      Diapause only (6-stage): λ = 1.0642
+      Diapause + Lag-1:       λ = 1.0617
 
 ### Block Structure Verification
 
@@ -566,7 +613,7 @@ heatmap(combo_labels, combo_labels, A_dia_lag1,
     color=:viridis, size=(650, 600), xrotation=45)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-8.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-27-output-1.svg)
 
 ### Seasonal Comparison with Lag
 
@@ -589,14 +636,24 @@ end
 
     Season    λ (no lag)    λ (lag=1)     Δλ
     ------------------------------------------------
-    Spring    0.9634        0.9636        -0.0002
-    Summer    0.9795        0.9799        -0.0004
-    Autumn    0.9636        0.9638        -0.0002
+    Spring    0.9967        0.9967        -0.0
+    Summer    1.0642        1.0617        0.0025
+    Autumn    0.9966        0.9966        -0.0
     Winter    0.995         0.995         0.0
+
+Notice the sign of $\Delta\lambda$: in a growing population
+($\lambda > 1$, summer), delaying reproduction strictly reduces
+$\lambda$ ($\Delta\lambda > 0$); in a declining population
+($\lambda < 1$, spring/autumn/winter), drawing fecundity from an
+earlier, larger population state shifts $\lambda$ slightly upward toward
+1 ($\Delta\lambda \leq 0$, with zero shift in winter when reproduction
+ceases).
 
 ## Latitudinal Stratification
 
-*Ae. albopictus* has expanded across southern Europe. We model three latitudes with distinct temperature and photoperiod regimes, connected by dispersal:
+*Ae. albopictus* has expanded across southern Europe. We model three
+latitudes with distinct temperature and photoperiod regimes, connected
+by dispersal:
 
 ``` julia
 # Representative summer conditions by latitude
@@ -624,13 +681,14 @@ end
     Latitude-specific conditions (summer):
     Location              Photo(h)    Temp(°C)    Diap.frac   λ_local
     --------------------------------------------------------------------
-    Rome (42°N)           15.0        28.0        0.0006      0.9878
-    Paris (49°N)          16.0        22.0        0.0         0.9721
-    Stockholm (59°N)      18.5        18.0        0.0         0.9641
+    Rome (42°N)           15.0        28.0        0.0006      1.0843
+    Paris (49°N)          16.0        22.0        0.0         1.0441
+    Stockholm (59°N)      18.5        18.0        0.0         1.0174
 
 ### Dispersal-Connected Metapopulation
 
-We use `stratify` with a stepping-stone dispersal matrix (south → north gradient) to model range expansion:
+We use `stratify` with a stepping-stone dispersal matrix (south → north
+gradient) to model range expansion:
 
 ``` julia
 # Local matrices for each latitude
@@ -660,16 +718,17 @@ end
 
     Metapopulation model (3 latitudes × 6 stages):
       Matrix size: (18, 18)
-      λ_metapopulation = 0.9736
+      λ_metapopulation = 1.0654
 
     Local growth rates:
-      Rome (42°N): λ = 0.9878
-      Paris (49°N): λ = 0.9721
-      Stockholm (59°N): λ = 0.9641
+      Rome (42°N): λ = 1.0843
+      Paris (49°N): λ = 1.0441
+      Stockholm (59°N): λ = 1.0174
 
 ### Dispersal Rate Sweep
 
-How does dispersal rate affect the metapopulation growth rate? We sweep from isolated (d=0) to well-mixed:
+How does dispersal rate affect the metapopulation growth rate? We sweep
+from isolated (d=0) to well-mixed:
 
 ``` julia
 d_range = 0.0:0.005:0.15
@@ -697,9 +756,12 @@ end
 hline!([1.0], linestyle=:dash, color=:red, label="λ = 1", linewidth=1)
 ```
 
-![](18_aedes_diapause_lag_files/embedded-9.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-32-output-1.svg)
 
-At zero dispersal, the metapopulation λ equals the maximum local λ (Rome). As dispersal increases, productive southern populations subsidize northern sinks, slightly reducing the overall growth rate but enabling persistence at higher latitudes.
+At zero dispersal, the metapopulation λ equals the maximum local λ
+(Rome). As dispersal increases, productive southern populations
+subsidize northern sinks, slightly reducing the overall growth rate but
+enabling persistence at higher latitudes.
 
 ### Stable Latitude Distribution
 
@@ -724,11 +786,12 @@ bar(loc_names, freq,
     label=false, size=(500, 350))
 ```
 
-![](18_aedes_diapause_lag_files/embedded-10.png)
+![](18_aedes_diapause_lag_files/figure-commonmark/cell-33-output-1.svg)
 
 ### Combined: Lag + Diapause + Latitude
 
-All three operations compose. We apply `lag_expand` to each latitude’s diapause model before spatial stratification:
+All three operations compose. We apply `lag_expand` to each latitude’s
+diapause model before spatial stratification:
 
 ``` julia
 A_locals_lag = Float64[]
@@ -759,20 +822,41 @@ println("  Diapause + lag + latitude:    λ = ", round(λ_full, digits=4))
 
     Full model: lag + diapause + 3 latitudes
       Matrix size: (36, 36) (12 states × 3 locations = 36)
-      λ = 0.9739
+      λ = 1.0618
 
     Comparison:
-      Diapause + latitude (no lag): λ = 0.9736
-      Diapause + lag + latitude:    λ = 0.9739
+      Diapause + latitude (no lag): λ = 1.0654
+      Diapause + lag + latitude:    λ = 1.0618
 
 ## Summary
 
-This vignette demonstrated a suite of composable categorical operations applied to the *Ae. albopictus* lifecycle:
+This vignette demonstrated a suite of composable categorical operations
+applied to the *Ae. albopictus* lifecycle:
 
-1.  **`⊕` (merge)** — assembles a lifecycle from independent sub-kernels (e.g., `aedes_survival ⊕ aedes_fecundity`), making the additive decomposition A = U + F explicit at construction time
-2.  **`⊘` / `map_values`** — reparameterizes a reference VPN for new environmental conditions; `⊘` concisely applies photoperiod-dependent diapause fractions to fecundity, while `map_values` do-blocks handle complex per-transition survival recomputation
-3.  **`lag_expand`** — models reproductive delay by expanding the state space with time-lagged copies; fecundity draws from history rather than the current state, reducing λ proportional to lag depth
-4.  **`stratify`** — models diapause as egg-state duplication with photoperiod-dependent coupling, and spatial structure as latitude-specific heterogeneous stratification with stepping-stone dispersal
-5.  **`compose_transitions`** — verifies the additive decomposition A = U + F, enabling targeted modification of sub-kernels
+1.  **`⊕` (merge)** — assembles a lifecycle from independent sub-kernels
+    (e.g., `aedes_survival ⊕ aedes_fecundity`), making the additive
+    decomposition A = U + F explicit at construction time
+2.  **`⊘` / `map_values`** — reparameterizes a reference VPN for new
+    environmental conditions; `⊘` concisely applies
+    photoperiod-dependent diapause fractions to fecundity, while
+    `map_values` do-blocks handle complex per-transition survival
+    recomputation
+3.  **`lag_expand`** — models reproductive delay by expanding the state
+    space with time-lagged copies; in the growing summer population
+    ($\lambda_0 =$ 1.0642), delaying fecundity strictly reduces
+    $\lambda$ ($\lambda_1 =$ 1.0617, $\lambda_2 =$ 1.0595)
+4.  **`stratify`** — models diapause as egg-state duplication with
+    photoperiod-dependent coupling, and spatial structure as
+    latitude-specific heterogeneous stratification with stepping-stone
+    dispersal
+5.  **`compose_transitions`** — verifies the additive decomposition A =
+    U + F, enabling targeted modification of sub-kernels
 
-The key categorical insight is that these operations are **independent and composable**: `⊕` assembles sub-kernels, `⊘`/`map_values` reparameterize them for different conditions, `lag_expand` restructures temporal dependence, and `stratify` restructures the state space. Applying them in sequence (assemble → reparameterize → lag → spatial) builds a 36-state metapopulation model from modular, interpretable building blocks — each layer can be modified without rewriting the full model.
+The key categorical insight is that these operations are **independent
+and composable**: `⊕` assembles sub-kernels, `⊘`/`map_values`
+reparameterize them for different conditions, `lag_expand` restructures
+temporal dependence, and `stratify` restructures the state space.
+Applying them in sequence (assemble → reparameterize → lag → spatial)
+builds a 36-state metapopulation model from modular, interpretable
+building blocks — each layer can be modified without rewriting the full
+model.

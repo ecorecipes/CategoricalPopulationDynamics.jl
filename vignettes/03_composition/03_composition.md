@@ -106,17 +106,22 @@ println("Fecundity sharer: ", ps_F.nstates, " states, ", ps_F.nports, " ports")
 ### Composing via UWD
 
 An **undirected wiring diagram** (UWD) specifies how processes share
-state variables. The `@relation` macro from Catlab creates UWDs:
+state variables. In `oapply`, each junction corresponds to one shared
+state index (`nports == nstates` when all mesh bins are shared):
 
 ``` julia
-# Two processes sharing a common trait axis (z, z_new)
-uwd = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
+# Two processes sharing all n_meshpoints(domain) discretised size bins
+n_bins = n_meshpoints(domain)
+uwd_bins = RelationDiagram(n_bins)
+js = add_junctions!(uwd_bins, n_bins)
+for nm in (:survive_grow, :reproduce)
+    b = add_box!(uwd_bins, n_bins; name = nm)
+    set_junction!(uwd_bins, ports(uwd_bins, b), js)
 end
+set_junction!(uwd_bins, js; outer = true)
 
 # Compose: additive sum at shared junctions
-result = oapply(uwd, [ps_P, ps_F])
+result = oapply(uwd_bins, [ps_P, ps_F])
 println("λ(oapply) = ", round(lambda(result.matrix), digits=6))
 println("Agrees with direct: ", result.matrix ≈ A_direct)
 ```
@@ -134,7 +139,7 @@ sharers_dict = Dict(
     :survive_grow => ProjectionSharer(A_P),
     :reproduce => ProjectionSharer(A_F))
 
-result_dict = oapply(uwd, sharers_dict)
+result_dict = oapply(uwd_bins, sharers_dict)
 println("λ(dict oapply) = ", round(lambda(result_dict.matrix), digits=6))
 ```
 
@@ -142,10 +147,16 @@ println("λ(dict oapply) = ", round(lambda(result_dict.matrix), digits=6))
 
 ## Level 3: UWD Composition with Kernels
 
-`compose_from_uwd` combines UWD specification with kernel evaluation —
-it performs the left Kan extension for each box and sums:
+`compose_from_uwd` combines a single-domain `@relation` UWD with kernel
+evaluation — it discretises each box via `left_kan_extension` on the
+shared domain and sums:
 
 ``` julia
+uwd = @relation (z,) begin
+    survive_grow(z)
+    reproduce(z)
+end
+
 sub_kernels = Dict(
     :survive_grow => P_kernel,
     :reproduce => F_kernel)
@@ -162,7 +173,7 @@ println("Agrees with direct:  ", K ≈ A_direct)
 
 ``` julia
 λ_1 = lambda(compose_transitions(Dict(:P => A_P, :F => A_F)))
-λ_2 = lambda(oapply(uwd, [ps_P, ps_F]).matrix)
+λ_2 = lambda(oapply(uwd_bins, [ps_P, ps_F]).matrix)
 λ_3 = lambda(compose_from_uwd(uwd, sub_kernels, domain))
 
 println("compose_transitions: λ = ", round(λ_1, digits=8))
@@ -198,10 +209,10 @@ clonal_prob(z) = 0.05 * s(z)  # small probability of clonal reproduction
 clonal_dist(z_new, z) = exp(-0.5 * ((z_new - z) / 0.3)^2) / (0.3 * sqrt(2π))
 C_kernel(z_new, z) = clonal_prob(z) * clonal_dist(z_new, z)
 
-uwd_3 = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
-    clone(z, z_new)
+uwd_3 = @relation (z,) begin
+    survive_grow(z)
+    reproduce(z)
+    clone(z)
 end
 
 kernels_3 = Dict(
@@ -241,9 +252,9 @@ remove a component?
 
 # Remove clonal reproduction
 K_no_clone = compose_from_uwd(
-    (@relation (z, z_new) begin
-        survive_grow(z, z_new)
-        reproduce(z, z_new)
+    (@relation (z,) begin
+        survive_grow(z)
+        reproduce(z)
     end),
     Dict(:survive_grow => P_kernel, :reproduce => F_detailed),
     domain)
@@ -251,9 +262,9 @@ K_no_clone = compose_from_uwd(
 
 # Remove sexual reproduction (only survival + clonal)
 K_no_sex = compose_from_uwd(
-    (@relation (z, z_new) begin
-        survive_grow(z, z_new)
-        clone(z, z_new)
+    (@relation (z,) begin
+        survive_grow(z)
+        clone(z)
     end),
     Dict(:survive_grow => P_kernel, :clone => C_kernel),
     domain)
@@ -265,16 +276,28 @@ K_no_sex = compose_from_uwd(
 labels = ["Full", "No clonal", "No sexual", "Survival only"]
 lambdas = [λ_full, λ_no_clone, λ_no_sex, λ_surv]
 
+for (lbl, val) in zip(labels, lambdas)
+    println(rpad(lbl, 16), "λ = ", round(val, digits=4))
+end
+
 bar(labels, lambdas,
     ylabel="λ", title="Effect of removing components",
     legend=false, color=[:teal :steelblue :goldenrod :indianred], alpha=0.7)
 hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 ```
 
-![](03_composition_files/figure-commonmark/cell-13-output-1.svg)
+    Full            λ = 0.794
+    No clonal       λ = 0.7584
+    No sexual       λ = 0.7296
+    Survival only   λ = 0.6929
 
-Sexual reproduction drives population growth; clonal reproduction
-provides a small additional contribution.
+![](03_composition_files/figure-commonmark/cell-13-output-2.svg)
+
+With this parameterisation, survival alone gives $\lambda =$ 0.6929;
+adding sexual reproduction raises it to 0.7584 ($\Delta\lambda =$
+0.0655), adding clonal reproduction alone raises it to 0.7296
+($\Delta\lambda =$ 0.0366), and the full three-component model reaches
+0.794 (still below replacement because germination is low at 0.1).
 
 ## Projection Net Structure
 

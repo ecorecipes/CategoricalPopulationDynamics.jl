@@ -9,23 +9,34 @@ population models. It sits above IntegralProjectionModels.jl (IPMs) and
 MatrixProjectionModels.jl (MPMs), providing:
 
 1.  **Abstract model specification** via ACSet schemas (projection nets)
-2.  **Kan extension functors** to move between continuous kernels (IPMs)
-    and discrete matrices (MPMs)
+2.  **Discretisation and reconstruction** (`left_kan_extension` /
+    `right_kan_extension`) to project continuous kernels (IPMs) to
+    discrete matrices (MPMs) and prolong matrices back to
+    piecewise-constant kernels
 3.  **Compositional construction** via undirected wiring diagrams (UWDs)
 4.  **Spatial extension** via stratification and **resolution change**
     via coarsening
 5.  **Lowering/lifting** to concrete IPMProblem or MatrixProjectionModel
     objects
 
-The mathematical foundation is the adjunction chain
-$\text{Lan}_D \dashv D^* \dashv \text{Ran}_D$ between the category of
-continuous kernels and the category of discrete matrices, verified by
-Lean 4 proofs.
+The numerical discretisation and reconstruction operators form a
+**projection–prolongation retraction**
+($\text{project} \circ \text{prolong} = \mathrm{Id}$ under the midpoint
+rule; the functions `left_kan_extension` and `right_kan_extension`
+retain their historical names for API compatibility). The underlying
+categorical constructions and algebraic laws are formalized in Lean 4 in
+[`proofs/CpmProofs.md`](../../proofs/CpmProofs.md).
 
 This introductory vignette demonstrates the core abstractions using a
 simple perennial plant model.
 
 ## Setup
+
+To run this vignette from a clone of the repository, activate and
+instantiate the `vignettes/` environment
+(`julia --project=vignettes -e 'using Pkg; Pkg.instantiate()'`), or
+install `CategoricalPopulationDynamics` via `EcorecipesRegistry`
+(`Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git"); Pkg.add("CategoricalPopulationDynamics")`).
 
 ``` julia
 using CategoricalPopulationDynamics
@@ -150,11 +161,12 @@ F_kernel(z_new, z) = f_rate(z) * recruit_dist(z_new)  # fecundity
 
     F_kernel (generic function with 1 method)
 
-## Left Kan Extension: Kernel → Matrix
+## Quadrature Projection (`left_kan_extension`): Kernel → Matrix
 
-The **left Kan extension** $\text{Lan}_D$ is the fundamental
-discretisation functor. It converts a continuous kernel $K(z', z)$ into
-a matrix $\mathbf{A}$ using the midpoint rule:
+The `left_kan_extension` function implements the fundamental
+discretisation operator (quadrature projection). It converts a
+continuous kernel $K(z', z)$ into a matrix $\mathbf{A}$ using the
+midpoint rule:
 
 $$A_{ij} = h \cdot K(z_i, z_j)$$
 
@@ -187,10 +199,10 @@ plot(p1, p2, layout=(1, 2), size=(800, 350))
 
 ![](01_introduction_files/figure-commonmark/cell-9-output-1.svg)
 
-## Right Kan Extension: Matrix → Kernel
+## Piecewise-Constant Prolongation (`right_kan_extension`): Matrix → Kernel
 
-The **right Kan extension** $\text{Ran}_D$ goes the other direction —
-from a matrix back to a piecewise-constant kernel:
+The `right_kan_extension` function goes in the reverse direction —
+reconstructing a piecewise-constant kernel from a matrix:
 
 $$K_{pw}(z', z) = \frac{A_{ij}}{h} \quad \text{where } z \in B_j,\; z' \in B_i$$
 
@@ -208,12 +220,12 @@ println("Match: ", K_pw(z[1], z[1]) ≈ A_P[1, 1] / h)
     A[1,1] / h   = 0.464668
     Match: true
 
-### Adjunction Round-Trip
+### Projection–Prolongation Retraction (Round-Trip)
 
-The unit of the adjunction
-$\eta: \text{Id} \Rightarrow \text{Lan}_D \circ \text{Ran}_D$ should be
-the identity — discretising a piecewise-constant kernel recovers the
-original matrix exactly:
+Under the midpoint rule, projection and prolongation satisfy the
+retraction identity $\text{project} \circ \text{prolong} = \mathrm{Id}$
+— discretising a piecewise-constant kernel recovers the original matrix
+exactly:
 
 ``` julia
 A_roundtrip = left_kan_extension(K_pw, domain)
@@ -244,14 +256,21 @@ println("Match: ", lambda(A_composed) ≈ lambda(A_full))
 
 ### Composition via Undirected Wiring Diagram
 
-For more complex models, we specify the composition pattern as a UWD
-using Catlab’s `@relation` macro:
+For `ProjectionSharer` composition via `oapply`, each UWD junction
+identifies one shared state index across boxes (`nports == nstates` when
+all states are shared). For a 50-bin discretised mesh, we build a
+50-junction `RelationDiagram` connecting the `:survive_grow` and
+`:reproduce` boxes across all 50 size bins:
 
 ``` julia
-uwd = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
+n_bins = n_meshpoints(domain)
+uwd = RelationDiagram(n_bins)
+js = add_junctions!(uwd, n_bins)
+for nm in (:survive_grow, :reproduce)
+    b = add_box!(uwd, n_bins; name = nm)
+    set_junction!(uwd, ports(uwd, b), js)
 end
+set_junction!(uwd, js; outer = true)
 
 # Compose using ProjectionSharers
 ps_P = ProjectionSharer(A_P)
@@ -301,12 +320,12 @@ kernels = Dict(
     :survive_grow => P_kernel,
     :reproduce => F_kernel)
 
-# 4. Compose and discretise
-uwd = @relation (z, z_new) begin
-    survive_grow(z, z_new)
-    reproduce(z, z_new)
+# 4. Compose and discretise (single shared trait junction z)
+uwd_kernel = @relation (z,) begin
+    survive_grow(z)
+    reproduce(z)
 end
-K = compose_from_uwd(uwd, kernels, domain)
+K = compose_from_uwd(uwd_kernel, kernels, domain)
 
 # 5. Analyse
 println("Growth rate λ = ", round(lambda(K), digits=4))
@@ -323,13 +342,12 @@ CategoricalPopulationDynamics.jl:
 
 1.  **Projection nets** — ACSet schemas for abstract model specification
 2.  **Domains** — continuous and discrete state variable discretisation
-3.  **Left Kan extension** — discretise continuous kernels into matrices
-    ($\text{Lan}_D$)
-4.  **Right Kan extension** — reconstruct piecewise kernels from
-    matrices ($\text{Ran}_D$)
+3.  **Quadrature projection (`left_kan_extension`)** — discretise
+    continuous kernels into matrices
+4.  **Piecewise-constant prolongation (`right_kan_extension`)** —
+    reconstruct piecewise kernels from matrices
 5.  **Additive composition** — via `compose_transitions`, `oapply`
     (UWD), or `compose_from_uwd`
 
-The next vignette explores the adjunction chain
-$\text{Lan}_D \dashv D^* \dashv \text{Ran}_D$ in depth, with convergence
-analysis and diagnostic tools.
+The next vignette explores this projection–prolongation pair in depth,
+with mesh convergence analysis and round-trip diagnostics.

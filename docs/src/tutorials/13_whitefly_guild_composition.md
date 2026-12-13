@@ -1,24 +1,31 @@
 # Enemy Guild Composition
-
-Categorical Assembly of Multi-Parasitoid Biocontrol Models
-
-Author
-
 Simon Frost
 
 ## Overview
 
-Biological control of crop pests typically involves **guilds** of natural enemies — multiple parasitoid or predator species that jointly suppress pest populations. Modeling the joint effect of an enemy guild is a natural compositional problem: the pest lifecycle forms a **base model**, and each natural enemy adds a **negative transition** (additional mortality) to specific pest stages.
+Biological control of crop pests typically involves **guilds** of
+natural enemies — multiple parasitoid or predator species that jointly
+suppress pest populations. Modeling the joint effect of an enemy guild
+is a natural compositional problem: the pest lifecycle forms a **base
+model**, and each natural enemy adds a **negative transition**
+(additional mortality) to specific pest stages.
 
-This vignette demonstrates how CategoricalPopulationDynamics.jl’s additive composition framework handles multi-species biocontrol. We model a cotton–whitefly–parasitoid system inspired by Schreiber et al. (2001), where three parasitoid species with different reproductive strategies attack different stages of the whitefly *Bemisia tabaci*.
+This vignette demonstrates how CategoricalPopulationDynamics.jl’s
+additive composition framework handles multi-species biocontrol. We
+model a cotton–whitefly–parasitoid system inspired by Schreiber et
+al. (2001), where three parasitoid species with different reproductive
+strategies attack different stages of the whitefly *Bemisia tabaci*.
 
 The categorical insight is that the full model decomposes as:
 
-```math
+$$
 \mathbf{A}_{\text{full}} = \mathbf{A}_{\text{whitefly}} + \Delta\mathbf{A}_{P_1} + \Delta\mathbf{A}_{P_2} + \Delta\mathbf{A}_{P_3}
-```
+$$
 
-where each $\Delta\mathbf{A}_{P_i}$ is a **sparse, negative** perturbation capturing the mortality imposed by parasitoid $i$ on specific whitefly stages. This is exactly the additive kernel composition that `compose_transitions` and `oapply` implement.
+where each $\Delta\mathbf{A}_{P_i}$ is a **sparse, negative**
+perturbation capturing the mortality imposed by parasitoid $i$ on
+specific whitefly stages. This is exactly the additive kernel
+composition that `compose_transitions` and `oapply` implement.
 
 ## Setup
 
@@ -36,7 +43,10 @@ using Plots
 
 ## Whitefly Base Lifecycle
 
-The whitefly (*Bemisia tabaci*) has four developmental stages: **egg**, **early nymph** (1st instar), **late nymph** (2nd–3rd instars), and **adult**. At 27°C during the cotton growing season, daily demographic rates are:
+The whitefly (*Bemisia tabaci*) has four developmental stages: **egg**,
+**early nymph** (1st instar), **late nymph** (2nd–3rd instars), and
+**adult**. At 27°C during the cotton growing season, daily demographic
+rates are:
 
 ``` julia
 # Daily development rates (probability of advancing per day)
@@ -57,7 +67,8 @@ fecundity  = 0.5 * 4.0  # = 2.0 female eggs/day
 
     2.0
 
-From these rates, we compute daily stage-specific survival probabilities and transition rates:
+From these rates, we compute daily stage-specific survival probabilities
+and transition rates:
 
 ``` julia
 # Survival probabilities
@@ -88,7 +99,11 @@ println("Progression: egg→n1=$(round(prog_egg_to_n1, digits=4)), ",
 
 ### Building the ValuedProjectionNet
 
-We encode the whitefly lifecycle as three separate `ValuedProjectionNet` components — development (stage advancement), stasis (survival within stage), and fecundity (reproduction) — and merge them with the `⊕` operator. Because all three share the same stage set but have disjoint transition names, `⊕` cleanly combines them into a single net:
+We encode the whitefly lifecycle as three separate `ValuedProjectionNet`
+components — development (stage advancement), stasis (survival within
+stage), and fecundity (reproduction) — and merge them with the `⊕`
+operator. Because all three share the same stage set but have disjoint
+transition names, `⊕` cleanly combines them into a single net:
 
 ``` julia
 stages = [:egg, :nymph1, :nymph23, :adult]
@@ -152,57 +167,23 @@ heatmap(stages, stages, A_base,
     color=:viridis, aspect_ratio=1, size=(450, 400))
 ```
 
-![](13_whitefly_guild_composition_files/embedded-1.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-7-output-1.svg)
 
 ## Parasitoid Effects
 
-Three parasitoid species attack the whitefly, each with a different host-stage preference and parasitism rate:
+Three parasitoid species attack the whitefly, each with a different
+host-stage preference and parasitism rate:
 
-```@raw html
-<table class="caption-top table" style="width:97%;">
-<colgroup>
-<col style="width: 16%" />
-<col style="width: 27%" />
-<col style="width: 18%" />
-<col style="width: 16%" />
-<col style="width: 20%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Species</th>
-<th>Model organism</th>
-<th>Strategy</th>
-<th>Attacks</th>
-<th>Rate (α)</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>P₁</td>
-<td><em>Eretmocerus</em> sp.</td>
-<td>Primary parasitoid</td>
-<td>nymph1, nymph23</td>
-<td>0.03/day</td>
-</tr>
-<tr class="even">
-<td>P₂</td>
-<td><em>Encarsia</em> (obligate)</td>
-<td>Obligate autoparasitoid</td>
-<td>nymph23 only</td>
-<td>0.025/day</td>
-</tr>
-<tr class="odd">
-<td>P₃</td>
-<td><em>Encarsia</em> (facultative)</td>
-<td>Facultative autoparasitoid</td>
-<td>nymph1, nymph23</td>
-<td>0.02/day</td>
-</tr>
-</tbody>
-</table>
-```
+| Species | Model organism | Strategy | Attacks | Rate (α) |
+|----|----|----|----|----|
+| P₁ | *Eretmocerus* sp. | Primary parasitoid | nymph1, nymph23 | 0.03/day |
+| P₂ | *Encarsia* (obligate) | Obligate autoparasitoid | nymph23 only | 0.025/day |
+| P₃ | *Encarsia* (facultative) | Facultative autoparasitoid | nymph1, nymph23 | 0.02/day |
 
-Each parasitoid imposes **additional daily mortality** on the stages it attacks, reducing the stasis (within-stage survival) entries. We model each as a sparse matrix $\Delta\mathbf{A}_{P_i}$ with negative entries only at the attacked stages:
+Each parasitoid imposes **additional daily mortality** on the stages it
+attacks, reducing the stasis (within-stage survival) entries. We model
+each as a sparse matrix $\Delta\mathbf{A}_{P_i}$ with negative entries
+only at the attacked stages:
 
 ``` julia
 α₁ = 0.03   # P₁ parasitism rate
@@ -259,7 +240,8 @@ println("ΔA_P3 (Encarsia facultative — nymph1, nymph23):"); display(ΔA_P3)
 
 ### Method 1: `compose_transitions` (Catlab-free)
 
-The simplest approach — additively sum the base matrix and all parasitoid effects:
+The simplest approach — additively sum the base matrix and all
+parasitoid effects:
 
 ``` julia
 A_full_ct = compose_transitions(Dict(
@@ -276,114 +258,66 @@ println("λ(compose_transitions) = ", round(λ_full_ct, digits=6))
 
 ### Method 2: `oapply` with UWD
 
-An **undirected wiring diagram** (UWD) formally specifies the composition pattern. Each box is a demographic process, and shared junctions identify common state variables:
+An **undirected wiring diagram** (UWD) formally specifies the
+composition pattern. Each box is a demographic process, and shared
+junctions identify common state variables:
 
 ``` julia
-uwd = @relation (stage,) begin
-    whitefly_base(stage,)
-    parasitoid_P1(stage,)
-    parasitoid_P2(stage,)
-    parasitoid_P3(stage,)
+uwd = @relation (egg, nymph1, nymph23, adult) begin
+    whitefly_base(egg, nymph1, nymph23, adult)
+    parasitoid_P1(egg, nymph1, nymph23, adult)
+    parasitoid_P2(egg, nymph1, nymph23, adult)
+    parasitoid_P3(egg, nymph1, nymph23, adult)
 end
 ```
 
-`Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:4, Port:4, OuterPort:1, Junction:1, Name:0, VarName:0}`
-
 ```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Box</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">name</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">whitefly_base</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
-<td style="text-align: right;">parasitoid_P1</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
-<td style="text-align: right;">parasitoid_P2</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">4</td>
-<td style="text-align: right;">parasitoid_P3</td>
-</tr>
-</tbody>
-</table>
+<div class="c-set">
 ```
+Catlab.WiringDiagrams.RelationDiagrams.UntypedUnnamedRelationDiagram{Symbol, Symbol} {Box:4, Port:16, OuterPort:4, Junction:4, Name:0, VarName:0}
+
+| Box |          name |
+|----:|--------------:|
+|   1 | whitefly_base |
+|   2 | parasitoid_P1 |
+|   3 | parasitoid_P2 |
+|   4 | parasitoid_P3 |
+
+| Port | box | junction |
+|-----:|----:|---------:|
+|    1 |   1 |        1 |
+|    2 |   1 |        2 |
+|    3 |   1 |        3 |
+|    4 |   1 |        4 |
+|    5 |   2 |        1 |
+|    6 |   2 |        2 |
+|    7 |   2 |        3 |
+|    8 |   2 |        4 |
+|    9 |   3 |        1 |
+|   10 |   3 |        2 |
+|   11 |   3 |        3 |
+|   12 |   3 |        4 |
+|   13 |   4 |        1 |
+|   14 |   4 |        2 |
+|   15 |   4 |        3 |
+|   16 |   4 |        4 |
+
+| OuterPort | outer_junction |
+|----------:|---------------:|
+|         1 |              1 |
+|         2 |              2 |
+|         3 |              3 |
+|         4 |              4 |
+
+| Junction | variable |
+|---------:|---------:|
+|        1 |      egg |
+|        2 |   nymph1 |
+|        3 |  nymph23 |
+|        4 |    adult |
 
 ```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Port</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">box</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">junction</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">1</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">2</td>
-<td style="text-align: right;">2</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">3</td>
-<td style="text-align: right;">3</td>
-<td style="text-align: right;">1</td>
-</tr>
-<tr class="even">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">4</td>
-<td style="text-align: right;">4</td>
-<td style="text-align: right;">1</td>
-</tr>
-</tbody>
-</table>
-```
-
-```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">OuterPort</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">outer_junction</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">1</td>
-</tr>
-</tbody>
-</table>
-```
-
-```@raw html
-<table class="caption-top table table-sm table-striped small">
-<thead>
-<tr class="header headerLastRow">
-<th class="rowLabel" data-quarto-table-cell-role="th" style="text-align: right; font-weight: bold;">Junction</th>
-<th style="text-align: right;" data-quarto-table-cell-role="th">variable</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td class="rowLabel" style="text-align: right; font-weight: bold;">1</td>
-<td style="text-align: right;">stage</td>
-</tr>
-</tbody>
-</table>
+</div>
 ```
 
 Wrap each matrix as a `ProjectionSharer` and compose via `oapply`:
@@ -405,7 +339,9 @@ println("λ(oapply)              = ", round(λ_full_uwd, digits=6))
 
 ### Equivalence
 
-Both methods produce identical results — the UWD provides formal specification while `compose_transitions` provides a lightweight alternative:
+Both methods produce identical results — the UWD provides formal
+specification while `compose_transitions` provides a lightweight
+alternative:
 
 ``` julia
 println("compose_transitions: λ = ", round(λ_full_ct, digits=8))
@@ -430,11 +366,13 @@ p3 = heatmap(stages, stages, A_full_ct - A_base,
 plot(p1, p2, p3, layout=(1, 3), size=(1000, 320))
 ```
 
-![](13_whitefly_guild_composition_files/embedded-2.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-13-output-1.svg)
 
 ## Guild Contribution Analysis
 
-The compositional framework makes it easy to ask: **what happens when each parasitoid is removed?** We evaluate eight scenarios — the full guild, each species removed, each species alone, and no biocontrol:
+The compositional framework makes it easy to ask: **what happens when
+each parasitoid is removed?** We evaluate eight scenarios — the full
+guild, each species removed, each species alone, and no biocontrol:
 
 ``` julia
 scenarios = Dict(
@@ -487,11 +425,13 @@ hline!([1.0], linestyle=:dash, color=:red, linewidth=2, label="λ = 1")
 annotate!(4.5, 1.001, text("λ = 1 (replacement)", :red, 8, :bottom))
 ```
 
-![](13_whitefly_guild_composition_files/embedded-3.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-15-output-1.svg)
 
 ## Parasitism Intensity Sweep
 
-How sensitive is whitefly control to parasitism intensity? We sweep the parasitism rates of P₁ and P₂ (keeping P₃ at its baseline) and plot the resulting $\lambda$ surface:
+How sensitive is whitefly control to parasitism intensity? We sweep the
+parasitism rates of P₁ and P₂ (keeping P₃ at its baseline) and plot the
+resulting $\lambda$ surface:
 
 ``` julia
 α₁_range = range(0.0, 0.10, length=40)
@@ -525,13 +465,19 @@ scatter!([α₂], [α₁], markersize=8, color=:white, markerstrokecolor=:black,
     markerstrokewidth=2, label="Baseline")
 ```
 
-![](13_whitefly_guild_composition_files/embedded-4.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-16-output-1.svg)
 
-The black contour line shows the **critical parasitism boundary** where $\lambda = 1$. Combinations above and to the right of this line achieve pest suppression.
+The black contour line shows the **critical parasitism boundary** where
+$\lambda = 1$. Combinations above and to the right of this line achieve
+pest suppression.
 
 ## Is the Guild More Than the Sum of Its Parts?
 
-In the additive framework, matrix entries sum linearly. But the **dominant eigenvalue** is a nonlinear function of matrix entries. This means the λ reduction from the full guild need not equal the sum of individual λ reductions — there can be **synergistic** or **redundant** interactions:
+In the additive framework, matrix entries sum linearly. But the
+**dominant eigenvalue** is a nonlinear function of matrix entries. This
+means the λ reduction from the full guild need not equal the sum of
+individual λ reductions — there can be **synergistic** or **redundant**
+interactions:
 
 ``` julia
 # Individual λ reductions
@@ -586,13 +532,19 @@ bar(bar_labels, bar_vals,
     size=(650, 400), bottom_margin=5Plots.mm)
 ```
 
-![](13_whitefly_guild_composition_files/embedded-5.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-18-output-1.svg)
 
-Even though matrix perturbations add linearly, eigenvalue sensitivity is nonlinear — the **guild effect is not simply the sum of individual effects**. This is precisely the kind of analysis that compositional construction makes straightforward: we can freely add, remove, and recombine parasitoid components and immediately evaluate the population-level consequences.
+Even though matrix perturbations add linearly, eigenvalue sensitivity is
+nonlinear — the **guild effect is not simply the sum of individual
+effects**. This is precisely the kind of analysis that compositional
+construction makes straightforward: we can freely add, remove, and
+recombine parasitoid components and immediately evaluate the
+population-level consequences.
 
 ### Interaction across parasitism intensities
 
-We can also sweep the total parasitism pressure to see how the interaction term changes:
+We can also sweep the total parasitism pressure to see how the
+interaction term changes:
 
 ``` julia
 scale_range = range(0.0, 3.0, length=50)
@@ -638,23 +590,41 @@ hline!([0], linestyle=:dash, color=:gray)
 plot(p1, p2, layout=(1, 2), size=(900, 380))
 ```
 
-![](13_whitefly_guild_composition_files/embedded-6.png)
+![](13_whitefly_guild_composition_files/figure-commonmark/cell-19-output-1.svg)
 
-At low parasitism, the interaction is near zero (eigenvalue sensitivity is approximately linear). As parasitism intensifies, the nonlinear interaction grows — the guild becomes increasingly more (or less) effective than the sum of its parts.
+At low parasitism, the interaction is near zero (eigenvalue sensitivity
+is approximately linear). As parasitism intensifies, the nonlinear
+interaction grows — the guild becomes increasingly more (or less)
+effective than the sum of its parts.
 
 ## Summary
 
-This vignette demonstrated how CategoricalPopulationDynamics.jl’s compositional framework enables **guild-level analysis** of multi-species biocontrol:
+This vignette demonstrated how CategoricalPopulationDynamics.jl’s
+compositional framework enables **guild-level analysis** of
+multi-species biocontrol:
 
-1.  **Base lifecycle** — the whitefly model is assembled from three `ValuedProjectionNet` components (development, stasis, fecundity) merged with `⊕`
-2.  **Parasitoid effects** — each natural enemy is a sparse negative matrix reducing survival in attacked stages
-3.  **Additive composition** — `compose_transitions` and `oapply` combine base + parasitoid effects, giving identical results
-4.  **Guild contribution** — freely adding/removing parasitoid components reveals each species’ contribution to pest suppression
-5.  **Intensity sweeps** — the $\lambda$ surface shows critical parasitism boundaries for pest control
-6.  **Nonlinear interactions** — even though matrices add linearly, the dominant eigenvalue responds nonlinearly, so guild effects are not simply additive
+1.  **Base lifecycle** — the whitefly model is assembled from three
+    `ValuedProjectionNet` components (development, stasis, fecundity)
+    merged with `⊕`
+2.  **Parasitoid effects** — each natural enemy is a sparse negative
+    matrix reducing survival in attacked stages
+3.  **Additive composition** — `compose_transitions` and `oapply`
+    combine base + parasitoid effects, giving identical results
+4.  **Guild contribution** — freely adding/removing parasitoid
+    components reveals each species’ contribution to pest suppression
+5.  **Intensity sweeps** — the $\lambda$ surface shows critical
+    parasitism boundaries for pest control
+6.  **Nonlinear interactions** — even though matrices add linearly, the
+    dominant eigenvalue responds nonlinearly, so guild effects are not
+    simply additive
 
-The categorical framework turns a complex multi-species model into a **modular assembly problem**: define each component once, then compose in any combination to explore guild dynamics, species redundancy, and biocontrol thresholds.
+The categorical framework turns a complex multi-species model into a
+**modular assembly problem**: define each component once, then compose
+in any combination to explore guild dynamics, species redundancy, and
+biocontrol thresholds.
 
 ### References
 
-Schreiber, S.J., Mills, N.J., & Gutierrez, A.P. (2001). Host-limited dynamics of autoparasitoids. *Journal of Theoretical Biology*, 212(2), 141–153.
+Schreiber, S.J., Mills, N.J., & Gutierrez, A.P. (2001). Host-limited
+dynamics of autoparasitoids. *Journal of Theoretical Biology*, 212(2),
+141–153.

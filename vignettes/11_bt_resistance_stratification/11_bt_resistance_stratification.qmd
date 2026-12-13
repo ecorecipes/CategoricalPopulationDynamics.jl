@@ -52,8 +52,8 @@ dev_adult = 0.05   # ~20 day adult longevity
 μ_pupa  = 0.03
 μ_adult = 0.06
 
-# Fecundity: ~150 eggs per female over lifetime, sex ratio 0.5
-fecundity = 0.5 * 150 * dev_adult   # daily per-capita egg production by adults
+# Fecundity: ~1.0 female egg per adult per day (~10 female eggs over ~10 day effective adult lifespan)
+fecundity = 1.0   # daily per-capita female egg production by adults
 ```
 
 Each stage has two survival fates — stasis (remain) and advancement (progress to next stage) — both conditional on surviving daily mortality. Using the `⊕` operator (`\oplus<TAB>`), we compose the lifecycle from two small, independently readable pieces:
@@ -102,9 +102,9 @@ heatmap(stage_labels, stage_labels, A_base,
 On Bt cotton, larvae experience additional genotype-dependent mortality from the Cry toxin. We convert per-period Bt mortality to daily rates:
 
 ```{julia}
-# Per-larval-period Bt mortality by genotype
-bt_period_SS = 0.90
-bt_period_SR = 0.50
+# Per-larval-period Bt mortality by genotype (high-dose Cry toxin)
+bt_period_SS = 0.995
+bt_period_SR = 0.80
 bt_period_RR = 0.05
 
 larval_period = 1.0 / dev_larva   # ~14 days
@@ -141,11 +141,16 @@ A_SS = to_matrix(vnet_SS)
 A_SR = to_matrix(vnet_SR)
 A_RR = to_matrix(vnet_RR)
 
+λ_SS = lambda(A_SS)
+λ_SR = lambda(A_SR)
+λ_RR = lambda(A_RR)
+
 println("λ by genotype on Bt cotton:")
-println("  SS: ", round(lambda(A_SS), digits=4), "  (highly susceptible)")
-println("  SR: ", round(lambda(A_SR), digits=4), "  (heterozygote)")
-println("  RR: ", round(lambda(A_RR), digits=4), "  (resistant)")
+println("  SS: ", round(λ_SS, digits=4), "  (susceptible — suppressed below 1)")
+println("  SR: ", round(λ_SR, digits=4), "  (heterozygote)")
+println("  RR: ", round(λ_RR, digits=4), "  (resistant — escapes Bt control)")
 println("  Base (no Bt): ", round(λ_base, digits=4))
+@assert λ_SS < 1.0 < λ_RR < λ_base
 ```
 
 ```{julia}
@@ -288,7 +293,7 @@ hline!([lambda(A_SS)], linestyle=:dot, color=:gray, label="λ (SS only)")
 hline!([lambda(A_RR)], linestyle=:dot, color=:orange, label="λ (RR only)")
 ```
 
-At low resistance frequency the population is dominated by susceptible individuals and Bt is effective (low λ). As the resistance allele spreads, λ rises toward the RR value — the population recovers and Bt loses efficacy.
+At low resistance frequency ($p = 0.01$), the population is dominated by susceptible individuals and high-dose Bt keeps $\lambda =$ `{julia} round(lambda(A_strat), digits=4)` ($< 1$, suppressing the pest). As the resistance allele spreads, $\lambda$ crosses 1 and rises toward the resistant RR value (`{julia} round(λ_RR, digits=4)`) — the population recovers and Bt loses efficacy.
 
 ### Genotype Composition at Stable Structure
 
@@ -412,7 +417,7 @@ hline!([1.0], linestyle=:dash, color=:red, label="λ = 1")
 
 ### Refuge Effect Across Resistance Frequencies
 
-The crucial question: does a refuge keep λ below replacement across a range of allele frequencies?
+How does adding a non-Bt refuge change the immediate demographic $\lambda$ (at fixed allele frequency $p$) versus the stable genotype composition?
 
 ```{julia}
 p_range_coarse = 0.01:0.02:0.50
@@ -423,6 +428,8 @@ plot(title="Growth rate vs resistance frequency by refuge size",
     ylabel="λ", size=(650, 400), legend=:topleft)
 
 colors = [:red, :orange, :gold, :green, :blue]
+λ_no_ref_p01 = lambda(build_field_refuge_model(0.01, 0.0, d_rate))
+λ_ref20_p01  = lambda(build_field_refuge_model(0.01, 0.20, d_rate))
 for (i, r) in enumerate(refuge_levels)
     λ_vals = [lambda(build_field_refuge_model(p, r, d_rate)) for p in p_range_coarse]
     plot!(Base.collect(p_range_coarse), λ_vals,
@@ -432,7 +439,7 @@ end
 hline!([1.0], linestyle=:dash, color=:black, label="λ = 1", linewidth=1)
 ```
 
-With no refuge, even moderate resistance allele frequencies allow the population to recover. A 20% refuge substantially delays the point at which λ exceeds 1, extending the useful life of Bt technology.
+Notice the classic IRM trade-off revealed by holding $p$ fixed: in the Bt field alone (`0%` refuge) at $p = 0.01$, Bt suppresses the pest ($\lambda =$ `{julia} round(λ_no_ref_p01, digits=4)` $< 1$), whereas adding a non-Bt refuge raises immediate $\lambda$ (to `{julia} round(λ_ref20_p01, digits=4)` at 20% refuge) because susceptible bollworms survive and reproduce in the refuge. The evolutionary benefit of a refuge is shown next: it maintains a large pool of SS adults that mate with rare RR survivors from the Bt field, keeping $p$ low over generations rather than reducing $\lambda$ at a fixed $p$.
 
 ### Dominant Genotype by Patch
 
@@ -479,6 +486,6 @@ This vignette demonstrated how categorical composition and stratification enable
 3. **`compose_transitions`** — verifies the additive decomposition A = P + F, clarifying that Bt affects only the survival sub-kernel
 4. **Heterogeneous stratification** — `stratify([U_SS, U_SR, U_RR], I₃)` for genotype-preserving survival + `stratify([F_SS, F_SR, F_RR], M)` for Hardy-Weinberg mating coupling, combined via `compose_transitions`
 5. **Nested stratification** — spatial dispersal between Bt field and refuge via `stratify([A_bt, A_ref], D)` yields a 24×24 model from composable building blocks
-6. **Management insight** — sweeping allele frequency and refuge proportion reveals that a 20% non-Bt refuge substantially delays resistance evolution by maintaining susceptible genotypes in the population
+6. **Management insight** — on Bt cotton, susceptible SS larvae are suppressed ($\lambda =$ `{julia} round(λ_SS, digits=4)` $< 1$) while resistant RR larvae escape ($\lambda =$ `{julia} round(λ_RR, digits=4)` $> 1$); adding a 20% non-Bt refuge trades a modest rise in immediate $\lambda$ at fixed $p$ for maintaining a large reservoir of susceptible SS genotypes in the stable distribution to dilute resistance evolution over time
 
 The categorical framework makes each modelling layer — lifecycle topology, genotype-specific rates, mating system, and spatial structure — independently specified and composable. Adding a new genotype, a fitness cost, or a third patch requires modifying only the relevant layer without rewriting the full model.

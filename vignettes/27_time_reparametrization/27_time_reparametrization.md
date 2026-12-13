@@ -10,33 +10,36 @@ shows that the degree-day transformation is a **monotone reindexing**
 between two time posets, and that dynamics in calendar time and
 physiological time are related by precomposition with this map.
 
-Concretely, if *G* is a continuous-time rate matrix (generator) for a
+Concretely, if $G$ is a continuous-time rate matrix (generator) for a
 stage-structured population measured in degree-days, then:
 
 - **Physiological-time** dynamics:
-  **n**(*s*) = *e*<sup>*s* *G*</sup> **n**(0), where *s* counts
+  $\mathbf{n}(s) = e^{s\,G}\,\mathbf{n}(0)$, where $s$ counts
   degree-days.
 - **Calendar-time** dynamics:
-  **n**(*t*) = *e*<sup>*τ*(*t*) *G*</sup> **n**(0), where
-  $\tau(t) = \sum\_{d=0}^{t-1} \Delta\tau(d)$ is cumulative degree-day
+  $\mathbf{n}(t) = e^{\tau(t)\,G}\,\mathbf{n}(0)$, where
+  $\tau(t) = \sum_{d=0}^{t-1} \Delta\tau(d)$ is cumulative degree-day
   accumulation.
 
 These are **exactly the same** trajectory, viewed through different
-clocks. The map *τ*: (ℕ,  ≤ ) → (ℝ<sub> ≥ 0</sub>,  ≤ ) is a monotone
-function (order-preserving, not necessarily additive) from calendar days
-to degree-days. In a category-theoretic reading:
+clocks. The map
+$\tau\colon (\mathbb{N},\leq) \to (\mathbb{R}_{\ge 0},\leq)$ is a
+monotone function (order-preserving, not necessarily additive) from
+calendar days to degree-days. In a category-theoretic reading:
 
-*F*<sub>cal</sub> = *F*<sub>phys</sub> ∘ *τ*
+$$
+F_{\mathrm{cal}} = F_{\mathrm{phys}} \circ \tau
+$$
 
-where *F*<sub>phys</sub> is the physiological-time dynamics functor. The
-degree-day map *τ* is an **endomorphism of the time poset**, and
+where $F_{\mathrm{phys}}$ is the physiological-time dynamics functor.
+The degree-day map $\tau$ is an **endomorphism of the time poset**, and
 reparametrization is **precomposition** — the most basic functorial
 operation.
 
 When temperature is deterministic, this is a purely order-theoretic
 construction and no stochastic machinery is needed. The `Rand(C)`
 framework enters only when temperature is itself a random variable,
-making *τ* stochastic.
+making $\tau$ stochastic.
 
 ## Setup
 
@@ -71,7 +74,7 @@ function briere_rate(T; a=2.56e-5, T_lower=10.0, T_upper=33.0)
 end
 ```
 
-    Main.Notebook.briere_rate
+    briere_rate (generic function with 1 method)
 
 ## A Stage-Structured Insect Model
 
@@ -81,42 +84,12 @@ each represented by **3 Erlang substages** to produce realistic
 driven by a shared thermal clock with a lower threshold of 10 °C (linear
 degree-day model).
 
-<table>
-<thead>
-<tr>
-<th>Stage</th>
-<th>Required DD</th>
-<th>Substages</th>
-<th>Rate per DD</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Egg</td>
-<td>88</td>
-<td>3</td>
-<td>3/88 ≈ 0.0341</td>
-</tr>
-<tr>
-<td>Larva</td>
-<td>350</td>
-<td>3</td>
-<td>3/350 ≈ 0.00857</td>
-</tr>
-<tr>
-<td>Pupa</td>
-<td>210</td>
-<td>3</td>
-<td>3/210 ≈ 0.01429</td>
-</tr>
-<tr>
-<td>Adult</td>
-<td>—</td>
-<td>1</td>
-<td>fecundity + mortality per DD</td>
-</tr>
-</tbody>
-</table>
+| Stage | Required DD | Substages | Rate per DD                  |
+|-------|-------------|-----------|------------------------------|
+| Egg   | 88          | 3         | 3/88 ≈ 0.0341                |
+| Larva | 350         | 3         | 3/350 ≈ 0.00857              |
+| Pupa  | 210         | 3         | 3/210 ≈ 0.01429              |
+| Adult | —           | 1         | fecundity + mortality per DD |
 
 The key assumption for an exact time-change equivalence: **all vital
 rates are measured per degree-day**, including adult fecundity and
@@ -157,23 +130,26 @@ vpn = ValuedProjectionNet(stages,
 ```
 
     ValuedProjectionNet{Float64}(CategoricalPopulationDynamics.LabelledProjectionNet:
-      S = 1:1
-      T = 1:5
-      Src = 1:5
-      Tgt = 1:5
+      S = 1:10
+      T = 1:11
+      Src = 1:11
+      Tgt = 1:11
       Name = 1:0
-      src_t : Src → T = [1, 2, 3, 4, 5]
-      src_s : Src → S = [1, 1, 1, 1, 1]
-      tgt_t : Tgt → T = [1, 2, 3, 4, 5]
-      tgt_s : Tgt → S = [1, 1, 1, 1, 1]
-      sname : S → Name = [:stage]
-      tname : T → Name = [:egg_dev, :larva_dev, :pupa_dev, :fecundity, :mortality], [:e1, :e2, :e3, :l1, :l2, :l3, :p1, :p2, :p3, :adult], Dict(:egg_dev => [(:e1 => :e2) => 0.03409090909090909, (:e2 => :e3) => 0.03409090909090909, (:e3 => :l1) => 0.03409090909090909], :larva_dev => [(:l1 => :l2) => 0.008571428571428572, (:l2 => :l3) => 0.008571428571428572, (:l3 => :p1) => 0.008571428571428572], :pupa_dev => [(:p1 => :p2) => 0.014285714285714285, (:p2 => :p3) => 0.014285714285714285, (:p3 => :adult) => 0.014285714285714285], :mortality => [(:adult => :adult) => -0.005], :fecundity => [(:adult => :e1) => 0.15]))
+      src_t : Src → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      src_s : Src → S = [1, 2, 3, 10, 4, 5, 6, 10, 7, 8, 9]
+      tgt_t : Tgt → T = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+      tgt_s : Tgt → S = [2, 3, 4, 1, 5, 6, 7, 10, 8, 9, 10]
+      sname : S → Name = [:e1, :e2, :e3, :l1, :l2, :l3, :p1, :p2, :p3, :adult]
+      tname : T → Name = [:egg_dev, :egg_dev, :egg_dev, :fecundity, :larva_dev, :larva_dev, :larva_dev, :mortality, :pupa_dev, :pupa_dev, :pupa_dev], [:e1, :e2, :e3, :l1, :l2, :l3, :p1, :p2, :p3, :adult], Dict(:egg_dev => [(:e1 => :e2) => 0.03409090909090909, (:e2 => :e3) => 0.03409090909090909, (:e3 => :l1) => 0.03409090909090909], :larva_dev => [(:l1 => :l2) => 0.008571428571428572, (:l2 => :l3) => 0.008571428571428572, (:l3 => :p1) => 0.008571428571428572], :pupa_dev => [(:p1 => :p2) => 0.014285714285714285, (:p2 => :p3) => 0.014285714285714285, (:p3 => :adult) => 0.014285714285714285], :mortality => [(:adult => :adult) => -0.005], :fecundity => [(:adult => :e1) => 0.15]))
 
 ### The Generator Matrix
 
-The continuous-time generator *G* has off-diagonal entries equal to
-transition rates and diagonal entries ensuring columns sum to zero (for
-a closed population with mortality as a sink).
+The continuous-time **demographic generator** $G$ has off-diagonal
+entries equal to transition and reproduction rates, and diagonal entries
+recording stage outflow and mortality (a Metzler matrix): immature
+columns sum to $0$ (mass-conserving development through Erlang
+substages), while the adult column sums to $f - \mu_a > 0$ because
+adults generate new eggs while dying at rate $\mu_a$.
 
 ``` julia
 n_stages = length(stages)
@@ -208,26 +184,31 @@ function build_generator(γ_e, γ_l, γ_p, f, μ_a)
 end
 
 G = build_generator(γ_e, γ_l, γ_p, f, μ_a)
-println("Generator G (10×10), column sums: ", round.(vec(sum(G, dims=1)), digits=6))
+col_sums = vec(sum(G, dims=1))
+println("Generator G (10×10), column sums: ", round.(col_sums, digits=6))
+@assert all(x -> isapprox(x, 0.0; atol=1e-12), col_sums[1:9])
+@assert isapprox(col_sums[10], f - μ_a; atol=1e-12)
 ```
 
     Generator G (10×10), column sums: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.145]
 
-The column sums are  ≤ 0: zero for immature stages (no mortality) and
-−*μ*<sub>*a*</sub> for the adult stage (mortality sink). This is a
-proper generator for a sub-Markovian process.
+The immature columns (1–9) sum to `0.0` (mass-conserving substage
+progression with no immature mortality), whereas the adult column sums
+to $f - \mu_a =$ 0.145 $> 0$ (net per-capita egg production minus adult
+mortality). Thus $G$ is a Metzler demographic generator (not a
+sub-Markovian Markov chain generator), allowing the population to grow.
 
 ## Temperature and the Degree-Day Clock
 
 We use a simple sinusoidal temperature model for a temperate climate:
 
-```math
-T(t) = \bar{T} + A \sin\,\Bigl(\frac{2\pi(t - t_0)}{365}\Bigr)
-```
+$$
+T(t) = \bar{T} + A \sin\!\Bigl(\frac{2\pi(t - t_0)}{365}\Bigr)
+$$
 
-where *T̄* = 18 °C is the annual mean, *A* = 12 °C is the amplitude, and
-*t*<sub>0</sub> = 80 (late March) is the phase shift so that the warmest
-day is in July.
+where $\bar{T} = 18$ °C is the annual mean, $A = 12$ °C is the
+amplitude, and $t_0 = 80$ (late March) is the phase shift so that the
+warmest day falls near day $t_0 + 365/4 \approx 171$ (mid-June).
 
 ``` julia
 T_mean = 18.0
@@ -248,19 +229,25 @@ p2 = plot(days, Δτ.(days), label="Δτ (DD/day)", lw=2,
     xlabel="Calendar day", ylabel="Degree-days", color=:steelblue,
     fill=0, fillalpha=0.2)
 
+active_days = [d for d in days if Δτ(d) > 0]
+println("Warmest day: ", argmax(T_day.(days)) - 1,
+        " (T = ", round(maximum(T_day.(days)), digits=1), "°C); ",
+        "growing season: days ", first(active_days), "–", last(active_days))
 plot(p1, p2, layout=(2,1), size=(700,450), margin=3Plots.mm)
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-7-output-1.svg)
+    Warmest day: 171 (T = 30.0°C); growing season: days 38–304
+
+![](27_time_reparametrization_files/figure-commonmark/cell-7-output-2.svg)
 
 Note that daily degree-day accumulation is zero during winter (when
-*T* \< 10 °C) and peaks in midsummer. The growing season spans roughly
-days 30–330.
+$T < 10$ °C) and peaks near day 171 (mid-June). The growing season spans
+days 38–304.
 
-## The Time-Change Map *τ*
+## The Time-Change Map $\tau$
 
 The cumulative degree-day function
-$\tau(t) = \sum\_{d=0}^{t-1} \Delta\tau(d)$ maps calendar days to
+$\tau(t) = \sum_{d=0}^{t-1} \Delta\tau(d)$ maps calendar days to
 physiological time:
 
 ``` julia
@@ -278,31 +265,34 @@ annotate!([(180, τ_total*0.5, text("Steep = fast development\n(warm days)", 9, 
 
     Total degree-days in one year: 3177.4
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-8-output-2.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-8-output-2.svg)
 
-### *τ* is a monotone reindexing, not a monoid homomorphism
+### $\tau$ is a monotone reindexing, not a monoid homomorphism
 
-The map *τ* preserves order: if *t*<sub>1</sub> ≤ *t*<sub>2</sub>, then
-*τ*(*t*<sub>1</sub>) ≤ *τ*(*t*<sub>2</sub>). But it is **not additive**:
-*τ*(*t*<sub>1</sub> + *t*<sub>2</sub>) ≠ *τ*(*t*<sub>1</sub>) + *τ*(*t*<sub>2</sub>)
-because degree-day accumulation depends on which calendar days are
-traversed. In categorical language, *τ* is a **morphism of posets**
-(ℕ,  ≤ ) → (ℝ<sub> ≥ 0</sub>,  ≤ ), not an endomorphism of the monoid
-(ℕ, +).
+The map $\tau$ preserves order: if $t_1 \leq t_2$, then
+$\tau(t_1) \leq \tau(t_2)$. But it is **not additive**:
+$\tau(t_1 + t_2) \neq \tau(t_1) + \tau(t_2)$ because degree-day
+accumulation depends on which calendar days are traversed. In
+categorical language, $\tau$ is a **morphism of posets**
+$(\mathbb{N}, \leq) \to
+(\mathbb{R}_{\ge 0}, \leq)$, not an endomorphism of the monoid
+$(\mathbb{N}, +)$.
 
-The only case where *τ* is a monoid homomorphism is **constant
-temperature**: *T*(*t*) = *T*<sub>0</sub> for all *t*, giving
-*τ*(*t*) = *Δ**τ*<sub>0</sub> ⋅ *t* (linear). This is the special case
+The only case where $\tau$ is a monoid homomorphism is **constant
+temperature**: $T(t) = T_0$ for all $t$, giving
+$\tau(t) = \Delta\tau_0 \cdot t$ (linear). This is the special case
 captured by the fixed-step `TimescaleEmbedding` in
 CategoricalPopulationDynamics.jl.
 
 ## Dynamics in Physiological Time
 
 In degree-day time, the dynamics are **time-homogeneous**. The matrix
-exponential *e*<sup>*G*</sup> is the one-DD-step projection operator,
-and the population at DD-time *s* is:
+exponential $e^{G}$ is the one-DD-step projection operator, and the
+population at DD-time $s$ is:
 
-**n**(*s*) = *e*<sup>*s* *G*</sup> **n**(0)
+$$
+\mathbf{n}(s) = e^{s\,G}\,\mathbf{n}(0)
+$$
 
 ``` julia
 # Initial population: 100 adults
@@ -334,7 +324,7 @@ plot(dd_steps, [egg_phys larva_phys pupa_phys adult_phys],
     size=(700,400), legend=:topright)
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-9-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-9-output-1.svg)
 
 The dynamics are smooth and uniform — every degree-day step produces the
 same amount of developmental progress. Generation cycles appear at
@@ -342,11 +332,13 @@ regular DD intervals.
 
 ## Dynamics in Calendar Time
 
-In calendar time, the same generator *G* drives the dynamics, but scaled
-by the daily degree-day accumulation. On day *t*, the population
-advances by *Δ**τ*(*t*) degree-days:
+In calendar time, the same generator $G$ drives the dynamics, but scaled
+by the daily degree-day accumulation. On day $t$, the population
+advances by $\Delta\tau(t)$ degree-days:
 
-**n**(*t* + 1) = *e*<sup>*Δ**τ*(*t*) *G*</sup> **n**(*t*)
+$$
+\mathbf{n}(t+1) = e^{\Delta\tau(t)\,G}\,\mathbf{n}(t)
+$$
 
 ``` julia
 # Calendar-time simulation
@@ -374,54 +366,50 @@ plot(days, [egg_cal larva_cal pupa_cal adult_cal],
     size=(700,400), legend=:topright)
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-10-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-10-output-1.svg)
 
 Now the dynamics are **compressed in summer** (rapid development) and
 **frozen in winter** (no degree-day accumulation). The seasonal forcing
 creates asymmetric generation timing.
 
-## Verifying the Morphism: *F*<sub>cal</sub>(*t*) = *F*<sub>phys</sub>(*τ*(*t*))
+## Verifying the Morphism: $F_{\mathrm{cal}}(t) = F_{\mathrm{phys}}(\tau(t))$
 
 The key claim: both representations produce **exactly the same**
-population trajectory, related by the time-change map *τ*. Let’s verify
-this:
+population trajectory, related by the time-change map $\tau$. Let’s
+verify this:
 
 ``` julia
-# For each calendar day t, the cumulative DD is τ(t).
-# The physiological-time trajectory at τ(t) should equal the calendar-time trajectory at t.
-
-# Compute physiological-time population at τ(t) for each calendar day
+# Independent verification of the semigroup identity:
+# Calendar time stepped day-by-day:   n_cal[:, i] = ∏_{d=0}^{i-2} exp(Δτ(d) * G) * n0
+# Physiological time evaluated directly at cumulative τ(t):
+#   n_phys_at_tau[:, i] = exp(τ_t * G) * n0  (single matrix exponential from n0!)
+τ_at_day = vcat(0.0, τ_cumulative[1:end-1])
 n_phys_at_tau = Matrix{Float64}(undef, n_stages, length(days))
-τ_running = 0.0
-n_phys_at_tau[:, 1] = n0
-current = copy(n0)
-
-for i in 2:length(days)
-    Δτ_i = Δτ(days[i-1])
-    if Δτ_i > 0
-        current = exp(Δτ_i * G) * current
-    end
-    n_phys_at_tau[:, i] = current
+for i in eachindex(days)
+    n_phys_at_tau[:, i] = exp(τ_at_day[i] * G) * n0
 end
 
-# Compare total populations
+# Compare full stage vectors and total populations
 total_cal = vec(sum(n_cal, dims=1))
 total_phys_reindexed = vec(sum(n_phys_at_tau, dims=1))
 
-max_diff = maximum(abs.(total_cal .- total_phys_reindexed))
-println("Maximum difference between calendar and reindexed physiological: $(max_diff)")
-println("Relative error: $(max_diff / maximum(total_cal))")
+max_state_diff = maximum(abs.(n_cal .- n_phys_at_tau))
+rel_err = max_state_diff / maximum(n_cal)
+println("Maximum stage-wise difference (day-by-day product vs direct exp(τ(t)G)): ",
+        round(max_state_diff; sigdigits=3))
+println("Relative error: ", round(rel_err; sigdigits=3))
+@assert rel_err < 1e-10
 ```
 
-    Maximum difference between calendar and reindexed physiological: 0.0
-    Relative error: 0.0
+    Maximum stage-wise difference (day-by-day product vs direct exp(τ(t)G)): 1.88e-5
+    Relative error: 1.62e-14
 
 ``` julia
 # Visual verification: overlay both trajectories
 p1 = plot(days, total_cal, lw=3, color=:steelblue, label="Calendar time F_cal(t)",
     xlabel="Calendar day", ylabel="Total population", alpha=0.8)
 plot!(p1, days, total_phys_reindexed, lw=2, ls=:dash, color=:firebrick,
-    label="Physiological F_phys(τ(t))")
+    label="Direct exp(τ(t)G) n₀")
 title!("Morphism verification: F_cal(t) = F_phys ∘ τ (t)")
 
 # The reparametrization diagram
@@ -432,20 +420,20 @@ p2 = plot(days, τ_cumulative, lw=2, color=:darkorange,
 plot(p1, p2, layout=(2,1), size=(700,500), margin=3Plots.mm)
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-12-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-12-output-1.svg)
 
-The match is exact (up to floating-point precision) because both
-computations apply the **same** matrix exponential
-*e*<sup>*Δ**τ*(*t*) *G*</sup> at each step. This is not an approximation
-— it is the mathematical identity:
+The match holds to floating-point precision (relative error 1.6e-14)
+between two genuinely different computations — 364 sequential daily
+matrix exponentials versus a single exponential `exp(τ(t) * G) * n0` at
+cumulative degree-day $\tau(t)$ — verifying the semigroup identity:
 
-```math
+$$
 \prod_{d=0}^{t-1} e^{\Delta\tau(d)\,G}
 = e^{\bigl(\sum_{d=0}^{t-1}\Delta\tau(d)\bigr)\,G}
 = e^{\tau(t)\,G}
-```
+$$
 
-which holds because *G* commutes with itself. Calendar-time dynamics is
+which holds because $G$ commutes with itself. Calendar-time dynamics is
 literally physiological-time dynamics composed with the time-change map.
 
 ### The categorical diagram
@@ -456,16 +444,16 @@ literally physiological-time dynamics composed with the time-change map.
               ↓                       ↓
          (State, ·)              (State, ·)
 
-*F*<sub>cal</sub> = *F*<sub>phys</sub> ∘ *τ*: the calendar-time functor
-**is** the physiological-time functor precomposed with the monotone
-time-change map.
+$F_{\mathrm{cal}} = F_{\mathrm{phys}} \circ \tau$: the calendar-time
+functor **is** the physiological-time functor precomposed with the
+monotone time-change map.
 
 ## Connection to `TimescaleEmbedding`
 
 The existing `TimescaleEmbedding` in CategoricalPopulationDynamics.jl
 performs a **fixed-step** nesting: an inner model runs for a constant
 number of steps per outer timestep. This corresponds to the special case
-where temperature is constant, making *τ*(*t*) = *c* ⋅ *t* (linear
+where temperature is constant, making $\tau(t) = c \cdot t$ (linear
 time-change).
 
 ``` julia
@@ -499,7 +487,7 @@ println("DD-step λ (generator): ", round(lambda(exp(G)), digits=6))
 
 With constant temperature, `TimescaleEmbedding` with
 `steps = round(Int, Δτ_const)` inner DD-steps per calendar day produces
-the same scaling as the exponential *e*<sup>*Δ**τ* ⋅ *G*</sup>:
+the same scaling as the exponential $e^{\Delta\tau \cdot G}$:
 
 ``` julia
 # Embed DD-step model into a daily outer model
@@ -548,7 +536,7 @@ plot!(T_range, dd_briere_scaled, lw=2.5, label="Brière (scaled)", color=:firebr
 vline!([10.0], ls=:dash, color=:gray, label="T_lower")
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-15-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-15-output-1.svg)
 
 ``` julia
 # Cumulative DD over a year with both clocks
@@ -563,7 +551,7 @@ plot!(days, τ_briere .* (τ_linear[end] / τ_briere[end]),
     lw=2.5, label="Brière τ(t) (rescaled)", color=:firebrick, ls=:dash)
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-16-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-16-output-1.svg)
 
 The Brière clock assigns more time to intermediate temperatures and less
 to extremes, reflecting the thermal performance curve of enzyme-mediated
@@ -571,20 +559,21 @@ development. Both maps are monotone, both produce valid time-change
 morphisms, but they give different demographic predictions because they
 weight the growing season differently.
 
-## Stochastic Extension: When Rand(*C*) Enters
+## Stochastic Extension: When $\mathrm{Rand}(C)$ Enters
 
-So far, temperature has been a known deterministic function *T*(*t*).
-The time-change map *τ* is therefore deterministic, and no stochastic
+So far, temperature has been a known deterministic function $T(t)$. The
+time-change map $\tau$ is therefore deterministic, and no stochastic
 framework is needed.
 
 When **temperature is itself a random variable** — drawn from a
-distribution of weather trajectories — then *τ* becomes random, and the
-calendar-time dynamics enter the `Rand(C)` framework:
+distribution of weather trajectories — then $\tau$ becomes random, and
+the calendar-time dynamics enter the `Rand(C)` framework:
 
-- **Deterministic *T*(*t*)**: *τ* is a fixed monotone map. Dynamics live
-  in \[**T**, 𝒞\] (functor category from time to state).
-- **Stochastic *T* ∼ *P*(env)**: *τ* is a random variable. Dynamics live
-  in Rand(\[**T**, 𝒞\]).
+- **Deterministic $T(t)$**: $\tau$ is a fixed monotone map. Dynamics
+  live in $[\mathbf{T}, \mathcal{C}]$ (functor category from time to
+  state).
+- **Stochastic $T \sim P(\text{env})$**: $\tau$ is a random variable.
+  Dynamics live in $\mathrm{Rand}([\mathbf{T}, \mathcal{C}])$.
 
 ``` julia
 # Add daily temperature noise: T(t) + ε, ε ~ N(0, σ²)
@@ -621,7 +610,7 @@ plot!(p_stoch, days, vec(sum(n_cal, dims=1)), lw=3, color=:firebrick,
 p_stoch
 ```
 
-![](27_time_reparametrization_files/figure-markdown_strict/cell-17-output-1.svg)
+![](27_time_reparametrization_files/figure-commonmark/cell-17-output-1.svg)
 
 ``` julia
 # The fan of stochastic trajectories illustrates:
@@ -637,71 +626,24 @@ println("Final population (stochastic mean ± SD): " *
     Final population (deterministic): 4.5923071012e9
     Final population (stochastic mean ± SD): 6.6185587433e9 ± 2.01248697e9
 
-In the `Rand(C)` framework, the deterministic trajectory is the
-**expected kernel** *E*\[*K*\], which generally **differs** from the
-trajectory under expected temperature *K*(*E*\[*T*\]) — this is the
-Jensen gap (Tuljapurkar’s inequality), formalized in the Lean file
-`EnvStochastic.lean`.
+In the `Rand(C)` framework, the red deterministic curve is the
+trajectory at the **mean temperature** $K(\mathbb{E}[T])$, which
+generally **differs** from the stochastic ensemble mean
+$\mathbb{E}[K(T)]$ because both the degree-day threshold
+$\max(0, T - T_L)$ and the matrix exponential $\exp(\Delta\tau\,G)$ are
+nonlinear (Jensen’s inequality).
 
 ## Summary
 
-<table>
-<colgroup>
-<col style="width: 20%" />
-<col style="width: 43%" />
-<col style="width: 36%" />
-</colgroup>
-<thead>
-<tr>
-<th>Concept</th>
-<th>Mathematical object</th>
-<th>Implementation</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Thermal clock</td>
-<td>Development rate <span
-class="math inline"><em>r</em>(<em>T</em>)</span></td>
-<td><code>linear_dd</code>, <code>briere_rate</code></td>
-</tr>
-<tr>
-<td>Time-change map</td>
-<td><span
-class="math inline"><em>τ</em>(<em>t</em>) = ∑<em>Δ</em><em>τ</em>(<em>d</em>)</span></td>
-<td>Cumulative DD</td>
-</tr>
-<tr>
-<td>Physiological dynamics</td>
-<td><span
-class="math inline"><em>e</em><sup><em>s</em><em>G</em></sup></span></td>
-<td><code>exp(G)</code> iterated</td>
-</tr>
-<tr>
-<td>Calendar dynamics</td>
-<td><span
-class="math inline"><em>e</em><sup><em>τ</em>(<em>t</em>)<em>G</em></sup></span></td>
-<td><code>exp(Δτ(t) G)</code> composed</td>
-</tr>
-<tr>
-<td>Morphism</td>
-<td><span
-class="math inline"><em>F</em><sub>cal</sub> = <em>F</em><sub>phys</sub> ∘ <em>τ</em></span></td>
-<td>Precomposition</td>
-</tr>
-<tr>
-<td>Fixed-step special case</td>
-<td><span
-class="math inline"><em>τ</em>(<em>t</em>) = <em>c</em><em>t</em></span></td>
-<td><code>TimescaleEmbedding</code></td>
-</tr>
-<tr>
-<td>Stochastic extension</td>
-<td><span class="math inline"><em>T</em> ∼ <em>P</em>(env)</span></td>
-<td><code>Rand(C)</code></td>
-</tr>
-</tbody>
-</table>
+| Concept | Mathematical object | Implementation |
+|----|----|----|
+| Thermal clock | Development rate $r(T)$ | `linear_dd`, `briere_rate` |
+| Time-change map | $\tau(t) = \sum \Delta\tau(d)$ | Cumulative DD |
+| Physiological dynamics | $e^{sG}$ | `exp(G)` iterated |
+| Calendar dynamics | $e^{\tau(t)G}$ | `exp(Δτ(t) G)` composed |
+| Morphism | $F_{\text{cal}} = F_{\text{phys}} \circ \tau$ | Precomposition |
+| Fixed-step special case | $\tau(t) = ct$ | `TimescaleEmbedding` |
+| Stochastic extension | $T \sim P(\text{env})$ | `Rand(C)` |
 
 The degree-day transformation is the simplest instance of a
 **time-change morphism**: a monotone reindexing of the time axis that
@@ -714,9 +656,8 @@ until temperature is itself random.
 This same structure appears in:
 
 - **PDMP simulation** (Veltz 2015): the compensator
-  *Λ*(*t*) = ∫<sub>0</sub><sup>*t*</sup>*λ*(*X*<sub>*s*</sub>)*d**s*
-  reparametrizes a state-dependent process into a unit-rate Poisson
-  process.
+  $\Lambda(t) = \int_0^t \lambda(X_s) ds$ reparametrizes a
+  state-dependent process into a unit-rate Poisson process.
 - **Erlang substage splitting**: discrete-time substages approximate
   continuous stage durations, converging to a point mass (the
   deterministic limit of the time-change).

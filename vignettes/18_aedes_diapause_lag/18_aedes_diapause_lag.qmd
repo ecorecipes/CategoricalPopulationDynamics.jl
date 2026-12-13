@@ -53,8 +53,9 @@ dev_adult = 0.015   # ~67 day reproductive adult lifespan
 μ_immad = 0.03
 μ_adult = 0.05
 
-# Fecundity: sex ratio × eggs/batch × oviposition rate
-fecundity = 0.5 * 8.0 * dev_adult
+# Fecundity: sex ratio × eggs/batch × daily oviposition rate (0.25 batches/day at 25°C)
+oviposition_rate = 0.25
+fecundity = 0.5 * 8.0 * oviposition_rate
 ```
 
 Build the 5-stage lifecycle by assembling survival and fecundity sub-kernels with `⊕`:
@@ -116,7 +117,7 @@ This decomposition is essential: `lag_expand` acts on the fecundity sub-kernel b
 
 ## Time-Lag Expansion
 
-The maturation delay through the immature adult stage means that fecundity effectively depends on the population state from ~7 days earlier. We model this as a lag-1 expansion of the fecundity transition:
+Reproductive maturation creates a discrete delay between eclosion and oviposition. We first model a 1-day reproductive lag (`lag = 1`) on the fecundity transition, then compare `lag = 0`, `lag = 1`, and `lag = 2`:
 
 ```{julia}
 aedes_lag1 = lag_expand(aedes_base, Dict(:fecundity => 1))
@@ -182,8 +183,8 @@ println("  lag=0: λ = ", round(λ_base, digits=4), "  (", size(A_base, 1), " st
 println("  lag=1: λ = ", round(λ_lag1, digits=4), "  (", size(A_lag1, 1), " states)")
 println("  lag=2: λ = ", round(λ_lag2, digits=4), "  (", size(A_lag2, 1), " states)")
 println()
-println("Increasing delay reduces growth rate: ",
-    λ_base > λ_lag1 > λ_lag2 ? "✓ CONFIRMED" : "✗ UNEXPECTED")
+@assert λ_base > λ_lag1 > λ_lag2 > 1.0
+println("Increasing delay strictly reduces growth rate (λ₀ > λ₁ > λ₂ > 1): ✓ CONFIRMED")
 ```
 
 ```{julia}
@@ -277,7 +278,7 @@ function make_aedes_diapause(; photoperiod=15.0, temperature=25.0)
     d_adult = dev_adult * temp_scale
     d_dia   = dev_dia_egg * temp_scale
     resume  = resume_ref  * temp_scale
-    fec     = 0.5 * 8.0 * d_adult * temp_scale
+    fec     = 0.5 * 8.0 * oviposition_rate * temp_scale
 
     # Rescale survival via map_values (each transition recomputed for temperature)
     surv = Dict(
@@ -461,6 +462,8 @@ for s in seasons
 end
 ```
 
+Notice the sign of $\Delta\lambda$: in a growing population ($\lambda > 1$, summer), delaying reproduction strictly reduces $\lambda$ ($\Delta\lambda > 0$); in a declining population ($\lambda < 1$, spring/autumn/winter), drawing fecundity from an earlier, larger population state shifts $\lambda$ slightly upward toward 1 ($\Delta\lambda \leq 0$, with zero shift in winter when reproduction ceases).
+
 ## Latitudinal Stratification
 
 *Ae. albopictus* has expanded across southern Europe. We model three latitudes with distinct temperature and photoperiod regimes, connected by dispersal:
@@ -610,7 +613,7 @@ This vignette demonstrated a suite of composable categorical operations applied 
 
 1. **`⊕` (merge)** — assembles a lifecycle from independent sub-kernels (e.g., `aedes_survival ⊕ aedes_fecundity`), making the additive decomposition A = U + F explicit at construction time
 2. **`⊘` / `map_values`** — reparameterizes a reference VPN for new environmental conditions; `⊘` concisely applies photoperiod-dependent diapause fractions to fecundity, while `map_values` do-blocks handle complex per-transition survival recomputation
-3. **`lag_expand`** — models reproductive delay by expanding the state space with time-lagged copies; fecundity draws from history rather than the current state, reducing λ proportional to lag depth
+3. **`lag_expand`** — models reproductive delay by expanding the state space with time-lagged copies; in the growing summer population ($\lambda_0 =$ `{julia} round(λ_base, digits=4)`), delaying fecundity strictly reduces $\lambda$ ($\lambda_1 =$ `{julia} round(λ_lag1, digits=4)`, $\lambda_2 =$ `{julia} round(λ_lag2, digits=4)`)
 4. **`stratify`** — models diapause as egg-state duplication with photoperiod-dependent coupling, and spatial structure as latitude-specific heterogeneous stratification with stepping-stone dispersal
 5. **`compose_transitions`** — verifies the additive decomposition A = U + F, enabling targeted modification of sub-kernels
 

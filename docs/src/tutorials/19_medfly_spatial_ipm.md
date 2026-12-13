@@ -1,21 +1,26 @@
 # Continuous-State IPM with Spatial Stratification
-
-Medfly Invasive Potential Across Climate Zones
-
-Author
-
 Simon Frost
 
 ## Overview
 
-The Mediterranean fruit fly (*Ceratitis capitata*) is one of the world’s most destructive invasive pests, capable of infesting over 300 host plants. Its invasive potential varies dramatically across climate zones — a question that demands both **continuous-state demography** (body mass influences fecundity and survival) and **spatial structure** (flies disperse between climate zones).
+The Mediterranean fruit fly (*Ceratitis capitata*) is one of the world’s
+most destructive invasive pests, capable of infesting over 300 host
+plants. Its invasive potential varies dramatically across climate zones
+— a question that demands both **continuous-state demography** (body
+mass influences fecundity and survival) and **spatial structure** (flies
+disperse between climate zones).
 
-This vignette demonstrates how CategoricalPopulationDynamics.jl combines two categorical operations on continuous-state IPMs:
+This vignette demonstrates how CategoricalPopulationDynamics.jl combines
+two categorical operations on continuous-state IPMs:
 
-1.  **Left Kan extension** — discretise continuous body-mass kernels into matrices
-2.  **Heterogeneous `stratify`** — couple different IPM-derived matrices per climate zone via a dispersal matrix
+1.  **Left Kan extension** — discretise continuous body-mass kernels
+    into matrices
+2.  **Heterogeneous `stratify`** — couple different IPM-derived matrices
+    per climate zone via a dispersal matrix
 
-The key insight is that `stratify` works on IPM-derived matrices exactly as it does on hand-built ones: the categorical framework makes no distinction between matrix origins.
+The key insight is that `stratify` works on IPM-derived matrices exactly
+as it does on hand-built ones: the categorical framework makes no
+distinction between matrix origins.
 
 ## Setup
 
@@ -35,7 +40,10 @@ const IPM = IntegralProjectionModels
 
 ## Vital Rate Functions
 
-Medfly adult body mass ($z$, in mg) ranges from roughly 3 to 15 mg. Larger flies have higher fecundity and better survival, while offspring are typically smaller than their parents. All vital rates are temperature-modulated.
+Medfly adult body mass ($z$, in mg) ranges from roughly 3 to 15 mg.
+Larger flies have higher fecundity and better survival, while offspring
+are typically smaller than their parents. All vital rates are
+temperature-modulated.
 
 ### Survival
 
@@ -55,7 +63,8 @@ end
 
 ### Growth
 
-Adults don’t grow much between time steps, but there is mass variation due to feeding conditions and temperature stress:
+Adults don’t grow much between time steps, but there is mass variation
+due to feeding conditions and temperature stress:
 
 ``` julia
 function growth_mean(z, T)
@@ -76,13 +85,15 @@ end
 
 ### Fecundity
 
-Egg production follows a Brière-type temperature response bounded by lower ($T_L = 10.5\degree$C) and upper ($T_U = 35.5\degree$C) thresholds, scaled by maternal body mass:
+Egg production follows a Brière-type temperature response bounded by
+lower ($T_L = 10.5\degree$C) and upper ($T_U = 35.5\degree$C)
+thresholds, scaled by maternal body mass:
 
 ``` julia
 function fecundity_rate(z, T)
     T_low, T_up = 10.5, 35.5
     (T <= T_low || T >= T_up) && return 0.0
-    rate_T = 2.5e-5 * T * (T - T_low) * sqrt(T_up - T)
+    rate_T = 4.5e-4 * T * (T - T_low) * sqrt(T_up - T)
     return rate_T * (0.5 + 0.3 * z) * 0.5  # sex ratio correction
 end
 
@@ -96,7 +107,8 @@ offspring_dist(z_new) = exp(-0.5 * ((z_new - offspring_mean) / offspring_sd)^2) 
 
 ### Composite Kernels
 
-The survival-growth kernel $P(z', z; T)$ and fecundity kernel $F(z', z; T)$ together define the full projection kernel $K = P + F$:
+The survival-growth kernel $P(z', z; T)$ and fecundity kernel
+$F(z', z; T)$ together define the full projection kernel $K = P + F$:
 
 ``` julia
 P_kernel(z_new, z, T) = survival(z, T) * growth_kernel(z_new, z, T)
@@ -123,11 +135,13 @@ p2 = plot(T_range, [fecundity_rate(z_ref, T) for T in T_range],
 plot(p1, p2, layout=(1, 2), size=(700, 280))
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-1.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-7-output-1.svg)
 
 ## IPM at Reference Temperature
 
-Before spatial analysis, we build a single-patch IPM at the thermal optimum ($T = 25\degree$C) using the categorical lowering pipeline: `LabelledProjectionNet` → `IPMTarget` → `lower` → `solve`.
+Before spatial analysis, we build a single-patch IPM at the thermal
+optimum ($T = 25\degree$C) using the categorical lowering pipeline:
+`LabelledProjectionNet` → `IPMTarget` → `lower` → `solve`.
 
 ### Domain
 
@@ -164,7 +178,7 @@ println("  λ (via solve) = ", round(λ_ipm, digits=6))
 ```
 
     IPM at T = 25.0°C:
-      λ (via solve) = 0.963807
+      λ (via solve) = 1.283229
 
 ``` julia
 w_ipm = IPM.stable_distribution(ipm_sol)
@@ -175,11 +189,13 @@ plot(z_mesh, w_ipm,
     label="w(z)", linewidth=2, color=:steelblue, fill=true, alpha=0.3)
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-2.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-10-output-1.svg)
 
 ## Direct Matrix via Left Kan Extension
 
-The left Kan extension discretises the continuous kernel directly into a matrix. At the same resolution, $\lambda$ must match the IPM solve result exactly:
+The left Kan extension discretises the continuous kernel directly into a
+matrix. At the same resolution, $\lambda$ must match the IPM solve
+result exactly:
 
 ``` julia
 full_kernel_ref(z_new, z) = full_kernel(z_new, z, T_ref)
@@ -191,8 +207,8 @@ println("λ (IPM solve)     = ", round(λ_ipm, digits=6))
 println("Exact match: ", isapprox(λ_kan, λ_ipm; atol=1e-10))
 ```
 
-    λ (Kan extension) = 0.963807
-    λ (IPM solve)     = 0.963807
+    λ (Kan extension) = 1.283229
+    λ (IPM solve)     = 1.283229
     Exact match: true
 
 ``` julia
@@ -202,11 +218,13 @@ heatmap(z_mesh, z_mesh, A_ref,
     color=:viridis, size=(480, 420))
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-3.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-12-output-1.svg)
 
 ## Climate-Zone-Specific Matrices
 
-California has three distinct climate zones relevant to medfly establishment. Each zone’s mean temperature drives different vital rates, yielding different local IPM matrices.
+California has three distinct climate zones relevant to medfly
+establishment. Each zone’s mean temperature drives different vital
+rates, yielding different local IPM matrices.
 
 ``` julia
 zones = [
@@ -253,9 +271,9 @@ end
 
     Zone      T (°C)    λ           Status
     ------------------------------------------
-    Coastal   16.5      0.662       DECLINING
-    Inland    17.5      0.7334      DECLINING
-    Desert    23.0      0.9592      DECLINING
+    Coastal   16.5      0.7163      DECLINING
+    Inland    17.5      0.8006      DECLINING
+    Desert    23.0      1.1971      GROWING
 
 ``` julia
 zone_names = [String(z.name) for z in zones]
@@ -270,7 +288,7 @@ annotate!([(i, λ_zones[i] + 0.03, text(round(λ_zones[i], digits=3), 8))
            for i in 1:3])
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-4.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-15-output-1.svg)
 
 ``` julia
 # Visualise zone-specific kernel matrices
@@ -282,25 +300,30 @@ ps = [heatmap(z_mesh, z_mesh, A_zones[i],
 plot(ps..., layout=(1, 3), size=(900, 280))
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-5.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-16-output-1.svg)
 
 ## Heterogeneous Spatial Stratification
 
-Now we couple the three climate zones using **heterogeneous stratification**. Each zone retains its own IPM-derived dynamics; the dispersal matrix $D$ controls how individuals redistribute among zones each time step.
+Now we couple the three climate zones using **heterogeneous
+stratification**. Each zone retains its own IPM-derived dynamics; the
+dispersal matrix $D$ controls how individuals redistribute among zones
+each time step.
 
-Medfly dispersal is predominantly local, with occasional longer-range movement (e.g. fruit transport):
+Medfly dispersal is predominantly local, with occasional longer-range
+movement (e.g. fruit transport):
 
 ``` julia
-D = [0.92 0.06 0.02;   # → Coastal
-     0.05 0.88 0.07;   # → Inland
-     0.01 0.04 0.95]   # → Desert
+D = [0.93 0.06 0.02;   # → Coastal
+     0.05 0.88 0.06;   # → Inland
+     0.02 0.06 0.92]   # → Desert
 
 println("Dispersal matrix D:")
 println("  Column sums: ", round.(sum(D, dims=1), digits=4))
+@assert all(x -> isapprox(x, 1.0; atol=1e-12), sum(D, dims=1))
 ```
 
     Dispersal matrix D:
-      Column sums: [0.98 0.98 1.04]
+      Column sums: [1.0 1.0 1.0]
 
 ``` julia
 heatmap(zone_names, zone_names, D,
@@ -309,7 +332,7 @@ heatmap(zone_names, zone_names, D,
     color=:YlOrRd, clims=(0, 1), size=(400, 360))
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-6.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-18-output-1.svg)
 
 ### Stratified Metapopulation Matrix
 
@@ -334,11 +357,12 @@ vline!([n + 0.5, 2n + 0.5], color=:white, linewidth=2, label=false)
 hline!([n + 0.5, 2n + 0.5], color=:white, linewidth=2, label=false)
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-7.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-20-output-1.svg)
 
 ## Metapopulation Growth Rate
 
-The dominant eigenvalue of the stratified matrix gives the metapopulation growth rate. We compare it to the isolated patch rates:
+The dominant eigenvalue of the stratified matrix gives the
+metapopulation growth rate. We compare it to the isolated patch rates:
 
 ``` julia
 λ_meta = lambda(A_meta)
@@ -349,15 +373,17 @@ for (i, zone) in enumerate(zones)
 end
 ```
 
-    λ (metapopulation)       = 0.920169
-    λ (best isolated patch)  = 0.959243
-    λ (Coastal isolated) = 0.661995
-    λ (Inland isolated) = 0.733447
-    λ (Desert isolated) = 0.959243
+    λ (metapopulation)       = 1.11115
+    λ (best isolated patch)  = 1.19706
+    λ (Coastal isolated) = 0.716349
+    λ (Inland isolated) = 0.800588
+    λ (Desert isolated) = 1.19706
 
 ### Verification: Identity Dispersal
 
-With no dispersal (identity coupling), the metapopulation growth rate should equal the maximum isolated patch rate — the zones are decoupled and the dominant eigenvalue is simply the largest:
+With no dispersal (identity coupling), the metapopulation growth rate
+should equal the maximum isolated patch rate — the zones are decoupled
+and the dominant eigenvalue is simply the largest:
 
 ``` julia
 D_isolated = Matrix(1.0I, 3, 3)
@@ -369,13 +395,17 @@ println("max(λ_i)                = ", round(maximum(λ_zones), digits=6))
 println("Match: ", isapprox(λ_isolated, maximum(λ_zones); atol=1e-10))
 ```
 
-    λ (identity dispersal)  = 0.959243
-    max(λ_i)                = 0.959243
+    λ (identity dispersal)  = 1.19706
+    max(λ_i)                = 1.19706
     Match: true
 
 ## Source-Sink Analysis
 
-The stable distribution of the stratified matrix reveals how the total population is distributed across zones at equilibrium. Zones that harbour a disproportionate share of the population relative to their eigenvalue are **sources** — they export individuals to subsidise **sink** zones.
+The stable distribution of the stratified matrix reveals how the total
+population is distributed across zones at equilibrium. Zones that
+harbour a disproportionate share of the population relative to their
+eigenvalue are **sources** — they export individuals to subsidise
+**sink** zones.
 
 ``` julia
 w_meta = real.(eigvecs(A_meta)[:, argmax(real.(eigvals(A_meta)))])
@@ -392,20 +422,20 @@ println("Stable metapopulation distribution:")
 println(rpad("Zone", 10), rpad("Fraction", 12), rpad("λ_local", 10), "Role")
 println("-"^42)
 for (i, zone) in enumerate(zones)
-    role = zone_totals[i] > 0.4 ? "SOURCE" :
-           zone_totals[i] > 0.2 ? "contributor" : "SINK"
+    role = λ_zones[i] > 1.0 ? "SOURCE" : "SINK"
     println(rpad(zone.name, 10),
         rpad(round(zone_totals[i], digits=4), 12),
         rpad(round(λ_zones[i], digits=4), 10), role)
 end
+@assert λ_zones[3] > 1.0 && λ_zones[1] < 1.0 && λ_zones[2] < 1.0
 ```
 
     Stable metapopulation distribution:
     Zone      Fraction    λ_local   Role
     ------------------------------------------
-    Coastal   0.0777      0.662     SINK
-    Inland    0.1934      0.7334    SINK
-    Desert    0.7288      0.9592    SOURCE
+    Coastal   0.0588      0.7163    SINK
+    Inland    0.146       0.8006    SINK
+    Desert    0.7952      1.1971    SOURCE
 
 ``` julia
 bar(zone_names, zone_totals,
@@ -416,7 +446,7 @@ bar(zone_names, zone_totals,
     alpha=0.8)
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-8.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-24-output-1.svg)
 
 ``` julia
 # Body-mass distributions within each zone
@@ -433,11 +463,12 @@ end
 p
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-9.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-25-output-1.svg)
 
 ## Temperature Sensitivity
 
-Climate warming could shift the invasive potential of each zone. We test the effect of warming each zone by +1, +2, and +3 °C:
+Climate warming could shift the invasive potential of each zone. We test
+the effect of warming each zone by +1, +2, and +3 °C:
 
 ``` julia
 warming_scenarios = [0.0, 1.0, 2.0, 3.0]
@@ -467,9 +498,9 @@ end
 
     Zone      +0°C      +1°C      +2°C      +3°C      
     --------------------------------------------------
-    Coastal   0.662     0.7334    0.7986    0.856     
-    Inland    0.7334    0.7986    0.856     0.9047    
-    Desert    0.9592    0.9629    0.9638    0.9629    
+    Coastal   0.7163    0.8006    0.8833    0.9631    
+    Inland    0.8006    0.8833    0.9631    1.0383    
+    Desert    1.1971    1.2454    1.2832    1.3096    
 
 ``` julia
 p = plot(xlabel="Warming ΔT (°C)", ylabel="λ (local)",
@@ -483,7 +514,7 @@ hline!([1.0], linestyle=:dash, color=:black, linewidth=1, label="λ = 1")
 p
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-10.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-27-output-1.svg)
 
 ``` julia
 # Metapopulation λ under warming
@@ -503,13 +534,18 @@ plot(warming_scenarios, λ_meta_warming,
 hline!([1.0], linestyle=:dash, color=:black, linewidth=1)
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-11.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-28-output-1.svg)
 
 ## Coarsening
 
-An IPM with 50 mesh points per zone yields a $150 \times 150$ metapopulation matrix. For rapid screening across many scenarios, we can **coarsen** each zone’s matrix from 50 to 10 bins while approximately preserving $\lambda$.
+An IPM with 50 mesh points per zone yields a $150 \times 150$
+metapopulation matrix. For rapid screening across many scenarios, we can
+**coarsen** each zone’s matrix from 50 to 10 bins while approximately
+preserving $\lambda$.
 
-The coarsening is a pushforward along a `FinFunction`, implemented via Catlab. Because $50$ is a multiple of $10$, every 5 fine bins map to a single coarse bin.
+The coarsening is a pushforward along a `FinFunction`, implemented via
+Catlab. Because $50$ is a multiple of $10$, every 5 fine bins map to a
+single coarse bin.
 
 ``` julia
 domain_fine = domain  # 50 bins
@@ -531,13 +567,14 @@ end
 
     Zone      λ (n=50)    λ (n=10)    Rel. error
     ----------------------------------------------
-    Coastal   0.661995    0.675812    0.021
-    Inland    0.733447    0.735885    0.0033
-    Desert    0.959243    0.939666    0.02
+    Coastal   0.716349    0.720342    0.0056
+    Inland    0.800588    0.804425    0.0048
+    Desert    1.19706     1.200344    0.0027
 
 ### Coarsened Stratification
 
-We can stratify the coarsened matrices and compare the metapopulation $\lambda$ against the fine-resolution version:
+We can stratify the coarsened matrices and compare the metapopulation
+$\lambda$ against the fine-resolution version:
 
 ``` julia
 A_meta_coarse = stratify(A_coarse_zones, D)
@@ -550,14 +587,16 @@ println("Relative error:                  ", round(rel_err, sigdigits=2))
 println("Matrix size: fine = ", size(A_meta), ", coarse = ", size(A_meta_coarse))
 ```
 
-    Metapopulation λ (fine, n=50):   0.920169
-    Metapopulation λ (coarse, n=10): 0.901568
-    Relative error:                  0.02
+    Metapopulation λ (fine, n=50):   1.11115
+    Metapopulation λ (coarse, n=10): 1.114242
+    Relative error:                  0.0028
     Matrix size: fine = (150, 150), coarse = (30, 30)
 
 ## Convergence Analysis
 
-The left Kan extension converges as mesh resolution increases (midpoint rule is $O(h^2)$). We verify this for each zone and for the stratified metapopulation:
+The left Kan extension converges as mesh resolution increases (midpoint
+rule is $O(h^2)$). We verify this for each zone and for the stratified
+metapopulation:
 
 ``` julia
 mesh_sizes = [10, 15, 20, 30, 50, 75, 100, 150, 200]
@@ -603,7 +642,7 @@ plot!(p, mesh_sizes, meta_errors,
 p
 ```
 
-![](19_medfly_spatial_ipm_files/embedded-12.png)
+![](19_medfly_spatial_ipm_files/figure-commonmark/cell-32-output-1.svg)
 
 ``` julia
 println("Convergence summary (relative error in λ):")
@@ -623,64 +662,43 @@ end
     Convergence summary (relative error in λ):
     n     Coastal     Inland      Desert      Metapop
     ------------------------------------------------------
-    10    0.94        0.95        0.9         0.9
-    15    0.3         0.31        0.28        0.28
-    20    0.066       0.068       0.061       0.061
-    30    0.0022      0.0024      0.0013      0.0014
-    50    0.00047     0.00054     0.00026     0.00026
-    75    0.0002      0.00023     9.1e-5      9.6e-5
-    100   0.00011     0.00013     4.0e-5      4.3e-5
-    150   4.7e-5      5.3e-5      2.2e-5      2.3e-5
-    200   2.4e-5      2.8e-5      8.8e-6      9.5e-6
+    10    0.79        0.78        0.53        0.54
+    15    0.2         0.2         0.16        0.16
+    20    0.039       0.038       0.033       0.033
+    30    0.00044     0.00043     0.00037     0.00037
+    50    1.0e-5      9.0e-6      6.5e-6      6.5e-6
+    75    4.5e-6      4.0e-6      2.9e-6      2.9e-6
+    100   2.5e-6      2.2e-6      1.6e-6      1.6e-6
+    150   1.1e-6      9.4e-7      6.8e-7      6.9e-7
+    200   5.5e-7      4.9e-7      3.5e-7      3.6e-7
 
 ## Summary
 
-This vignette demonstrated that IPM-derived matrices compose seamlessly with the categorical operations in CategoricalPopulationDynamics.jl:
+This vignette demonstrated that IPM-derived matrices compose seamlessly
+with the categorical operations in CategoricalPopulationDynamics.jl:
 
-```@raw html
-<table class="caption-top table" style="width:99%;">
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 30%" />
-<col style="width: 44%" />
-</colgroup>
-<thead>
-<tr class="header">
-<th>Operation</th>
-<th>What it does</th>
-<th>Verified property</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>left_kan_extension</code></td>
-<td>Kernel → matrix</td>
-<td>λ matches IPM <code>solve</code> exactly</td>
-</tr>
-<tr class="even">
-<td><code>stratify</code> (heterogeneous)</td>
-<td>Zone-specific matrices + dispersal</td>
-<td>λ(isolated) = max(λ_i) with identity D</td>
-</tr>
-<tr class="odd">
-<td><code>coarsen</code></td>
-<td>50 bins → 10 bins</td>
-<td>λ preserved within numerical tolerance</td>
-</tr>
-<tr class="even">
-<td><code>coarsen</code> + <code>stratify</code></td>
-<td>Coarsened spatial model</td>
-<td>λ ≈ fine spatial λ</td>
-</tr>
-</tbody>
-</table>
-```
+| Operation | What it does | Verified property |
+|----|----|----|
+| `left_kan_extension` | Kernel → matrix | λ matches IPM `solve` exactly |
+| `stratify` (heterogeneous) | Zone-specific matrices + dispersal | λ(isolated) = max(λ_i) with identity D |
+| `coarsen` | 50 bins → 10 bins | λ preserved within numerical tolerance |
+| `coarsen` + `stratify` | Coarsened spatial model | λ ≈ fine spatial λ |
 
 The medfly model reveals:
 
-- **Temperature sensitivity**: the Desert zone (Imperial Valley) operates closest to the medfly thermal optimum, producing the highest local $\lambda$
-- **Source-sink structure**: the Desert zone acts as a demographic source, subsidising Coastal and Inland zones
-- **Warming effects**: even modest warming (+1–3 °C) can tip marginal zones from sinks to sources, expanding the invasive range
-- **Efficient screening**: coarsening to 10 bins enables rapid scenario exploration with minimal accuracy loss
+- **Temperature sensitivity**: the Desert zone (Imperial Valley,
+  $\lambda =$ 1.1971) operates closest to the medfly thermal optimum,
+  producing the highest local $\lambda$
+- **Source-sink structure**: the Desert zone ($\lambda =$ 1.1971 $> 1$)
+  acts as a demographic source, subsidising the Coastal ($\lambda =$
+  0.7163) and Inland ($\lambda =$ 0.8006) sink zones
+- **Warming effects**: modest warming (+3 °C) tips the Inland zone from
+  a sink ($\lambda < 1$) to a source ($\lambda > 1$), expanding the
+  invasive range
+- **Efficient screening**: coarsening to 10 bins enables rapid scenario
+  exploration with 0.28% relative error in metapopulation $\lambda$
 
-The categorical framework — Kan extensions for discretisation, `stratify` for spatial structure, `coarsen` for resolution control — provides a principled, composable toolkit for multi-scale invasion ecology.
+The categorical framework — Kan extensions for discretisation,
+`stratify` for spatial structure, `coarsen` for resolution control —
+provides a principled, composable toolkit for multi-scale invasion
+ecology.

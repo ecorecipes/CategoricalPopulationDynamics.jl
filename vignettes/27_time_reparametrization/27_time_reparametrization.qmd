@@ -128,9 +128,12 @@ vpn = ValuedProjectionNet(stages,
 
 ### The Generator Matrix
 
-The continuous-time generator $G$ has off-diagonal entries equal to transition
-rates and diagonal entries ensuring columns sum to zero (for a closed population
-with mortality as a sink).
+The continuous-time **demographic generator** $G$ has off-diagonal entries equal
+to transition and reproduction rates, and diagonal entries recording stage
+outflow and mortality (a Metzler matrix): immature columns sum to $0$
+(mass-conserving development through Erlang substages), while the adult column
+sums to $f - \mu_a > 0$ because adults generate new eggs while dying at rate
+$\mu_a$.
 
 ```{julia}
 n_stages = length(stages)
@@ -165,12 +168,17 @@ function build_generator(γ_e, γ_l, γ_p, f, μ_a)
 end
 
 G = build_generator(γ_e, γ_l, γ_p, f, μ_a)
-println("Generator G (10×10), column sums: ", round.(vec(sum(G, dims=1)), digits=6))
+col_sums = vec(sum(G, dims=1))
+println("Generator G (10×10), column sums: ", round.(col_sums, digits=6))
+@assert all(x -> isapprox(x, 0.0; atol=1e-12), col_sums[1:9])
+@assert isapprox(col_sums[10], f - μ_a; atol=1e-12)
 ```
 
-The column sums are $\leq 0$: zero for immature stages (no mortality) and $-\mu_a$
-for the adult stage (mortality sink). This is a proper generator for a
-sub-Markovian process.
+The immature columns (1–9) sum to `0.0` (mass-conserving substage progression
+with no immature mortality), whereas the adult column sums to
+$f - \mu_a =$ `{julia} round(col_sums[10], digits=3)` $> 0$ (net per-capita egg
+production minus adult mortality). Thus $G$ is a Metzler demographic generator
+(not a sub-Markovian Markov chain generator), allowing the population to grow.
 
 ## Temperature and the Degree-Day Clock
 
@@ -181,7 +189,8 @@ T(t) = \bar{T} + A \sin\!\Bigl(\frac{2\pi(t - t_0)}{365}\Bigr)
 $$
 
 where $\bar{T} = 18$ °C is the annual mean, $A = 12$ °C is the amplitude, and
-$t_0 = 80$ (late March) is the phase shift so that the warmest day is in July.
+$t_0 = 80$ (late March) is the phase shift so that the warmest day falls near
+day $t_0 + 365/4 \approx 171$ (mid-June).
 
 ```{julia}
 T_mean = 18.0
@@ -202,11 +211,15 @@ p2 = plot(days, Δτ.(days), label="Δτ (DD/day)", lw=2,
     xlabel="Calendar day", ylabel="Degree-days", color=:steelblue,
     fill=0, fillalpha=0.2)
 
+active_days = [d for d in days if Δτ(d) > 0]
+println("Warmest day: ", argmax(T_day.(days)) - 1,
+        " (T = ", round(maximum(T_day.(days)), digits=1), "°C); ",
+        "growing season: days ", first(active_days), "–", last(active_days))
 plot(p1, p2, layout=(2,1), size=(700,450), margin=3Plots.mm)
 ```
 
 Note that daily degree-day accumulation is zero during winter (when $T < 10$ °C)
-and peaks in midsummer. The growing season spans roughly days 30–330.
+and peaks near day `{julia} argmax(T_day.(days)) - 1` (mid-June). The growing season spans days `{julia} first(active_days)`–`{julia} last(active_days)`.
 
 ## The Time-Change Map $\tau$
 
@@ -328,30 +341,26 @@ The key claim: both representations produce **exactly the same** population
 trajectory, related by the time-change map $\tau$. Let's verify this:
 
 ```{julia}
-# For each calendar day t, the cumulative DD is τ(t).
-# The physiological-time trajectory at τ(t) should equal the calendar-time trajectory at t.
-
-# Compute physiological-time population at τ(t) for each calendar day
+# Independent verification of the semigroup identity:
+# Calendar time stepped day-by-day:   n_cal[:, i] = ∏_{d=0}^{i-2} exp(Δτ(d) * G) * n0
+# Physiological time evaluated directly at cumulative τ(t):
+#   n_phys_at_tau[:, i] = exp(τ_t * G) * n0  (single matrix exponential from n0!)
+τ_at_day = vcat(0.0, τ_cumulative[1:end-1])
 n_phys_at_tau = Matrix{Float64}(undef, n_stages, length(days))
-τ_running = 0.0
-n_phys_at_tau[:, 1] = n0
-current = copy(n0)
-
-for i in 2:length(days)
-    Δτ_i = Δτ(days[i-1])
-    if Δτ_i > 0
-        current = exp(Δτ_i * G) * current
-    end
-    n_phys_at_tau[:, i] = current
+for i in eachindex(days)
+    n_phys_at_tau[:, i] = exp(τ_at_day[i] * G) * n0
 end
 
-# Compare total populations
+# Compare full stage vectors and total populations
 total_cal = vec(sum(n_cal, dims=1))
 total_phys_reindexed = vec(sum(n_phys_at_tau, dims=1))
 
-max_diff = maximum(abs.(total_cal .- total_phys_reindexed))
-println("Maximum difference between calendar and reindexed physiological: $(max_diff)")
-println("Relative error: $(max_diff / maximum(total_cal))")
+max_state_diff = maximum(abs.(n_cal .- n_phys_at_tau))
+rel_err = max_state_diff / maximum(n_cal)
+println("Maximum stage-wise difference (day-by-day product vs direct exp(τ(t)G)): ",
+        round(max_state_diff; sigdigits=3))
+println("Relative error: ", round(rel_err; sigdigits=3))
+@assert rel_err < 1e-10
 ```
 
 ```{julia}
@@ -359,7 +368,7 @@ println("Relative error: $(max_diff / maximum(total_cal))")
 p1 = plot(days, total_cal, lw=3, color=:steelblue, label="Calendar time F_cal(t)",
     xlabel="Calendar day", ylabel="Total population", alpha=0.8)
 plot!(p1, days, total_phys_reindexed, lw=2, ls=:dash, color=:firebrick,
-    label="Physiological F_phys(τ(t))")
+    label="Direct exp(τ(t)G) n₀")
 title!("Morphism verification: F_cal(t) = F_phys ∘ τ (t)")
 
 # The reparametrization diagram
@@ -370,9 +379,10 @@ p2 = plot(days, τ_cumulative, lw=2, color=:darkorange,
 plot(p1, p2, layout=(2,1), size=(700,500), margin=3Plots.mm)
 ```
 
-The match is exact (up to floating-point precision) because both computations
-apply the **same** matrix exponential $e^{\Delta\tau(t)\,G}$ at each step. This
-is not an approximation — it is the mathematical identity:
+The match holds to floating-point precision (relative error `{julia} round(rel_err, sigdigits=2)`)
+between two genuinely different computations — 364 sequential daily matrix
+exponentials versus a single exponential `exp(τ(t) * G) * n0` at cumulative
+degree-day $\tau(t)$ — verifying the semigroup identity:
 
 $$
 \prod_{d=0}^{t-1} e^{\Delta\tau(d)\,G}
@@ -556,10 +566,11 @@ println("Final population (stochastic mean ± SD): " *
     "$(round(mean(total_finals), digits=1)) ± $(round(std(total_finals), digits=1))")
 ```
 
-In the `Rand(C)` framework, the deterministic trajectory is the
-**expected kernel** $E[K]$, which generally **differs** from the trajectory
-under expected temperature $K(E[T])$ — this is the Jensen gap (Tuljapurkar's
-inequality), formalized in the Lean file `EnvStochastic.lean`.
+In the `Rand(C)` framework, the red deterministic curve is the trajectory at the
+**mean temperature** $K(\mathbb{E}[T])$, which generally **differs** from the
+stochastic ensemble mean $\mathbb{E}[K(T)]$ because both the degree-day threshold
+$\max(0, T - T_L)$ and the matrix exponential $\exp(\Delta\tau\,G)$ are nonlinear
+(Jensen's inequality).
 
 ## Summary
 

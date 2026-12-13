@@ -1,25 +1,33 @@
-# Kan Extensions and the IPM-MPM Adjunction
+# Discretisation, Reconstruction, and Round-Trip Diagnostics
 Simon Frost
 
 ## Overview
 
-The mathematical heart of CategoricalPopulationDynamics.jl is the
-**adjunction chain** between continuous kernels (IPMs) and discrete
-matrices (MPMs):
+Moving between continuous integral projection kernels (IPMs) and
+discrete projection matrices (MPMs) relies on a
+**projection–prolongation pair** on a meshed domain $D$:
 
-$$\text{Lan}_D \dashv D^* \dashv \text{Ran}_D$$
+- **Quadrature projection** (`left_kan_extension`): discretise a
+  continuous kernel into a matrix (IPM → MPM)
+- **Piecewise-constant prolongation** (`right_kan_extension`): embed a
+  discrete matrix as a piecewise-constant kernel on the bins of $D$ (MPM
+  → IPM)
 
-- **Left Kan extension** ($\text{Lan}_D$): discretise kernel → matrix
-  (IPM → MPM)
-- **Restriction** ($D^*$): evaluate a kernel at mesh points
-- **Right Kan extension** ($\text{Ran}_D$): refine matrix → piecewise
-  kernel (MPM → IPM)
+For midpoint quadrature, these two operators satisfy the **retraction
+identity** $\text{project} \circ \text{prolong} = \mathrm{Id}$
+(discretising a reconstructed matrix recovers the matrix exactly), while
+the opposite composite $\text{prolong} \circ \text{project}$ is a
+piecewise-constant approximation of a smooth kernel. The functions
+`left_kan_extension`, `right_kan_extension`, `unit_error`,
+`counit_error`, and `adjunction_errors` retain their historical names
+for API compatibility (in the abstract categorical theory formalized in
+[`proofs/CpmProofs.md`](../../proofs/CpmProofs.md), $\text{Lan}_D$ and
+$\text{Ran}_D$ are left and right adjoints to the restriction functor
+$D^*$ in the same direction, rather than opposite maps forming an
+adjunction with each other).
 
-This adjunction gives us **round-trip diagnostics**: the unit $\eta$ and
-counit $\varepsilon$ measure how much information is lost when moving
-between representations. This vignette explores convergence,
-diagnostics, and the practical implications for choosing mesh
-resolution.
+This vignette explores mesh convergence, round-trip diagnostics, and
+practical guidelines for choosing mesh resolution.
 
 ## Setup
 
@@ -53,10 +61,10 @@ full_kernel(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
 
     full_kernel (generic function with 1 method)
 
-## Left Kan Extension: Discretisation
+## Quadrature Projection: Discretisation (`left_kan_extension`)
 
-The left Kan extension $\text{Lan}_D$ converts a continuous kernel to a
-matrix via the midpoint rule:
+`left_kan_extension` converts a continuous kernel to a matrix via the
+midpoint rule:
 
 $$A_{ij} = h \cdot K(z_i, z_j)$$
 
@@ -126,10 +134,10 @@ plot(mesh_sizes, errors,
 The midpoint rule converges quadratically ($O(h^2)$) — doubling the mesh
 points reduces the error by a factor of 4.
 
-## Right Kan Extension: Refinement
+## Piecewise-Constant Prolongation: Reconstruction (`right_kan_extension`)
 
-The right Kan extension $\text{Ran}_D$ constructs a piecewise-constant
-kernel from a matrix:
+`right_kan_extension` constructs a piecewise-constant kernel from a
+matrix:
 
 $$K_{pw}(z', z) = \frac{A_{ij}}{h} \quad \text{where } z \in B_j,\; z' \in B_i$$
 
@@ -179,19 +187,18 @@ p
 The piecewise reconstruction converges to the original kernel as mesh
 resolution increases.
 
-## Adjunction Diagnostics
+## Round-Trip Diagnostics
 
-### Unit Error
+### Matrix Retraction Error (`unit_error`)
 
-The **unit** of the adjunction
-$\eta: \text{Id} \Rightarrow \text{Lan}_D \circ \text{Ran}_D$ measures
-whether discretising a piecewise-constant kernel recovers the original
-matrix:
+The matrix round-trip error (`unit_error`, retained under its historical
+API name) checks the retraction identity
+$\text{project}(\text{prolong}(A)) = A$ — whether discretising a
+piecewise-constant kernel recovers the original matrix:
 
-$$\eta_A: A \to \text{Lan}_D(\text{Ran}_D(A))$$
+$$e_{\text{retract}}(A) = \frac{\|\text{project}(\text{prolong}(A)) - A\|_F}{\|A\|_F}$$
 
-For self-consistent discretisation, this should be exactly zero (up to
-floating-point precision):
+For midpoint quadrature, this is zero up to floating-point precision:
 
 ``` julia
 for n in [10, 20, 50, 100]
@@ -207,19 +214,20 @@ end
     n= 50: unit error = 0.0
     n=100: unit error = 0.0
 
-The unit error is essentially zero because the midpoint rule exactly
-inverts the piecewise-constant reconstruction at the mesh points.
+The retraction error is zero to machine precision because the midpoint
+rule exactly inverts piecewise-constant reconstruction at the bin
+midpoints.
 
-### Counit Error
+### Kernel Reconstruction Error (`counit_error`)
 
-The **counit**
-$\varepsilon: \text{Ran}_D \circ \text{Lan}_D \Rightarrow \text{Id}$
-measures how well the piecewise reconstruction approximates the original
-smooth kernel:
+The kernel round-trip error (`counit_error`, retained under its
+historical API name) measures the relative $L^2$ distance between the
+piecewise-constant reconstruction $\text{prolong}(\text{project}(K))$
+and the original smooth kernel $K$:
 
-$$\varepsilon_K: \text{Ran}_D(\text{Lan}_D(K)) \to K$$
+$$e_{\text{recon}}(K) = \frac{\|\text{prolong}(\text{project}(K)) - K\|_{L^2}}{\|K\|_{L^2}}$$
 
-This error is positive for smooth kernels but decreases with mesh
+This error is positive for smooth kernels and decreases with mesh
 refinement:
 
 ``` julia
@@ -272,7 +280,7 @@ println("λ (from matrix): ", round(errs.lambda_matrix, digits=8))
 
     Unit error:     0.0
     Counit error:   0.063184
-    λ (from kernel): 1.79231987
+    λ (from kernel): 1.79136878
     λ (from matrix): 1.79231987
 
 ## Kernel Shape and Discretisation Quality
@@ -315,50 +323,88 @@ poorly captured by piecewise-constant approximation.
 
 ## Practical Guidelines
 
-Based on the convergence analysis:
+How many mesh points are needed depends on both the kernel width
+$\sigma$ and the target accuracy. Note that when a wide fecundity
+sub-kernel dominates $\lambda$, a coarse 1% tolerance on $\lambda$ alone
+can be satisfied at small $n$ even when the narrow growth kernel is
+still poorly resolved. Checking both a tight $\lambda$ tolerance
+(`< 0.1%` relative error on the survival–growth kernel) and the $L^2$
+kernel reconstruction error (`counit_error < 0.10`) clearly shows why
+narrower kernels require finer meshes:
 
 ``` julia
 # Demonstrate recommended mesh sizes for different kernel widths
-sigmas = [0.1, 0.2, 0.5, 1.0]
-tolerance = 0.01  # 1% relative error in λ
+sigmas = [0.05, 0.1, 0.2, 0.5, 1.0]
+λ_tol = 1e-3      # 0.1% relative error in λ(P)
+recon_tol = 0.10  # 10% L² reconstruction error
 
+min_n_λ = Int[]
+min_n_recon = Int[]
+mesh_candidates = [10, 20, 30, 50, 75, 100, 150, 200, 300]
+
+println(rpad("σ", 8), rpad("min n (<0.1% λ err)", 22), "min n (<10% L² recon err)")
+println("-"^56)
 for σ in sigmas
     g_test(z_new, z) = exp(-0.5 * ((z_new - (0.2 + 0.8*z)) / σ)^2) / (σ * sqrt(2π))
-    K_test(z_new, z) = s(z) * g_test(z_new, z) + F_kernel(z_new, z)
+    K_test(z_new, z) = s(z) * g_test(z_new, z)
 
-    # Find minimum n for < 1% lambda error
-    λ_ref = lambda(left_kan_extension(K_test, ContinuousProjectionDomain(0.0, 5.0, 500)))
-    min_n = 0
-    for n in [10, 20, 30, 50, 75, 100, 150, 200, 300]
+    λ_ref_σ = lambda(left_kan_extension(K_test, ContinuousProjectionDomain(0.0, 5.0, 500)))
+    n_λ = mesh_candidates[end]
+    for n in mesh_candidates
         dom = ContinuousProjectionDomain(0.0, 5.0, n)
         λ_n = lambda(left_kan_extension(K_test, dom))
-        if abs(λ_n - λ_ref) / λ_ref < tolerance
-            min_n = n
+        if abs(λ_n - λ_ref_σ) / λ_ref_σ < λ_tol
+            n_λ = n
             break
         end
     end
-    println("σ = ", σ, ": minimum n for <1% λ error = ", min_n)
+    n_rec = mesh_candidates[end]
+    for n in mesh_candidates
+        dom = ContinuousProjectionDomain(0.0, 5.0, n)
+        if counit_error(K_test, dom; n_quad=500) < recon_tol
+            n_rec = n
+            break
+        end
+    end
+    push!(min_n_λ, n_λ)
+    push!(min_n_recon, n_rec)
+    println(rpad(σ, 8), rpad(n_λ, 22), n_rec)
 end
+
+@assert min_n_λ[1] > min_n_λ[end]
+@assert min_n_recon[1] > min_n_recon[end]
 ```
 
-    σ = 0.1: minimum n for <1% λ error = 20
-    σ = 0.2: minimum n for <1% λ error = 20
-    σ = 0.5: minimum n for <1% λ error = 20
-    σ = 1.0: minimum n for <1% λ error = 20
+    σ       min n (<0.1% λ err)   min n (<10% L² recon err)
+    --------------------------------------------------------
+    0.05    75                    300
+    0.1     30                    150
+    0.2     20                    75
+    0.5     20                    30
+    1.0     20                    20
+
+For the narrowest growth kernel ($\sigma = 0.05$), achieving `< 0.1%`
+error in $\lambda$ requires $n = 75$ mesh points (versus $n = 20$ for
+$\sigma = 1.0$), and achieving `< 10%` $L^2$ kernel reconstruction error
+requires $n = 300$ mesh points (versus $n = 20$ for $\sigma = 1.0$).
 
 ## Summary
 
-In this vignette we explored the Kan extension adjunction in depth:
+In this vignette we explored quadrature projection, piecewise-constant
+reconstruction, and mesh convergence:
 
-1.  **Left Kan extension** discretises kernels with $O(h^2)$ convergence
-2.  **Right Kan extension** produces piecewise-constant kernel
-    reconstruction
-3.  **Unit error** ($\eta$) is exactly zero — the adjunction is
-    self-consistent at mesh points
-4.  **Counit error** ($\varepsilon$) decreases with mesh refinement —
-    smooth kernels are progressively better approximated
-5.  **Kernel width** determines the required mesh resolution — narrower
-    kernels need finer meshes
+1.  **Quadrature projection (`left_kan_extension`)** discretises smooth
+    kernels with $O(h^2)$ convergence under the midpoint rule
+2.  **Piecewise-constant prolongation (`right_kan_extension`)** embeds
+    discrete matrices back as piecewise-constant kernels
+3.  **Matrix retraction error (`unit_error`)** vanishes identically
+    under the midpoint rule
+    ($\text{project} \circ \text{prolong} = \mathrm{Id}$)
+4.  **Kernel reconstruction error (`counit_error`)** decreases with mesh
+    refinement as smooth kernels are progressively better approximated
+5.  **Kernel width** governs the required mesh resolution — narrower
+    kernels need finer meshes for both accurate $\lambda$ and accurate
+    kernel reconstruction
 
 The next vignette covers compositional model construction via UWDs and
 ProjectionSharers.

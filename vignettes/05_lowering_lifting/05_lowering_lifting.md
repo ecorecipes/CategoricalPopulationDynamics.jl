@@ -31,17 +31,6 @@ const IPM = IntegralProjectionModels
 const MPM = MatrixProjectionModels
 ```
 
-    Precompiling packages...
-       3930.0 ms  ✓ IntegralProjectionModels
-       3999.4 ms  ✓ IntegralProjectionModels → IntegralProjectionModelsCatlabExt
-      2 dependencies successfully precompiled in 11 seconds. 280 already precompiled.
-    Precompiling packages...
-       3958.7 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsIPMExt
-      1 dependency successfully precompiled in 7 seconds. 283 already precompiled.
-    Precompiling packages...
-       3925.8 ms  ✓ CategoricalPopulationDynamics → CategoricalPopulationDynamicsMPMExt
-      1 dependency successfully precompiled in 6 seconds. 294 already precompiled.
-
     MatrixProjectionModels
 
 ## Step 1: Abstract Model Specification
@@ -209,20 +198,22 @@ recoverable — the lifted net has a single transition:
 
 ``` julia
 lifted_net = CategoricalPopulationDynamics.lift(mpm, ProjectionNetTarget())
-println("Lifted net:")
-println("  States:      ", sname(lifted_net))
-println("  Transitions: ", tname(lifted_net))
+println("Lifted net (", typeof(lifted_net), "):")
+println("  Stages:        ", length(stage_names(lifted_net)), " (", first(stage_names(lifted_net)), " .. ", last(stage_names(lifted_net)), ")")
+println("  Transitions:   ", transition_names(lifted_net))
+println("  Matrix match:  ", to_matrix(lifted_net) ≈ Matrix(mpm))
 ```
 
-    Lifted net:
-      States:      [:population]
-      Transitions: [:projection]
+    Lifted net (ValuedProjectionNet{Float64}):
+      Stages:        50 (stage_1 .. stage_50)
+      Transitions:   [:projection]
+      Matrix match:  true
 
-## Kan Extensions as Morphisms Between IPM and MPM
+## Projection and Prolongation Between IPM and MPM
 
-The left and right Kan extensions provide **functorial morphisms**
-between the IPM and MPM categories. We can use them to move between
-representations at different resolutions:
+`left_kan_extension` (quadrature projection) and `right_kan_extension`
+(piecewise-constant prolongation) let us move between continuous kernels
+and discrete matrices at different resolutions:
 
 ### IPM → MPM at Multiple Resolutions
 
@@ -247,37 +238,55 @@ hline!([λ_ipm], label="λ (IPM, n=50)", linestyle=:dash, color=:red)
 
 ![](05_lowering_lifting_files/figure-commonmark/cell-14-output-1.svg)
 
-### MPM → IPM via Right Kan Extension
+### MPM → IPM via Piecewise-Constant Prolongation
 
 ``` julia
-# Start from an MPM (matrix)
-dom_coarse = ContinuousProjectionDomain(0.0, 5.0, 15)
+# Start from an MPM (matrix) on a coarse mesh
+dom_coarse = ContinuousProjectionDomain(0.0, 5.0, 20)
 A_coarse = left_kan_extension(
     (z_new, z) -> P_kernel(z_new, z) + F_kernel(z_new, z), dom_coarse)
 
-# Lift to piecewise kernel via right Kan extension
+# Prolong to a piecewise-constant kernel
 K_pw = right_kan_extension(A_coarse, dom_coarse)
 
-# Re-discretise at finer resolution
+# Re-discretise on a commensurate finer mesh (100 = 5 × 20)
 dom_fine = ContinuousProjectionDomain(0.0, 5.0, 100)
 A_refined = left_kan_extension(K_pw, dom_fine)
+A_direct_fine = left_kan_extension(
+    (z_new, z) -> P_kernel(z_new, z) + F_kernel(z_new, z), dom_fine)
 
-println("Original coarse (n=15): λ = ", round(lambda(A_coarse), digits=6))
-println("Re-discretised (n=100): λ = ", round(lambda(A_refined), digits=6))
-println("Direct fine (n=100):    λ = ", round(lambda(left_kan_extension(
-    (z_new, z) -> P_kernel(z_new, z) + F_kernel(z_new, z), dom_fine)), digits=6))
+λ_coarse = lambda(A_coarse)
+λ_refined = lambda(A_refined)
+λ_direct_fine = lambda(A_direct_fine)
+
+println("Original coarse (n=20):  λ = ", round(λ_coarse, digits=6))
+println("Re-discretised (n=100):  λ = ", round(λ_refined, digits=6))
+println("Direct fine (n=100):     λ = ", round(λ_direct_fine, digits=6))
+@assert isapprox(λ_refined, λ_coarse; atol=1e-10)
+
+# Contrast with a non-commensurate mesh (n=15 -> n=100, where 15 does not divide 100)
+dom_15 = ContinuousProjectionDomain(0.0, 5.0, 15)
+A_15 = left_kan_extension((z_new, z) -> P_kernel(z_new, z) + F_kernel(z_new, z), dom_15)
+A_15_to_100 = left_kan_extension(right_kan_extension(A_15, dom_15), dom_fine)
+println("Non-commensurate (15→100): λ_coarse = ", round(lambda(A_15), digits=6),
+    ", λ_refined = ", round(lambda(A_15_to_100), digits=6))
 ```
 
-    Original coarse (n=15): λ = 1.802431
-    Re-discretised (n=100): λ = 1.779078
-    Direct fine (n=100):    λ = 1.791561
+    Original coarse (n=20):  λ = 1.797609
+    Re-discretised (n=100):  λ = 1.797609
+    Direct fine (n=100):     λ = 1.791561
+    Non-commensurate (15→100): λ_coarse = 1.802431, λ_refined = 1.779078
 
-The re-discretised matrix has the same $\lambda$ as the original coarse
-matrix — no information is gained by re-discretising a
-piecewise-constant kernel at finer resolution. To get a better
-approximation, one must start from the original smooth kernel.
+On a commensurate refinement (`n = 20 → 100`, where every coarse bin
+subdivides evenly into 5 fine bins), re-discretising the
+piecewise-constant kernel preserves $\lambda =$ 1.797609 exactly — no
+information is gained by subdividing a piecewise-constant kernel,
+whereas on a non-commensurate mesh (`n = 15 → 100`) bin-boundary
+misalignment introduces a small quadrature shift (1.802431 vs 1.779078).
+To approach the true fine-mesh value (1.791561), one must discretise
+directly from the original smooth kernel.
 
-### Adjunction Diagnostics
+### Round-Trip Diagnostics
 
 ``` julia
 full_K(z_new, z) = P_kernel(z_new, z) + F_kernel(z_new, z)
@@ -316,9 +325,9 @@ kernels = Dict(
 domain = ContinuousProjectionDomain(0.0, 5.0, 50)
 
 # 4. COMPOSE (via UWD)
-uwd = @relation (z, z_new) begin
-    survival_growth(z, z_new)
-    sexual_reproduction(z, z_new)
+uwd = @relation (z,) begin
+    survival_growth(z)
+    sexual_reproduction(z)
 end
 K = compose_from_uwd(uwd, kernels, domain)
 
@@ -399,8 +408,8 @@ In this vignette we demonstrated the full lowering/lifting workflow:
     `MatrixProjectionModel`
 4.  **Agreement verification** — IPM and MPM give identical $\lambda$ at
     the same resolution
-5.  **Lifting from MPM** — `lift(mpm, ProjectionNetTarget)` →
-    `LabelledProjectionNet`
+5.  **Lifting from MPM** — `lift(mpm, ProjectionNetTarget())` →
+    `ValuedProjectionNet` preserving stage names and matrix entries
 6.  **Kan extensions as morphisms** — move between representations at
     different resolutions
 7.  **Adjunction diagnostics** — unit and counit errors measure

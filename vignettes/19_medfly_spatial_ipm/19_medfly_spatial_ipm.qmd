@@ -79,7 +79,7 @@ Egg production follows a Brière-type temperature response bounded by lower ($T_
 function fecundity_rate(z, T)
     T_low, T_up = 10.5, 35.5
     (T <= T_low || T >= T_up) && return 0.0
-    rate_T = 2.5e-5 * T * (T - T_low) * sqrt(T_up - T)
+    rate_T = 4.5e-4 * T * (T - T_low) * sqrt(T_up - T)
     return rate_T * (0.5 + 0.3 * z) * 0.5  # sex ratio correction
 end
 
@@ -252,12 +252,13 @@ Now we couple the three climate zones using **heterogeneous stratification**. Ea
 Medfly dispersal is predominantly local, with occasional longer-range movement (e.g. fruit transport):
 
 ```{julia}
-D = [0.92 0.06 0.02;   # → Coastal
-     0.05 0.88 0.07;   # → Inland
-     0.01 0.04 0.95]   # → Desert
+D = [0.93 0.06 0.02;   # → Coastal
+     0.05 0.88 0.06;   # → Inland
+     0.02 0.06 0.92]   # → Desert
 
 println("Dispersal matrix D:")
 println("  Column sums: ", round.(sum(D, dims=1), digits=4))
+@assert all(x -> isapprox(x, 1.0; atol=1e-12), sum(D, dims=1))
 ```
 
 ```{julia}
@@ -333,12 +334,12 @@ println("Stable metapopulation distribution:")
 println(rpad("Zone", 10), rpad("Fraction", 12), rpad("λ_local", 10), "Role")
 println("-"^42)
 for (i, zone) in enumerate(zones)
-    role = zone_totals[i] > 0.4 ? "SOURCE" :
-           zone_totals[i] > 0.2 ? "contributor" : "SINK"
+    role = λ_zones[i] > 1.0 ? "SOURCE" : "SINK"
     println(rpad(zone.name, 10),
         rpad(round(zone_totals[i], digits=4), 12),
         rpad(round(λ_zones[i], digits=4), 10), role)
 end
+@assert λ_zones[3] > 1.0 && λ_zones[1] < 1.0 && λ_zones[2] < 1.0
 ```
 
 ```{julia}
@@ -540,9 +541,9 @@ This vignette demonstrated that IPM-derived matrices compose seamlessly with the
 
 The medfly model reveals:
 
-- **Temperature sensitivity**: the Desert zone (Imperial Valley) operates closest to the medfly thermal optimum, producing the highest local $\lambda$
-- **Source-sink structure**: the Desert zone acts as a demographic source, subsidising Coastal and Inland zones
-- **Warming effects**: even modest warming (+1–3 °C) can tip marginal zones from sinks to sources, expanding the invasive range
-- **Efficient screening**: coarsening to 10 bins enables rapid scenario exploration with minimal accuracy loss
+- **Temperature sensitivity**: the Desert zone (Imperial Valley, $\lambda =$ `{julia} round(λ_zones[3], digits=4)`) operates closest to the medfly thermal optimum, producing the highest local $\lambda$
+- **Source-sink structure**: the Desert zone ($\lambda =$ `{julia} round(λ_zones[3], digits=4)` $> 1$) acts as a demographic source, subsidising the Coastal ($\lambda =$ `{julia} round(λ_zones[1], digits=4)`) and Inland ($\lambda =$ `{julia} round(λ_zones[2], digits=4)`) sink zones
+- **Warming effects**: modest warming (+3 °C) tips the Inland zone from a sink ($\lambda < 1$) to a source ($\lambda > 1$), expanding the invasive range
+- **Efficient screening**: coarsening to 10 bins enables rapid scenario exploration with `{julia} round(rel_err * 100, digits=2)`% relative error in metapopulation $\lambda$
 
 The categorical framework — Kan extensions for discretisation, `stratify` for spatial structure, `coarsen` for resolution control — provides a principled, composable toolkit for multi-scale invasion ecology.

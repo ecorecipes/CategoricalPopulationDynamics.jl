@@ -39,24 +39,26 @@ The rice-fish agroecosystem at 28°C has four compartments across three trophic 
 We encode the daily biomass transitions as a `ValuedProjectionNet` with five named trophic processes.
 
 ```{julia}
-# Daily transition rates at 28°C (from d'Oultremont & Gutierrez 2002)
+# Illustrative daily biomass transition rates at 28°C (inspired by d'Oultremont & Gutierrez 2002)
 # Self-maintenance (stasis) rates
 σ_rice  = 0.95    # rice biomass retained
 σ_phyto = 0.85    # phytoplankton turnover (high)
 σ_zoo   = 0.88    # zooplankton turnover
-σ_fish  = 0.97    # fish (long-lived)
+σ_fish  = 0.93    # fish retention
 
 # Trophic transfers (per day)
-phyto_from_light = 0.10   # light-limited phytoplankton growth
-zoo_from_phyto   = 0.08   # grazing: zooplankton gains from phytoplankton
-fish_from_zoo    = 0.04   # predation: fish gains from zooplankton
+phyto_from_light = 0.08   # light-limited phytoplankton growth
+zoo_from_phyto   = 0.10   # grazing: zooplankton gains from phytoplankton
+fish_from_zoo    = 0.05   # predation: fish gains from zooplankton
 fish_from_phyto  = 0.01   # filter feeding: fish directly from phytoplankton
-rice_from_fish   = 0.005  # nutrient recycling: fish feces → rice
+rice_from_fish   = 0.02   # nutrient recycling: fish excretion → rice
+phyto_from_fish  = 0.05   # nutrient recycling: fish excretion → phytoplankton
+phyto_from_rice  = 0.01   # organic detritus / runoff: rice → phytoplankton
 
 # Negative effects (consumed/lost)
-phyto_loss_to_zoo  = 0.06  # phytoplankton grazed by zooplankton
+phyto_loss_to_zoo  = 0.08  # phytoplankton grazed by zooplankton
 phyto_loss_to_fish = 0.01  # phytoplankton filtered by fish
-zoo_loss_to_fish   = 0.03  # zooplankton consumed by fish
+zoo_loss_to_fish   = 0.05  # zooplankton consumed by fish
 ```
 
 ### Building the ValuedProjectionNet
@@ -82,7 +84,10 @@ predation          = ValuedProjectionNet(stages,
 filter_feeding     = ValuedProjectionNet(stages,
     :filter_feeding     => [(:phytoplankton => :fish)        => fish_from_phyto])
 nutrient_recycling = ValuedProjectionNet(stages,
-    :nutrient_recycling => [(:fish          => :rice)        => rice_from_fish])
+    :nutrient_recycling => [
+        (:fish => :rice)          => rice_from_fish,
+        (:fish => :phytoplankton) => phyto_from_fish,
+        (:rice => :phytoplankton) => phyto_from_rice])
 
 # Compose the full network via ⊕ — stages must match, transition names must be disjoint
 rice_fish = maintenance ⊕ grazing ⊕ predation ⊕ filter_feeding ⊕ nutrient_recycling
@@ -180,6 +185,7 @@ for name in interaction_names
         rpad(round(λ_removed[name], digits=6), 12),
         round(Δ, digits=6))
 end
+@assert all(name -> !isapprox(λ_removed[name], λ_full; atol=1e-4), interaction_names)
 ```
 
 ```{julia}
@@ -369,6 +375,7 @@ for (s, λf, λc) in zip(stocking_levels, λ_fine_stock, λ_coarse_stock)
         rpad(round(λc, digits=6), 12),
         round(err, digits=4), "%")
 end
+@assert λ_fine_stock[end] != λ_fine_stock[1]
 ```
 
 The plankton-merged model tracks the fine model across stocking levels, confirming that this coarsening preserves the system's response to management interventions.
@@ -381,7 +388,7 @@ This vignette demonstrated **trophic coarsening** as a categorical operation:
 2. **compose_transitions** decomposes and recomposes the full system from trophic sub-processes.
 3. **Process sensitivity** identifies which interactions dominate system growth.
 4. **FinFunction coarsening** systematically merges trophic compartments, quantifying information loss via eigenvalue comparison.
-5. **Ecologically coherent** coarsenings (merging functionally similar species) preserve dynamics better than arbitrary groupings.
+5. **Ecologically coherent** coarsenings (merging phytoplankton and zooplankton gives `{julia} round(err_3, digits=3)`% error in $\lambda$) outperform merging ecologically unrelated compartments (rice + phytoplankton: `{julia} round(err_bad, digits=3)`% error) or collapsing the entire aquatic web (`{julia} round(err_2, digits=3)`% error).
 6. **`⊘` (map_values)** selectively transforms transition entries — e.g., scaling fish-mediated processes by a stocking multiplier — without rebuilding the VPN from scratch. Chaining `⊘` makes management-scenario sweeps concise and auditable.
 7. **Management scenarios** (fish stocking via `⊘`) confirm that well-chosen coarsenings track the full model's response to perturbation.
 

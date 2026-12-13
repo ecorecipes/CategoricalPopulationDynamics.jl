@@ -11,8 +11,8 @@ Two important categorical operations transform the *spatial* and
 - **Coarsening** — aggregates a fine-resolution model to a coarser one
   via pushforward along a `FinFunction`
 
-Both are *functorial*: they preserve the compositional structure and
-interact correctly with Kan extensions. This vignette demonstrates both
+Both preserve compositional structure and interact cleanly with
+discretisation (`left_kan_extension`). This vignette demonstrates both
 operations and their key properties.
 
 ## Setup
@@ -94,12 +94,19 @@ hline!([n + 0.5], color=:white, linewidth=2, label=false)
 
 ![](04_stratification_coarsening_files/figure-commonmark/cell-5-output-1.svg)
 
-### Asymmetric Dispersal: Source-Sink Dynamics
+### Asymmetric Dispersal: Identical Local Demography
 
-When dispersal is asymmetric, patches become sources and sinks:
+When dispersal is asymmetric but both patches share the *same* local
+kernel `A_local` and dispersal is column-stochastic (no dispersal
+mortality), the metapopulation growth rate $\lambda$ is still preserved
+(`λ_asym == λ_local`), because every column of $D$ sums to 1. Asymmetric
+dispersal instead shifts the equilibrium spatial distribution toward the
+net-receiving patch (patch 2); true demographic source–sink dynamics
+require *heterogeneous* local matrices across patches (shown in
+vignettes 14, 18, and 19):
 
 ``` julia
-# Patch 1 is a source (high dispersal out), Patch 2 is a sink (retains population)
+# Patch 1 has high emigration (40%); Patch 2 retains 95% of individuals
 D_asym = [0.6 0.05;
           0.4 0.95]
 
@@ -107,6 +114,7 @@ A_asym = stratify(A_local, D_asym)
 println("λ (asymmetric) = ", round(lambda(A_asym), digits=4))
 println("λ (symmetric)  = ", round(lambda(A_2patch), digits=4))
 println("λ (local)      = ", round(lambda(A_local), digits=4))
+@assert isapprox(lambda(A_asym), lambda(A_local); atol=1e-10)
 ```
 
     λ (asymmetric) = 1.7941

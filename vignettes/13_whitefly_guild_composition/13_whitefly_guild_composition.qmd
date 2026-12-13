@@ -197,11 +197,11 @@ println("λ(compose_transitions) = ", round(λ_full_ct, digits=6))
 An **undirected wiring diagram** (UWD) formally specifies the composition pattern. Each box is a demographic process, and shared junctions identify common state variables:
 
 ```{julia}
-uwd = @relation (stage,) begin
-    whitefly_base(stage,)
-    parasitoid_P1(stage,)
-    parasitoid_P2(stage,)
-    parasitoid_P3(stage,)
+uwd = @relation (egg, nymph1, nymph23, adult) begin
+    whitefly_base(egg, nymph1, nymph23, adult)
+    parasitoid_P1(egg, nymph1, nymph23, adult)
+    parasitoid_P2(egg, nymph1, nymph23, adult)
+    parasitoid_P3(egg, nymph1, nymph23, adult)
 end
 ```
 

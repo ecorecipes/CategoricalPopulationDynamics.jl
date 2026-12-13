@@ -50,7 +50,7 @@ makedocs(;
         ],
         "Tutorials" => [
             "Introduction to Categorical Projection Models" => "tutorials/01_introduction.md",
-            "Kan Extensions and the IPM-MPM Adjunction" => "tutorials/02_kan_extensions.md",
+            "Discretisation, Reconstruction, and Round-Trip Diagnostics" => "tutorials/02_kan_extensions.md",
             "Compositional Model Construction" => "tutorials/03_composition.md",
             "Stratification and Coarsening" => "tutorials/04_stratification_coarsening.md",
             "Lowering and Lifting: Connecting IPMs, MPMs, and Categorical Nets" => "tutorials/05_lowering_lifting.md",

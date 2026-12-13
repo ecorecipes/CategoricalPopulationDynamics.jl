@@ -189,12 +189,12 @@ heatmap(para_labels, para_labels, A_parasitoid,
 The tritrophic system has five demographic processes — aphid survival, aphid fecundity, parasitoid survival, parasitoid fecundity, and the parasitism coupling — all acting on a shared state space of 5 stages. The **undirected wiring diagram** formalises this:
 
 ```{julia}
-uwd = @relation (state,) begin
-    aphid_survival(state,)
-    aphid_fecundity(state,)
-    parasitoid_survival(state,)
-    parasitoid_fecundity(state,)
-    parasitism_coupling(state,)
+uwd = @relation (nymph, adult, larva, mummy, adult_p) begin
+    aphid_survival(nymph, adult, larva, mummy, adult_p)
+    aphid_fecundity(nymph, adult, larva, mummy, adult_p)
+    parasitoid_survival(nymph, adult, larva, mummy, adult_p)
+    parasitoid_fecundity(nymph, adult, larva, mummy, adult_p)
+    parasitism_coupling(nymph, adult, larva, mummy, adult_p)
 end
 ```
 
@@ -319,10 +319,9 @@ A_aphid_only = compose_transitions(Dict(
     :aphid_fecundity => A_aphid_fec))
 λ_aphid_only = lambda(A_aphid_only)
 
-# Parasitoid alone (no host): only parasitoid sub-matrices
-A_para_only = compose_transitions(Dict(
-    :parasitoid_survival  => A_para_surv,
-    :parasitoid_fecundity => A_para_fec))
+# Parasitoid alone (no host): obligate parasitoid cannot reproduce without aphid hosts,
+# so only survival/development transitions remain
+A_para_only = A_para_surv
 λ_para_only = lambda(A_para_only)
 
 # Full tritrophic (already computed)
@@ -337,6 +336,7 @@ for (name, λ) in [
     status = λ > 1 ? "↑ growing" : "↓ declining"
     println(rpad(name, 30), rpad(round(λ, digits=6), 12), status)
 end
+@assert λ_para_only < 1.0 < λ_full < λ_aphid_only
 ```
 
 ```{julia}
@@ -353,7 +353,7 @@ hline!([1.0], linestyle=:dash, color=:red, linewidth=2, label="λ = 1")
 annotate!(2.0, 1.01, text("λ = 1 (replacement)", :red, 8, :bottom))
 ```
 
-The parasitoid cannot persist without hosts (λ < 1), while the aphid grows rapidly without natural enemies. The coupled system has intermediate growth — the parasitoid depresses aphid growth via top-down control.
+The parasitoid cannot persist without hosts ($\lambda =$ `{julia} round(λ_para_only, digits=4)` $< 1$), while the aphid grows rapidly without natural enemies ($\lambda =$ `{julia} round(λ_aphid_only, digits=4)`). The coupled system has lower growth ($\lambda =$ `{julia} round(λ_full, digits=4)`) — the parasitoid depresses aphid growth via top-down control.
 
 ## Parasitism Rate Sweep
 
