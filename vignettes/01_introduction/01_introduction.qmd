@@ -24,6 +24,8 @@ This introductory vignette demonstrates the core abstractions using a simple per
 
 ## Setup
 
+To run this vignette from a clone of the repository, activate and instantiate the `vignettes/` environment (`julia --project=vignettes -e 'using Pkg; Pkg.instantiate()'`), or install `CategoricalPopulationDynamics` via `EcorecipesRegistry` (`Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git"); Pkg.add("CategoricalPopulationDynamics")`).
+
 ```{julia}
 using CategoricalPopulationDynamics
 using Catlab
