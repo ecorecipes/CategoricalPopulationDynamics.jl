@@ -17,11 +17,13 @@ thinking about conditional expectations in probability theory:
 2. **Measure-theoretic**: Integration against a conditional kernel (regular
    conditional distribution) obtained by disintegration.
 
-Fritz [arXiv:1908.07021] showed that these coincide in the synthetic
-framework of Markov categories. Cho and Jacobs [arXiv:1709.00322] gave a
+Fritz [arXiv:1908.07021] developed the synthetic framework of Markov categories,
+conditionals, and almost-sure equality; Cho and Jacobs [arXiv:1709.00322] gave a
 string-diagrammatic account of disintegration and Bayesian inversion. This
-formalisation provides machine-checked proofs of the key identities, building
-on Mathlib's measure theory and category theory libraries.
+formalisation expresses the conditional-kernel disintegration bridge via an
+observable-level `IsStochKanExtension` predicate and provides machine-checked
+proofs of the key identities, building on Mathlib's measure theory and category
+theory libraries.
 
 ### Structure of the Formalisation
 
@@ -1343,29 +1345,27 @@ that discretisation commutes with stratification (a pullback operation).
 ### Why the discretisation functor D is flat
 
 The discretisation functor D : FinSet → Meas embeds each bin as a
-disjoint measurable subset of the trait space. Since D is a full
-embedding from a finite discrete category, all its comma categories
-(D ↓ x) are discrete. Discrete categories are filtered when nonempty,
-and nonemptiness holds because each trait value lies in at least one
-bin. By Mac Lane & Moerdijk (Sheaves in Geometry and Logic, VII.9),
-this makes D flat, so Lan_D preserves finite limits including the
-pullbacks used in stratification.
+disjoint measurable subset of the trait space. Because the bins form a
+partition (each trait value belongs to **exactly one** bin), each comma
+category (D ↓ x) has a single object and is therefore trivially filtered
+(note that a discrete category with more than one object is *not* filtered).
+By Mac Lane & Moerdijk (*Sheaves in Geometry and Logic*, VII.9), when each
+comma category is filtered, D is flat, so Lan_D preserves finite limits
+including the pullbacks used in stratification.
 
 ### What flatness means ecologically
 
-In population modelling, **flatness** means that the discretisation
-scheme — dividing a continuous trait space into finite bins — forms a
-**complete, non-overlapping partition** of the trait range. Concretely:
+In population modelling, the partition condition guaranteeing flatness
+means that the discretisation scheme — dividing a continuous trait space
+into finite bins — forms a **complete, non-overlapping partition** of the
+trait range:
 
-1. **Coverage (completeness)**: Every possible trait value (e.g., every
-   body size from the minimum to maximum observed) falls within exactly
-   one bin. No individuals are "lost" between bins.
+1. **Coverage (completeness)**: Every possible trait value falls within
+   at least one bin.
 2. **Non-overlap (disjointness)**: No trait value belongs to two bins
-   simultaneously. Each individual is counted once.
-3. **Uniform treatment within bins**: Within each bin, the kernel is
-   evaluated at a single representative point (the midpoint). This is
-   equivalent to assuming that individuals within a bin are
-   interchangeable — a standard assumption in matrix population models.
+   simultaneously, so every comma category has a single object.
+   (Separate from flatness, midpoint quadrature approximates the kernel
+   by a single representative point per bin.)
 
 When these conditions hold, the discretisation is flat, and two
 equivalent modelling workflows become interchangeable:
@@ -1384,13 +1384,14 @@ non-standard quadrature that weights bin edges differently from
 interiors. The midpoint rule with equal-width bins — the standard
 approach in IPM software — satisfies flatness.
 
-**Proof status**: Two key results are fully machine-checked:
+**Proof status**: Two general category-theoretic lemmas are machine-checked:
 1. Right adjoint functors are representably flat (`flat_of_right_adjoint`)
 2. Flat functors' Lan preserves finite limits (`lan_preserves_finite_limits_of_flat`)
 
-Together these establish: if the discretisation functor D admits a right
-adjoint (as in Part 7's adjunction chain), then Lan_D preserves the
-pullbacks used in stratification.
+Note that Part 7's adjunction chain $\text{Lan}_D \dashv D^* \dashv \text{Ran}_D$
+gives adjoints of the *restriction* functor $D^*$, not of $D$ itself; thus
+flatness of $D$ is assumed (justified informally by the single-object partition
+property above) rather than derived from Part 7.
 
 ```lean
 section Flatness
@@ -7813,10 +7814,9 @@ import Mathlib.CategoryTheory.Category.Init
 
 The bridge theorem (Part 4) identifies the stochastic Kan extension as
 a concrete predicate `IsStochKanExtension` satisfying set-integral
-factorization. Fritz [arXiv:1908.07021, §11] shows that this is an
-*enriched* Kan extension in the **Stoch**-enriched sense, where the
-weight is given by the conditional kernel and the colimit is computed
-by integration.
+factorization, motivated by the Markov-category framework of Fritz
+[arXiv:1908.07021, §11] (note that the enriched Kan-extension phrasing is
+this project's categorical framing rather than a theorem stated in Fritz 2020).
 
 Mathlib's `IsPointwiseLeftKanExtension` computes ordinary (Set-enriched)
 Kan extensions via colimits in comma categories. This does **not** apply

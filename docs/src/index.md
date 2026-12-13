@@ -9,7 +9,7 @@ CategoricalPopulationDynamics.jl provides a mathematical framework for specifyin
 Key capabilities include:
 
 - **Projection nets**: `LabelledProjectionNet` and `ValuedProjectionNet` for categorical specification of population models with named stages and transitions.
-- **Kan extensions**: left and right Kan extensions for systematically coarsening and refining state spaces, establishing a formal adjunction between IPMs and MPMs.
+- **Discretisation & prolongation (`left_kan_extension` / `right_kan_extension`)**: quadrature projection from continuous IPM kernels to discrete MPM matrices and piecewise-constant prolongation back (satisfying the retraction identity $\text{Lan}_D \circ \text{Ran}_D = \text{Id}$; function names follow the categorical motivation while remaining numerical projection/prolongation operators rather than a formal adjunction).
 - **Stratification**: spatial or environmental stratification via Kronecker products, with commutativity guarantees.
 - **Composition**: assemble complex models from simpler components using undirected wiring diagrams and structured cospans.
 - **Time-lagged models**: functorial lag expansion (`lag_expand`) with a delay endofunctor for modelling reproductive delays.

@@ -55,7 +55,7 @@ println("Lagged λ = ", lambda(to_matrix(vnet_lag)))
 | # | Vignette | Description |
 |---|----------|-------------|
 | 1 | [Introduction to Categorical Projection Models](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/01_introduction/01_introduction.md) | Core concepts: projection nets, categorical specification of population models |
-| 2 | [Kan Extensions and the IPM-MPM Adjunction](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/02_kan_extensions/02_kan_extensions.md) | Left and right Kan extensions for coarsening and refining state spaces |
+| 2 | [Discretisation and Prolongation Between IPMs and MPMs](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/02_kan_extensions/02_kan_extensions.md) | Quadrature projection (`left_kan_extension`) and piecewise-constant prolongation (`right_kan_extension`) satisfying a retraction identity |
 | 3 | [Compositional Model Construction](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/03_composition/03_composition.md) | Composing models via undirected wiring diagrams and structured cospans |
 | 4 | [Stratification and Coarsening](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/04_stratification_coarsening/04_stratification_coarsening.md) | Spatial stratification via Kronecker products |
 | 5 | [Lowering and Lifting](https://github.com/ecorecipes/CategoricalPopulationDynamics.jl/blob/main/vignettes/05_lowering_lifting/05_lowering_lifting.md) | Converting between categorical nets and concrete matrix/IPM models |
